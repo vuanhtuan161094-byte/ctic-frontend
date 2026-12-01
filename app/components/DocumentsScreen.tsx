@@ -21,7 +21,6 @@ import {
   Drawer,
   Empty,
   Input,
-  List,
   Pagination,
   Select,
   Skeleton,
@@ -329,7 +328,7 @@ export function DocumentsScreen({ onOpenProject }: DocumentsScreenProps) {
       key: "version",
       width: 130,
       render: (_, record) => (
-        <Space direction="vertical" size={4}>
+        <Space orientation="vertical" size={4}>
           <Text strong>Phiên bản {record.version_no}</Text>
           {record.is_current ? <Tag color="green">Hiện hành</Tag> : <Tag>Lịch sử</Tag>}
         </Space>
@@ -392,7 +391,7 @@ export function DocumentsScreen({ onOpenProject }: DocumentsScreenProps) {
       </div>
 
       {documentsQuery.isLoading ? <Card><Skeleton active paragraph={{ rows: 10 }} /></Card> : null}
-      {documentsQuery.isError ? <Alert action={<Button onClick={() => void documentsQuery.refetch()}>Thử lại</Button>} message="Không thể tải danh mục tài liệu" description={getErrorMessage(documentsQuery.error)} showIcon type="error" /> : null}
+      {documentsQuery.isError ? <Alert action={<Button onClick={() => void documentsQuery.refetch()}>Thử lại</Button>} title="Không thể tải danh mục tài liệu" description={getErrorMessage(documentsQuery.error)} showIcon type="error" /> : null}
 
       {documentsQuery.data ? (
         <>
@@ -405,7 +404,7 @@ export function DocumentsScreen({ onOpenProject }: DocumentsScreenProps) {
               key: "other-files",
               label: `Kho tệp nghiệp vụ khác · ${summary?.current ?? 0} tệp hiện hành`,
               children: <Card className="documents-catalog-card" bordered={false}>
-                <Alert message="Khu vực tra cứu phụ" description="Dùng khi cần tìm các tệp đính kèm phát sinh từ đơn đăng ký, kế hoạch, báo cáo, CAP... Không cần mở khu vực này để quản lý tài liệu và mẫu biểu ở trên." type="info" showIcon style={{ marginBottom: 16 }} />
+                <Alert title="Khu vực tra cứu phụ" description="Dùng khi cần tìm các tệp đính kèm phát sinh từ đơn đăng ký, kế hoạch, báo cáo, CAP... Không cần mở khu vực này để quản lý tài liệu và mẫu biểu ở trên." type="info" showIcon style={{ marginBottom: 16 }} />
                 <div className="documents-filter-bar">
                   <Input allowClear onChange={(event) => { setSearchTerm(event.target.value); setDocumentPage(1); }} placeholder="Tìm tên tệp, khách hàng, mã hồ sơ..." prefix={<SearchOutlined />} value={searchTerm} />
                   <Select aria-label="Loại tài liệu" onChange={(value) => { setDocumentTypeFilter(value); setDocumentPage(1); }} options={[{ value: "all", label: "Tất cả loại tài liệu" }, ...documentTypes.map((value) => ({ value, label: documentTypeLabel(value) }))]} value={documentTypeFilter} />
@@ -436,7 +435,7 @@ export function DocumentsScreen({ onOpenProject }: DocumentsScreenProps) {
         </>
       ) : null}
 
-      <Drawer className="document-detail-drawer" onClose={() => setSelectedDocument(null)} open={Boolean(selectedDocument)} placement="right" title={selectedDocument ? <div><Text type="secondary">Chi tiết tài liệu</Text><div className="drawer-title-code">{selectedDocument.original_name}</div></div> : null} width={780}>
+      <Drawer className="document-detail-drawer" onClose={() => setSelectedDocument(null)} open={Boolean(selectedDocument)} placement="right" title={selectedDocument ? <div><Text type="secondary">Chi tiết tài liệu</Text><div className="drawer-title-code">{selectedDocument.original_name}</div></div> : null} size={780}>
         {selectedDocument ? (
           <div className="document-detail-content">
             <Card className="document-identity-card">
@@ -468,8 +467,8 @@ export function DocumentsScreen({ onOpenProject }: DocumentsScreenProps) {
 
             <Card className="document-version-card" title={<Space><HistoryOutlined />Lịch sử phiên bản</Space>}>
               {versionsQuery.isLoading ? <Skeleton active paragraph={{ rows: 4 }} /> : null}
-              {versionsQuery.isError ? <Alert description={getErrorMessage(versionsQuery.error)} message="Không thể tải lịch sử phiên bản" showIcon type="error" /> : null}
-              {versionsQuery.data ? <List dataSource={versionsQuery.data} locale={{ emptyText: "Chưa có lịch sử phiên bản" }} renderItem={(item) => <List.Item actions={[<Button icon={<EyeOutlined />} key="open" onClick={() => void openFile(item)} size="small">Xem</Button>]}><List.Item.Meta avatar={<div className={item.is_current ? "version-icon current" : "version-icon"}><ClockCircleOutlined /></div>} description={`${uploaderName(item)} · ${formatDateTime(item.created_at)} · ${formatFileSize(item.file_size)}`} title={<Space wrap><Text strong>Phiên bản {item.version_no}</Text>{item.is_current ? <Tag color="green">Hiện hành</Tag> : <Tag>Lịch sử</Tag>}</Space>} /></List.Item>} /> : null}
+              {versionsQuery.isError ? <Alert description={getErrorMessage(versionsQuery.error)} title="Không thể tải lịch sử phiên bản" showIcon type="error" /> : null}
+              {versionsQuery.data ? <div>{versionsQuery.data.length ? versionsQuery.data.map((item) => <Card key={item.id} size="small" style={{ marginBottom: 8 }}><Space wrap><div className={item.is_current ? "version-icon current" : "version-icon"}><ClockCircleOutlined /></div><Text strong>Phiên bản {item.version_no}</Text>{item.is_current ? <Tag color="green">Hiện hành</Tag> : <Tag>Lịch sử</Tag>}<Button icon={<EyeOutlined />} onClick={() => void openFile(item)} size="small">Xem</Button></Space><div><Text type="secondary">{uploaderName(item)} · {formatDateTime(item.created_at)} · {formatFileSize(item.file_size)}</Text></div></Card>) : <Empty description="Chưa có lịch sử phiên bản" />}</div> : null}
             </Card>
           </div>
         ) : null}

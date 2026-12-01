@@ -629,7 +629,7 @@ export function ControlledDocumentPanel() {
       title: "Tài liệu",
       key: "document",
       render: (_, row) => (
-        <Space direction="vertical" size={2}>
+        <Space orientation="vertical" size={2}>
           <Space><Text strong>{row.document_code}</Text>{row.access_scope === "RESTRICTED" ? <Tag color="orange">Hạn chế</Tag> : null}</Space>
           <Text>{row.title}</Text>
           <Text type="secondary">{row.category || "Chưa phân loại"}{row.issuing_body ? ` · ${row.issuing_body}` : ""}</Text>
@@ -645,7 +645,7 @@ export function ControlledDocumentPanel() {
         const latest = row.versions[0];
         const display = effective ?? latest;
         if (!display) return "—";
-        return <Space direction="vertical" size={2}>
+        return <Space orientation="vertical" size={2}>
           <Space>{statusTag(display.status)}<Text strong>{display.revision_label}</Text></Space>
           {effective && latest?.id !== effective.id ? <Text type="secondary">Có bản mới đang xử lý: {latest.revision_label}</Text> : null}
         </Space>;
@@ -688,7 +688,7 @@ export function ControlledDocumentPanel() {
     {
       title: "Mẫu biểu",
       key: "template",
-      render: (_, row) => <Space direction="vertical" size={2}>
+      render: (_, row) => <Space orientation="vertical" size={2}>
         <Text strong>{row.template_code} · {row.template_name}</Text>
         <Text type="secondary">{documentTypeLabel(row.document_type)} · {row.language.toUpperCase()}{row.scheme_code ? ` · ${row.scheme_code}` : ""}</Text>
       </Space>,
@@ -702,7 +702,7 @@ export function ControlledDocumentPanel() {
         if (!current) return "—";
         let validation: { valid?: boolean; token_count?: number } | null = null;
         try { validation = current.validation_json ? JSON.parse(current.validation_json) : null; } catch { validation = null; }
-        return <Space direction="vertical" size={2}>
+        return <Space orientation="vertical" size={2}>
           <Space>{statusTag(current.status)}<Text strong>{current.revision_label}</Text></Space>
           {validation?.valid ? <Text type="secondary">{validation.token_count ?? 0} trường dữ liệu tự động</Text> : current.source_file ? <Tag color="orange">Cần kiểm tra trường dữ liệu</Tag> : <Tag>Chưa tải Word/Excel</Tag>}
         </Space>;
@@ -736,7 +736,7 @@ export function ControlledDocumentPanel() {
   ], [canManage, renderForm, templateRevisionForm]);
 
   const documentColumns = useMemo<TableColumnsType<ControlledDocument>>(() => [
-    { title: "Hồ sơ", key: "document", render: (_, row) => <Space direction="vertical" size={0}><Text strong>{row.document_number}</Text><Text>{row.document_name}</Text></Space> },
+    { title: "Hồ sơ", key: "document", render: (_, row) => <Space orientation="vertical" size={0}><Text strong>{row.document_number}</Text><Text>{row.document_name}</Text></Space> },
     { title: "Trạng thái", dataIndex: "status", width: 150, render: statusTag },
     { title: "Mẫu đã dùng", key: "template", width: 220, render: (_, row) => { const current = row.versions[0]; return current?.template_code ? <Text>{current.template_code} · {current.template_revision}</Text> : <Text type="secondary">Không sinh từ mẫu quản lý</Text>; } },
     { title: "Ngày tạo", dataIndex: "created_at", width: 150, render: formatDate },
@@ -763,9 +763,9 @@ export function ControlledDocumentPanel() {
         {canManage && effective ? <Button danger onClick={() => setWithdrawTarget({ kind: "LIBRARY", id: effective.id, label: `${row.document_code} · ${effective.revision_label}` })} size="small">Hủy bỏ</Button> : null}
       </Space>;
     };
-    return <Space direction="vertical" size="middle" style={{ width: "100%" }}>
+    return <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
       <Alert
-        message={kind === "INTERNAL" ? "Tài liệu nội bộ" : "Tài liệu bên ngoài"}
+        title={kind === "INTERNAL" ? "Tài liệu nội bộ" : "Tài liệu bên ngoài"}
         description={kind === "INTERNAL"
           ? "Tài liệu đã dùng trước CMP: nhập và dùng ngay. Tài liệu mới/cập nhật: xác nhận nội dung → người khác phê duyệt & ban hành. Phiên bản cũ tự được giữ trong lịch sử."
           : "Tải tài liệu đã mua/được phép sử dụng. Khi cập nhật phiên bản mới, CMP tự giữ bản cũ trong lịch sử và đưa bản mới vào sử dụng."}
@@ -883,7 +883,7 @@ export function ControlledDocumentPanel() {
       <SafetyCertificateOutlined className="controlled-document-heading-icon" />
     </div>
 
-    {error ? <Alert message="Không thể tải dữ liệu Tài liệu & Mẫu biểu" description={getErrorMessage(error)} showIcon type="error" /> : null}
+    {error ? <Alert title="Không thể tải dữ liệu Tài liệu & Mẫu biểu" description={getErrorMessage(error)} showIcon type="error" /> : null}
 
     <Tabs items={[
       { key: "internal", label: <Space><BookOutlined />Tài liệu nội bộ</Space>, children: renderLibraryTable("INTERNAL") },
@@ -891,9 +891,9 @@ export function ControlledDocumentPanel() {
       {
         key: "templates",
         label: <Space><FileProtectOutlined />Mẫu biểu tự động</Space>,
-        children: <Space direction="vertical" size="middle" style={{ width: "100%" }}>
+        children: <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
           <Alert
-            message="Mẫu biểu dùng để tạo hồ sơ nhanh"
+            title="Mẫu biểu dùng để tạo hồ sơ nhanh"
             description="Nếu đang đưa các mẫu đã dùng trước đây vào CMP, chọn Nhập mẫu đang dùng để dùng ngay. Mẫu tạo mới/cập nhật sau này mới đi qua xác nhận và phê duyệt."
             showIcon
             type="info"
@@ -998,7 +998,7 @@ export function ControlledDocumentPanel() {
       }}
     >
       <Alert
-        message={libraryModal === "INTERNAL"
+        title={libraryModal === "INTERNAL"
           ? libraryCreateMode === "BASELINE" ? "Dùng cho tài liệu đã được tổ chức phê duyệt trước khi dùng CMP" : "Dùng cho tài liệu mới cần kiểm soát từ bây giờ"
           : "Ví dụ: ISO/IEC 17021-1:2015"}
         description={libraryModal === "INTERNAL"
@@ -1078,7 +1078,7 @@ export function ControlledDocumentPanel() {
         }));
       }}
     >
-      <Alert message="Chỉ cần nhập phiên bản mới, lý do thay đổi và chọn tệp mới. Bản cũ được giữ tự động trong lịch sử." type="info" showIcon style={{ marginBottom: 16 }} />
+      <Alert title="Chỉ cần nhập phiên bản mới, lý do thay đổi và chọn tệp mới. Bản cũ được giữ tự động trong lịch sử." type="info" showIcon style={{ marginBottom: 16 }} />
       <Form form={libraryRevisionForm} layout="vertical">
         <Form.Item label="Phiên bản mới" name="revision_label" rules={[{ required: true, message: "Nhập phiên bản mới" }]}><Input placeholder={libraryRevisionSeries?.library_kind === "EXTERNAL" ? "2026 / Issue 4" : "Rev.02"} /></Form.Item>
         <Form.Item label="Nội dung thay đổi" name="change_note" rules={[{ required: true, message: "Mô tả ngắn nội dung thay đổi" }]}><Input.TextArea rows={3} placeholder="Ví dụ: Cập nhật yêu cầu và biểu mẫu kèm theo" /></Form.Item>
@@ -1114,7 +1114,7 @@ export function ControlledDocumentPanel() {
         void templateRevisionForm.validateFields().then((values) => createTemplateRevisionMutation.mutate({ series: templateRevisionSeries, values, file: templateRevisionFile }));
       }}
     >
-      <Alert message="Tải file mới một lần. CMP tự kiểm tra các trường dữ liệu và gửi xác nhận nếu file đạt." type="info" showIcon style={{ marginBottom: 16 }} />
+      <Alert title="Tải file mới một lần. CMP tự kiểm tra các trường dữ liệu và gửi xác nhận nếu file đạt." type="info" showIcon style={{ marginBottom: 16 }} />
       <Form form={templateRevisionForm} layout="vertical">
         <Form.Item label="Phiên bản mới" name="revision_label" rules={[{ required: true, message: "Nhập phiên bản mới" }]}><Input placeholder="Rev.02" /></Form.Item>
         <Form.Item label="Nội dung thay đổi" name="change_note" rules={[{ required: true, message: "Mô tả nội dung thay đổi" }]}><Input.TextArea rows={3} placeholder="Ví dụ: Cập nhật bố cục và bổ sung trường ngày đánh giá" /></Form.Item>
@@ -1140,7 +1140,7 @@ export function ControlledDocumentPanel() {
       }}
     >
       <Alert
-        message={templateCreateMode === "BASELINE" ? "Dùng cho mẫu Word/Excel đã được tổ chức ban hành trước khi dùng CMP" : "Ví dụ: F.05 – Kế hoạch đánh giá"}
+        title={templateCreateMode === "BASELINE" ? "Dùng cho mẫu Word/Excel đã được tổ chức ban hành trước khi dùng CMP" : "Ví dụ: F.05 – Kế hoạch đánh giá"}
         description={templateCreateMode === "BASELINE"
           ? "CMP kiểm tra trường dữ liệu rồi đưa mẫu vào sử dụng ngay nếu đạt. Không yêu cầu phê duyệt lại mẫu nền."
           : "Chọn loại hồ sơ và tải Word/Excel. CMP tự kiểm tra trường dữ liệu; mẫu mới sau đó đi qua xác nhận và phê duyệt."}
@@ -1186,15 +1186,15 @@ export function ControlledDocumentPanel() {
       onCancel={() => { setWithdrawTarget(null); withdrawForm.resetFields(); }}
       onOk={() => void withdrawForm.validateFields().then((values) => withdrawTarget && withdrawMutation.mutate({ target: withdrawTarget, reason: values.reason }))}
     >
-      <Alert message="Hệ thống không xóa lịch sử. Phiên bản này chỉ được đánh dấu đã hủy/ngừng sử dụng và vẫn có thể tra cứu sau này." type="warning" showIcon style={{ marginBottom: 16 }} />
+      <Alert title="Hệ thống không xóa lịch sử. Phiên bản này chỉ được đánh dấu đã hủy/ngừng sử dụng và vẫn có thể tra cứu sau này." type="warning" showIcon style={{ marginBottom: 16 }} />
       <Form form={withdrawForm} layout="vertical">
         <Form.Item label="Lý do" name="reason" rules={[{ required: true, message: "Nhập lý do hủy bỏ" }]}><Input.TextArea rows={4} placeholder="Ví dụ: Thay bằng phiên bản mới / tài liệu không còn áp dụng" /></Form.Item>
       </Form>
     </Modal>
 
-    <Drawer open={fieldDrawerOpen} onClose={() => setFieldDrawerOpen(false)} title="Trường dữ liệu tự động dùng trong Word/Excel" width={760}>
-      {fieldsQuery.data ? <Space direction="vertical" size="middle" style={{ width: "100%" }}>
-        <Alert message="Cách chèn trường dữ liệu" description={<span>Trường đơn: <code>{fieldsQuery.data.syntax.scalar}</code>. Dòng bảng lặp: <code>{fieldsQuery.data.syntax.repeat_row}</code>. {fieldsQuery.data.syntax.note}</span>} type="info" showIcon />
+    <Drawer open={fieldDrawerOpen} onClose={() => setFieldDrawerOpen(false)} title="Trường dữ liệu tự động dùng trong Word/Excel" size={760}>
+      {fieldsQuery.data ? <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
+        <Alert title="Cách chèn trường dữ liệu" description={<span>Trường đơn: <code>{fieldsQuery.data.syntax.scalar}</code>. Dòng bảng lặp: <code>{fieldsQuery.data.syntax.repeat_row}</code>. {fieldsQuery.data.syntax.note}</span>} type="info" showIcon />
         <Collapse items={fieldsQuery.data.groups.map((group) => ({
           key: group.group,
           label: `${group.group} · ${group.fields.length} trường`,
@@ -1222,7 +1222,7 @@ export function ControlledDocumentPanel() {
       onCancel={() => { setRenderVersion(null); renderForm.resetFields(); }}
       onOk={() => void renderForm.validateFields().then((values) => renderMutation.mutate(values))}
     >
-      <Alert message={`${renderVersion?.revision_label ?? ""} · Hệ thống lưu cố định phiên bản mẫu và dữ liệu nguồn tại thời điểm tạo để truy vết`} type="success" showIcon style={{ marginBottom: 16 }} />
+      <Alert title={`${renderVersion?.revision_label ?? ""} · Hệ thống lưu cố định phiên bản mẫu và dữ liệu nguồn tại thời điểm tạo để truy vết`} type="success" showIcon style={{ marginBottom: 16 }} />
       <Form form={renderForm} layout="vertical">
         <Form.Item label="Lấy dữ liệu từ" required>
           <Select value={renderContextType} onChange={(value) => { setRenderContextType(value); setContextSearch(""); renderForm.setFieldValue("entity_id", undefined); }} options={[
@@ -1244,7 +1244,7 @@ export function ControlledDocumentPanel() {
           />
         </Form.Item>
         {renderEntityId ? <Card size="small" title="Xem trước dữ liệu sẽ điền vào mẫu" style={{ marginBottom: 16 }} loading={previewQuery.isFetching}>
-          {previewQuery.isError ? <Alert type="error" showIcon message="Không tải được dữ liệu xem trước" description={getErrorMessage(previewQuery.error)} /> : null}
+          {previewQuery.isError ? <Alert type="error" showIcon title="Không tải được dữ liệu xem trước" description={getErrorMessage(previewQuery.error)} /> : null}
           {previewQuery.data ? <Descriptions size="small" column={1} bordered>
             <Descriptions.Item label="Khách hàng">{previewQuery.data.data.customer?.name || "—"}</Descriptions.Item>
             <Descriptions.Item label="Đơn / phạm vi">{[previewQuery.data.data.application?.code, previewQuery.data.data.application?.scope].filter(Boolean).join(" · ") || "—"}</Descriptions.Item>
@@ -1265,9 +1265,9 @@ export function ControlledDocumentPanel() {
       </Form>
     </Modal>
 
-    <Drawer onClose={() => setSelectedDocumentId(null)} open={Boolean(selectedDocumentId)} title="Lịch sử hồ sơ được kiểm soát" width={820}>
-      {detailQuery.isError ? <Alert message="Không thể tải lịch sử" description={getErrorMessage(detailQuery.error)} showIcon type="error" /> : null}
-      {detailQuery.data ? <Space direction="vertical" size="large" style={{ width: "100%" }}>
+    <Drawer onClose={() => setSelectedDocumentId(null)} open={Boolean(selectedDocumentId)} title="Lịch sử hồ sơ được kiểm soát" size={820}>
+      {detailQuery.isError ? <Alert title="Không thể tải lịch sử" description={getErrorMessage(detailQuery.error)} showIcon type="error" /> : null}
+      {detailQuery.data ? <Space orientation="vertical" size="large" style={{ width: "100%" }}>
         <Descriptions bordered column={2} size="small">
           <Descriptions.Item label="Số hồ sơ">{detailQuery.data.document_number}</Descriptions.Item>
           <Descriptions.Item label="Trạng thái">{statusTag(detailQuery.data.status)}</Descriptions.Item>
@@ -1275,7 +1275,7 @@ export function ControlledDocumentPanel() {
           <Descriptions.Item label="Ngày tạo">{formatDate(detailQuery.data.created_at)}</Descriptions.Item>
         </Descriptions>
         {detailQuery.data.versions.map((version) => <Card key={version.id} size="small" title={<Space>{statusTag(version.status)}<Text strong>Phiên bản {version.version_no}</Text></Space>}>
-          <Space direction="vertical" size="small" style={{ width: "100%" }}>
+          <Space orientation="vertical" size="small" style={{ width: "100%" }}>
             <Text>Mẫu đã dùng: <strong>{version.template_code ?? "—"} · {version.template_revision ?? "—"}</strong></Text>
             <Text type="secondary">{version.change_note ?? "Không có ghi chú thay đổi"}</Text>
             <Space wrap>
@@ -1289,7 +1289,7 @@ export function ControlledDocumentPanel() {
               </Space.Compact> : null}
               {version.official_file ? integrityLabel(version.official_file, version.signed_sha256) : version.working_file ? integrityLabel(version.working_file) : null}
             </Space>
-            {version.generation_context_json ? <Alert message="Hồ sơ này giữ cố định phiên bản mẫu và dữ liệu nguồn để truy vết" type="info" showIcon /> : null}
+            {version.generation_context_json ? <Alert title="Hồ sơ này giữ cố định phiên bản mẫu và dữ liệu nguồn để truy vết" type="info" showIcon /> : null}
           </Space>
         </Card>)}
       </Space> : null}

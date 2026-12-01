@@ -83,13 +83,13 @@ export function DocumentPreviewModal({ file, onClose }: Props) {
   >
     <div className="cmp-document-preview-shell">
       {loading ? <div className="cmp-document-preview-loading"><Spin size="large" /><Text type="secondary">Đang tạo bản xem nhanh...</Text></div> : null}
-      {error ? <Alert type="error" showIcon message="Không thể xem tài liệu" description={error} /> : null}
+      {error ? <Alert type="error" showIcon title="Không thể xem tài liệu" description={error} /> : null}
       {!loading && !error && preview?.kind === "docx" ? <>
-        <Alert type="info" showIcon message="Bản xem nhanh Word" description="Nội dung được đọc trực tiếp trong CMP. Bố cục Word phức tạp, chữ ký hoặc đối tượng nhúng có thể khác file gốc; dùng Tải file gốc khi cần kiểm tra định dạng chính xác." style={{ marginBottom: 12 }} />
+        <Alert type="info" showIcon title="Bản xem nhanh Word" description="Nội dung được đọc trực tiếp trong CMP. Bố cục Word phức tạp, chữ ký hoặc đối tượng nhúng có thể khác file gốc; dùng Tải file gốc khi cần kiểm tra định dạng chính xác." style={{ marginBottom: 12 }} />
         <div className="cmp-ooxml-preview" dangerouslySetInnerHTML={{ __html: preview.html }} />
       </> : null}
       {!loading && !error && preview?.kind === "xlsx" ? <>
-        <Alert type="info" showIcon message="Bản xem nhanh Excel" description="Hiển thị tối đa 200 dòng và 40 cột mỗi sheet để tra cứu nhanh. Công thức/định dạng nâng cao vẫn nằm nguyên trong file gốc." style={{ marginBottom: 12 }} />
+        <Alert type="info" showIcon title="Bản xem nhanh Excel" description="Hiển thị tối đa 200 dòng và 40 cột mỗi sheet để tra cứu nhanh. Công thức/định dạng nâng cao vẫn nằm nguyên trong file gốc." style={{ marginBottom: 12 }} />
         <Tabs items={preview.sheets.map((sheet, index) => ({ key: String(index), label: sheet.name, children: <div className="cmp-ooxml-preview" dangerouslySetInnerHTML={{ __html: sheet.html }} /> }))} />
       </> : null}
       {!loading && !error && preview?.kind === "native" ? (
@@ -98,7 +98,7 @@ export function DocumentPreviewModal({ file, onClose }: Props) {
           : <iframe className="cmp-native-document-preview" src={preview.url} title={file?.original_name ?? "Tài liệu"} />
       ) : null}
       {!loading && !error && preview?.kind === "text" ? <pre className="cmp-text-document-preview">{preview.text}</pre> : null}
-      {!loading && !error && preview?.kind === "unsupported" ? <Alert type="warning" showIcon message="Chưa hỗ trợ xem nhanh" description={preview.message} /> : null}
+      {!loading && !error && preview?.kind === "unsupported" ? <Alert type="warning" showIcon title="Chưa hỗ trợ xem nhanh" description={preview.message} /> : null}
     </div>
   </Modal>;
 }

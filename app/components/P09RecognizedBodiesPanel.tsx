@@ -2,7 +2,7 @@
 
 import { PlusOutlined, ReloadOutlined, SaveOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, Card, Collapse, Descriptions, Empty, Form, Input, List, Modal, Space, Tag, Typography, message } from "antd";
+import { Alert, Button, Card, Collapse, Descriptions, Empty, Form, Input, Modal, Space, Tag, Typography, message } from "antd";
 import { useState } from "react";
 
 import { api, getErrorMessage } from "../lib/api";
@@ -187,11 +187,11 @@ export function P09RecognizedBodiesPanel() {
     <Card title="F.16 — Danh sách tổ chức được thừa nhận" style={{ marginTop: 16 }}
       extra={<Button icon={<ReloadOutlined />} size="small" onClick={() => void queryClient.invalidateQueries({ queryKey: ["p09", "f16"] })}
         loading={revisionsQuery.isFetching || issueStatusQuery.isFetching}>Tải lại</Button>}>
-      <Space direction="vertical" size={12} style={{ width: "100%" }}>
-        <Alert showIcon type="info" message="Phê duyệt F.16 không đồng nghĩa tự động giảm ngày công đánh giá"
+      <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+        <Alert showIcon type="info" title="Phê duyệt F.16 không đồng nghĩa tự động giảm ngày công đánh giá"
           description="Danh sách chỉ có hiệu lực nội bộ sau khi một quản trị viên khác phê duyệt. Việc công nhận kết quả đánh giá và điều chỉnh ngày công phải có xem xét riêng; bản điện tử này không thay thế chữ ký trên mẫu gốc." />
         {revisionsQuery.isError ? (
-          <Alert showIcon type="error" message="Không tải được F.16" description={getErrorMessage(revisionsQuery.error)}
+          <Alert showIcon type="error" title="Không tải được F.16" description={getErrorMessage(revisionsQuery.error)}
             action={<Button size="small" onClick={() => void revisionsQuery.refetch()}>Thử lại</Button>} />
         ) : null}
         <Descriptions column={1} size="small">
@@ -199,25 +199,27 @@ export function P09RecognizedBodiesPanel() {
           <Descriptions.Item label="Bản đang chờ duyệt">{pending ? `v${pending.revision_no}` : "Không có"}</Descriptions.Item>
         </Descriptions>
         {currentApproved ? (
-          <List bordered size="small" header={`Tổ chức đã thừa nhận — F.16 v${currentApproved.revision_no}`}
-            dataSource={currentApproved.organizations}
-            renderItem={(row, index) => <List.Item>
-              <strong>{index + 1}. {row.name}</strong>
-              <Typography.Text type="secondary" style={{ marginLeft: 10 }}>{row.recognition_scope}</Typography.Text>
-            </List.Item>} />
+          <Card size="small" title={`Tổ chức đã thừa nhận — F.16 v${currentApproved.revision_no}`}>
+            <ol style={{ margin: 0, paddingInlineStart: 20 }}>
+              {currentApproved.organizations.map((row, index) => <li key={index} style={{ paddingBlock: 8, overflowWrap: "anywhere" }}>
+                <strong>{row.name}</strong>
+                <div><Typography.Text type="secondary">{row.recognition_scope}</Typography.Text></div>
+              </li>)}
+            </ol>
+          </Card>
         ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có danh sách F.16 được duyệt" />}
         {currentApproved ? (
           <Card size="small" title={`Xuất và phát hành F.16 v${currentApproved.revision_no}`}>
-            <Space direction="vertical" size={12} style={{ width: "100%" }}>
+            <Space orientation="vertical" size={12} style={{ width: "100%" }}>
               {issueStatusQuery.isError ? (
-                <Alert showIcon type="error" message="Không xác minh được trạng thái bản ký F.16"
+                <Alert showIcon type="error" title="Không xác minh được trạng thái bản ký F.16"
                   action={<Button size="small" onClick={() => void issueStatusQuery.refetch()}>Thử lại</Button>} />
               ) : issueStatusQuery.data?.signed_file_integrity === "failed" ? (
-                <Alert showIcon type="error" message="Bản ký F.16 không đạt kiểm tra toàn vẹn"
+                <Alert showIcon type="error" title="Bản ký F.16 không đạt kiểm tra toàn vẹn"
                   description="Tệp đã thay đổi hoặc không còn trong kho hồ sơ. Cần tải lại bản ký hợp lệ và xác nhận độc lập trước khi phát hành." />
               ) : (
                 <Alert showIcon type={issueStatusQuery.data?.official_issued && issueStatusQuery.data?.signed_file_integrity === "verified" ? "success" : "warning"}
-                  message={issueStatusQuery.data?.official_issued && issueStatusQuery.data?.signed_file_integrity === "verified"
+                  title={issueStatusQuery.data?.official_issued && issueStatusQuery.data?.signed_file_integrity === "verified"
                     ? "Bản F.16 đã được xác nhận phát hành theo SHA-256 hiện hành"
                     : "Chưa phát hành chính thức theo bản ký"} />
               )}
@@ -228,7 +230,7 @@ export function P09RecognizedBodiesPanel() {
                   onClick={() => void renderCurrentForm("pdf")}>Xuất PDF chưa ký</Button>
               </Space>
               {canApprove ? (
-                <Space direction="vertical" style={{ width: "100%" }}>
+                <Space orientation="vertical" style={{ width: "100%" }}>
                   <Typography.Text type="secondary">Tải bản F.16 có chữ ký người lập và người duyệt, sau đó dùng tài khoản độc lập để phát hành.</Typography.Text>
                   <input key={signedInputKey} aria-label="Bản ký F.16" type="file" accept=".pdf,.jpg,.jpeg,.png"
                     onChange={(event) => setSignedFile(event.target.files?.[0] ?? null)} />
@@ -262,7 +264,7 @@ export function P09RecognizedBodiesPanel() {
             onFinish={(values) => createMutation.mutate(values)}>
             <Form.List name="organizations">
               {(fields, { add, remove }) => (
-                <Space direction="vertical" style={{ width: "100%" }}>
+                <Space orientation="vertical" style={{ width: "100%" }}>
                   {fields.map((field, index) => (
                     <Card key={field.key} size="small" title={`Tổ chức ${index + 1}`}
                       extra={<Button danger type="link" disabled={fields.length <= 1}
@@ -294,15 +296,14 @@ export function P09RecognizedBodiesPanel() {
         <Collapse items={[{
           key: "history",
           label: `Lịch sử phiên bản F.16 (${revisions.length})`,
-          children: <List bordered size="small" dataSource={revisions}
-            renderItem={(revision) => <List.Item>
+          children: <div>{revisions.map((revision) => <Card key={revision.id} size="small" style={{ marginBottom: 8 }}>
               <Space wrap>
                 <Tag color={revision.status === "approved" ? "green" : "orange"}>v{revision.revision_no} · {revision.status}</Tag>
                 <Typography.Text>{revision.organizations.length} tổ chức</Typography.Text>
                 <Typography.Text type="secondary">Người lập: {revision.prepared_by}</Typography.Text>
                 {revision.approved_by ? <Typography.Text type="secondary">Người duyệt: {revision.approved_by}</Typography.Text> : null}
               </Space>
-            </List.Item>} />,
+            </Card>)}</div>,
         }]} />
       </Space>
       <Modal title="Phê duyệt độc lập F.16" open={Boolean(approveId)}
@@ -310,7 +311,7 @@ export function P09RecognizedBodiesPanel() {
           loading: approveMutation.isPending, disabled: approvalNote.trim().length < 20,
         }} onOk={() => approveMutation.mutate()}
         onCancel={() => { setApproveId(null); setApprovalNote(""); }}>
-        <Alert type="warning" showIcon message="Không thể tự phê duyệt phiên bản do chính mình lập" />
+        <Alert type="warning" showIcon title="Không thể tự phê duyệt phiên bản do chính mình lập" />
         <Input.TextArea aria-label="Căn cứ phê duyệt F.16" rows={4} maxLength={2000}
           placeholder="Ghi rõ căn cứ phê duyệt, phạm vi được thừa nhận..."
           value={approvalNote} onChange={(event) => setApprovalNote(event.target.value)} />
