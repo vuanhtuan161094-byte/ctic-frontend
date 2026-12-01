@@ -1029,6 +1029,54 @@ function downloadPersonnelDraftCsv(filename:string, rows:unknown[][]) {
   downloadPersonnelBlob(blob,filename);
 }
 
+interface F02Status {
+  verified:boolean;integrity:"verified"|"failed"|"missing";
+  file:{id:string;original_name:string;version_no:number;sha256:string|null;uploaded_by:string|null}|null;
+  verified_at:string|null;verified_by:string|null;note:string;
+}
+function F02CommitmentPanel({expertId,subjectId,actorId}:{expertId:string;subjectId?:string|null;actorId?:string}) {
+  const {message}=App.useApp();
+  const queryClient=useQueryClient();
+  const [file,setFile]=useState<File|null>(null);
+  const [note,setNote]=useState("");
+  const [inputKey,setInputKey]=useState(0);
+  const key=["experts",expertId,"f02"];
+  const status=useQuery({queryKey:key,queryFn:async()=>(await api.get<F02Status>(`/experts/${expertId}/f02-status`)).data});
+  const upload=useMutation({mutationFn:async()=>{
+    if(!file) throw new Error("Chưa chọn PDF");
+    const body=new FormData();
+    body.append("file",file);body.append("entity_type","expert_personnel");body.append("entity_id",expertId);
+    body.append("document_type","p08_f02_signed_commitment");body.append("file_kind","signed_scan");
+    await api.post("/document-files/upload",body);
+  },onSuccess:async()=>{setFile(null);setNote("");setInputKey(k=>k+1);await queryClient.invalidateQueries({queryKey:key});message.success("Đã lưu phiên bản bản ký; cần xác minh độc lập.");}});
+  const verify=useMutation({mutationFn:async()=>{
+    const current=status.data?.file;
+    if(!current||status.data?.integrity!=="verified"||note.trim().length<20) throw new Error("Bản ký hoặc căn cứ không hợp lệ");
+    await api.post(`/experts/${expertId}/f02-verify`,{file_id:current.id,verification_note:note.trim()});
+  },onSuccess:async()=>{setNote("");await queryClient.invalidateQueries({queryKey:key});message.success("Đã xác minh hồ sơ F.02.");}});
+  const current=status.data?.file;
+  const self=!!actorId&&[subjectId,current?.uploaded_by].some(id=>id?.toLowerCase()===actorId.toLowerCase());
+  const busy=upload.isPending||verify.isPending;
+  return <Card title="F.02-P.08 — Cam kết bảo mật và khách quan" size="small">
+    <Space orientation="vertical" style={{width:"100%"}}>
+      {status.isError?<Alert type="error" title="Không tải được trạng thái cam kết" description={getErrorMessage(status.error)} action={<Button onClick={()=>void status.refetch()}>Thử lại</Button>}/>:null}
+      {status.isLoading?<Skeleton active paragraph={{rows:2}}/>:null}
+      {status.data&&!status.isError?<Alert showIcon type={status.data.integrity==="failed"?"error":status.data.verified?"success":"warning"}
+        title={status.data.integrity==="failed"?"Bản ký không đạt kiểm tra toàn vẹn":status.data.verified?"Đã đối chiếu độc lập":current?"Chờ xác minh độc lập":"Chưa có bản ký"}
+        description={status.data.note}/>:null}
+      {current&&status.data?.integrity==="verified"?<Button size="small" onClick={()=>void openDocumentFile({url:`/document-files/${current.id}/download`,filename:current.original_name,mimeType:"application/pdf"}).catch(error=>message.error(getErrorMessage(error)))}>Mở bản ký v{current.version_no}</Button>:null}
+      <Input key={inputKey} type="file" accept=".pdf,application/pdf" aria-label="Bản cam kết F.02 đã ký" disabled={busy}
+        onChange={e=>{const candidate=e.target.files?.[0];if(candidate&&(!candidate.name.toLowerCase().endsWith(".pdf")||candidate.size>20*1024*1024)){message.error("Chọn tệp PDF tối đa 20 MB.");setFile(null);setInputKey(k=>k+1);}else setFile(candidate??null);}}/>
+      <Button disabled={!file||busy||status.isFetching} loading={upload.isPending} onClick={()=>upload.mutate()}>Tải bản ký F.02</Button>
+      {upload.isError?<Alert type="error" title="Không lưu được bản ký" description={getErrorMessage(upload.error)}/>:null}
+      {current&&status.data?.integrity==="verified"&&!status.data.verified?<>{self?<Alert type="warning" title="Cần người xác minh khác người ký và người tải lên"/>:null}
+        <Input.TextArea value={note} onChange={e=>setNote(e.target.value)} aria-label="Căn cứ xác minh F.02" placeholder="Ghi rõ căn cứ đã đối chiếu chữ ký" maxLength={4000} rows={2} disabled={busy||self}/>
+        <Button type="primary" disabled={!actorId||self||busy||status.isFetching||status.isError||note.trim().length<20} loading={verify.isPending} onClick={()=>verify.mutate()}>Xác minh độc lập F.02</Button></>:null}
+      {verify.isError?<Alert type="error" title="Không xác minh được bản ký" description={getErrorMessage(verify.error)}/>:null}
+    </Space>
+  </Card>;
+}
+
 interface F11Row {
   row_no: number; competency_id: string; expert_code: string; full_name: string; criteria: string; level: string;
   technical_cluster: string; iaf_code: string; economic_sector: string; nace_code: string; nace_revision: string;
@@ -2542,6 +2590,7 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
                         {selectedExpert.suspension_reason ? <Descriptions.Item label="Lý do đình chỉ">{selectedExpert.suspension_reason}</Descriptions.Item> : null}
                       </Descriptions>
                     </Card>
+                    {canManage ? <F02CommitmentPanel key={selectedExpert.id} expertId={selectedExpert.id} subjectId={selectedExpert.account?.id} actorId={currentUserId} /> : null}
                   </div>
                 ),
               },
