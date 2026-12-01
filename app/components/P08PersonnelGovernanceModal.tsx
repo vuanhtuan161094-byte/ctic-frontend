@@ -27,6 +27,12 @@ export default function P08PersonnelGovernanceModal({expertId,jobTitle,scopes,op
   const [decision,setDecision]=useState<{path:string;title:string}|null>(null);
   const [note,setNote]=useState("");
   const [exporting,setExporting]=useState<string|null>(null);
+  const exportF08=async(format:"docx"|"pdf")=>{
+    setExporting("f08");
+    try{await downloadDocumentFile({url:`/p08/forms/f08/${expertId}/export?format=${format}`,filename:"F.08-P.08-CHUA-KY."+format,timeoutMs:650000});}
+    catch(e){message.error(getErrorMessage(e,"Không xuất được F.08"));}
+    finally{setExporting(null);}
+  };
   const authority=useQuery({queryKey:["p08","authority"],enabled:open,queryFn:async()=>(await api.get<{qmr:boolean}>("/p08/personnel/authority")).data});
   const f10Authority=useQuery({queryKey:["p08","f10-authority"],enabled:open&&tab==="f10",queryFn:async()=>(await api.get<{certification_approver:boolean;enforced:boolean}>("/p08/personnel/f10-authority")).data});
   const openDecision=(path:string,title:string)=>{setNote("");setDecision({path,title});};
@@ -117,6 +123,10 @@ export default function P08PersonnelGovernanceModal({expertId,jobTitle,scopes,op
           <Table size="small" rowKey="id" dataSource={f10.data.evidence} pagination={{pageSize:8}} scroll={{x:760}} columns={[
             {title:"Loại",dataIndex:"evidence_type"},{title:"Tên bằng chứng",dataIndex:"title"},{title:"Tham chiếu",dataIndex:"reference_no"},
             {title:"Ngày công",dataIndex:"mandays"},{title:"Điểm",dataIndex:"score"},{title:"Kết quả",dataIndex:"result"}]}/></>:null}
+      </Space>},
+      {key:"f08",label:"F.08 — Cập nhật năng lực",children:<Space orientation="vertical" style={{width:"100%"}}>
+        <Alert type="info" showIcon title="Phiếu cập nhật năng lực nhân sự" description="Trích xuất hồ sơ học vấn, đào tạo đã hoàn thành, kinh nghiệm, phạm vi phê duyệt và ngày công thực tế. Trường chưa có dữ liệu để trống. Bản GHG F.08.02 cần mẫu riêng."/>
+        <Space wrap><Button disabled={!!exporting} onClick={()=>void exportF08("docx")}>Word chưa ký</Button><Button type="primary" disabled={!!exporting} onClick={()=>void exportF08("pdf")}>PDF chưa ký</Button></Space>
       </Space>},
       {key:"history",label:"Lịch sử",children:<Space orientation="vertical" style={{width:"100%"}}>
         {history.isError?<Alert type="error" title="Không tải được lịch sử P.08" description={getErrorMessage(history.error)}/>:null}

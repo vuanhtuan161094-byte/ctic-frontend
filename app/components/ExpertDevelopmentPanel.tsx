@@ -616,7 +616,16 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
     },
   ];
 
-  const monitoringActionNode = (row: MonitoringRecord) => canManage && row.status === "PLANNED" ? (
+  const [exportingWitness,setExportingWitness]=useState<string|null>(null);
+  const exportF09=async(row:MonitoringRecord,format:"docx"|"pdf")=>{
+    setExportingWitness(row.id);
+    try{await downloadDocumentFile({url:`/p08/forms/f09/${expertId}/${row.id}/export?format=${format}`,filename:"F.09-P.08-CHUA-KY."+format,timeoutMs:650000});}
+    catch(error){message.error(getErrorMessage(error));}
+    finally{setExportingWitness(null);}
+  };
+  const monitoringActionNode = (row: MonitoringRecord) => canManage && row.status==="COMPLETED"&&row.monitoring_method==="WITNESS"&&row.witness_items.length ? (
+    <Space wrap><Button size="small" disabled={!!exportingWitness} onClick={()=>void exportF09(row,"docx")}>F.09 Word</Button><Button size="small" disabled={!!exportingWitness} onClick={()=>void exportF09(row,"pdf")}>F.09 PDF</Button></Space>
+  ) : canManage && row.status === "PLANNED" ? (
     <Space wrap>
       <Button icon={<FileSearchOutlined />} onClick={() => {
         setMonitoringCompleteId(row.id);
