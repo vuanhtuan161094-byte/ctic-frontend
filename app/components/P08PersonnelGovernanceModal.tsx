@@ -15,7 +15,9 @@ interface Rating {criterion:number;score?:number;required_action:string;criterio
 interface PersonnelRecord {effectiveness_closed?:boolean;effectiveness_verification?:{verification_date:string;closed:boolean;results:EffectivenessResult[]}|null;qmr_approved:boolean;acknowledged:boolean;follow_up_confirmed:boolean;id:string;form_code:string;status:string;reference_date:string;next_review_date:string|null;payload:{job_title?:string;department?:string;competence_basis?:string;main_jobs?:string;supporting_jobs?:string;authority?:string;conclusion?:string;management_action_required?:boolean;ratings?:Rating[]};}
 interface EffectivenessResult {criterion:number;result:"EFFECTIVE"|"INEFFECTIVE";evidence_reference:string;verification_note:string}
 interface EffectivenessValues {verification_date:string;results:EffectivenessResult[]}
-interface F10Evidence {reviewed:boolean;enforced:boolean;manual_review_required:boolean;approval_granted:boolean;requirements:string[];checks:{label:string;evidence_ids:string[]}[];evidence:{id:string;evidence_type:string;title:string;reference_no:string|null;mandays:string|number|null;score:string|number|null;result:string|null}[];}
+interface F10Criterion {criterion:number;result:"SATISFIED"|"NOT_SATISFIED"|"NOT_APPLICABLE";evidence_ids:string[];finding:string}
+interface F10Assessment {valid:boolean;criteria:F10Criterion[];assessment_id:string|null;signed_file:{id:string;original_name:string;integrity:boolean}|null}
+interface F10Evidence {assessment?:F10Assessment;criterion_labels?:string[];reviewed:boolean;enforced:boolean;manual_review_required:boolean;approval_granted:boolean;requirements:string[];checks:{label:string;evidence_ids:string[]}[];evidence:{id:string;evidence_type:string;title:string;reference_no:string|null;mandays:string|number|null;score:string|number|null;result:string|null}[];}
 interface F06Values {assignment_date:string;job_title:string;department:string;competence_basis:string;main_jobs:string;supporting_jobs:string;authority:string;}
 interface F07Values {assessment_date:string;job_title:string;department:string;conclusion:string;ratings:Rating[];}
 export default function P08PersonnelGovernanceModal({expertId,jobTitle,scopes,open,onClose}:{expertId:string;jobTitle?:string|null;scopes:Scope[];open:boolean;onClose:()=>void}) {
@@ -23,6 +25,10 @@ export default function P08PersonnelGovernanceModal({expertId,jobTitle,scopes,op
   const qc=useQueryClient();
   const [tab,setTab]=useState("f01");
   const [scopeId,setScopeId]=useState<string>();
+  const [f10AssessmentOpen,setF10AssessmentOpen]=useState(false);
+  const [f10AssessmentForm]=Form.useForm<{criteria:F10Criterion[]}>();
+  const [f10UploadOpen,setF10UploadOpen]=useState(false);
+  const [f10File,setF10File]=useState<File|null>(null);
   const [effectiveness,setEffectiveness]=useState<PersonnelRecord|null>(null);
   const [effectivenessForm]=Form.useForm<EffectivenessValues>();
   const [decision,setDecision]=useState<{path:string;title:string}|null>(null);
@@ -71,6 +77,12 @@ export default function P08PersonnelGovernanceModal({expertId,jobTitle,scopes,op
   };
   const f10=useQuery({queryKey:["p08",expertId,"f10",scopeId],enabled:open&&!!scopeId&&tab==="f10",
     queryFn:async()=>(await api.get<F10Evidence>(`/p08/personnel/${expertId}/f10-evidence/${scopeId}`)).data});
+  const refreshF10=()=>qc.invalidateQueries({queryKey:["p08",expertId,"f10",scopeId]});
+  const saveF10=useMutation({mutationFn:(values:{criteria:F10Criterion[]})=>api.post(`/p08/personnel/${expertId}/f10-assessment/${scopeId}`,values),
+    onSuccess:async()=>{setF10AssessmentOpen(false);await refreshF10();message.success("Đã lưu đối chiếu F.10.02; chưa cấp phê duyệt.");},onError:e=>message.error(getErrorMessage(e))});
+  const uploadF10=useMutation({mutationFn:async()=>{if(!scopeId||!f10File)throw Error("Chưa chọn PDF");const body=new FormData();body.append("file",f10File);body.append("entity_type","p08_f10_scope");body.append("entity_id",scopeId);body.append("document_type","p08_f10_signed");body.append("file_kind","signed_scan");return api.post("/document-files/upload",body);},
+    onSuccess:async()=>{setF10UploadOpen(false);setF10File(null);await refreshF10();message.success("Đã lưu bản ký F.10.02.");},onError:e=>message.error(getErrorMessage(e))});
+  const openF10Assessment=()=>{const data=f10.data;if(!data?.criterion_labels)return;f10AssessmentForm.resetFields();f10AssessmentForm.setFieldsValue({criteria:data.assessment?.valid?data.assessment.criteria:data.criterion_labels.map((_,i)=>({criterion:i+1,evidence_ids:[],finding:""}))});setF10AssessmentOpen(true);};
   const save06=useMutation({mutationFn:(values:F06Values)=>api.post(`/p08/personnel/${expertId}/f06-draft`,values),
     onSuccess:async()=>{f06.resetFields();await qc.invalidateQueries({queryKey:key});message.success("Đã lưu dự thảo F.06, chưa phân công chính thức.");setTab("history");}});
   const save07=useMutation({mutationFn:(values:F07Values)=>api.post(`/p08/personnel/${expertId}/f07-assessment`,values),
@@ -123,13 +135,22 @@ export default function P08PersonnelGovernanceModal({expertId,jobTitle,scopes,op
         </Form></>},
       {key:"f10",label:"F.10 — Bằng chứng",children:<Space orientation="vertical" style={{width:"100%"}}>
         <Alert type="warning" showIcon title="Đối chiếu trước phê duyệt" description="Không tự quyết định phê duyệt. Số tệp không tương đương số cuộc đánh giá; người thẩm xét phải xác minh nội dung bằng chứng."/>
-        <Select aria-label="Phạm vi năng lực F.10" style={{width:"100%"}} value={scopeId} onChange={setScopeId} placeholder="Chọn phạm vi năng lực" options={scopes.map(s=>({value:s.id,label:`${s.standard_code} — IAF ${s.iaf_code} — ${s.competency_role}`}))}/>
+        <Select aria-label="Phạm vi năng lực F.10" style={{width:"100%"}} value={scopeId} onChange={v=>{setScopeId(v);setF10AssessmentOpen(false);setF10UploadOpen(false);}} placeholder="Chọn phạm vi năng lực" options={scopes.map(s=>({value:s.id,label:`${s.standard_code} — IAF ${s.iaf_code} — ${s.competency_role}`}))}/>
         {f10.isError?<Alert type="error" title="Không tải được bằng chứng F.10" description={getErrorMessage(f10.error)}/>:null}
         {f10.data?<><Space wrap>
           <Button disabled={!!exporting||f10.isFetching||!scopeId} onClick={()=>void exportApprovalDraft("f10","docx")}>F.10.02 Word dự thảo</Button>
           <Button disabled={!!exporting||f10.isFetching||!scopeId} onClick={()=>void exportApprovalDraft("f10","pdf")}>F.10.02 PDF dự thảo</Button>
         </Space><Alert type={f10.data.enforced?"info":"warning"} title={f10.data.enforced?"Cổng F.10 đang áp dụng":"Cổng F.10 chưa bật — đang dùng luồng phê duyệt hiện hành"} description={f10.data.reviewed?"Đã thẩm xét phiên bản hồ sơ hiện tại; chưa thay thế quyết định phê duyệt năng lực.":"Cần thẩm xét đúng phiên bản hồ sơ."}/>
-          {f10Authority.data?.certification_approver&&scopeId&&!f10.data.reviewed?<Button type="primary" disabled={!source.data?.qmr_attested||f10.isFetching||f10.isError} onClick={()=>openDecision(`/p08/personnel/${expertId}/f10-review/${scopeId}`,"Thẩm xét F.10.02 — Phòng Chứng nhận")}>Ghi nhận thẩm xét F.10</Button>:null}
+          {f10.data.assessment?<Card size="small" title="Đối chiếu 7 nhóm tiêu chí và bản ký">
+            <Tag color={f10.data.assessment.valid?"green":"orange"}>{f10.data.assessment.valid?"Đã ghi nhận đối chiếu hiện hành":"Chưa có đối chiếu hợp lệ"}</Tag>
+            {f10.data.assessment.criteria.map(c=><p key={c.criterion}>{f10.data?.criterion_labels?.[c.criterion-1]}: <Tag color={c.result==="SATISFIED"?"green":c.result==="NOT_SATISFIED"?"red":"default"}>{c.result==="SATISFIED"?"Đạt":c.result==="NOT_SATISFIED"?"Không đạt":"Không áp dụng"}</Tag> {c.finding}</p>)}
+            <Space wrap>
+              <Button disabled={!source.data?.qmr_attested||f10.isFetching} onClick={openF10Assessment}>Ghi nhận đối chiếu</Button>
+              <Button disabled={!f10.data.assessment.valid||f10.isFetching} onClick={()=>{setF10File(null);setF10UploadOpen(true);}}>Tải F.10.02 đã ký</Button>
+              {f10.data.assessment.signed_file?<Button disabled={!f10.data.assessment.signed_file.integrity} onClick={()=>{const file=f10.data?.assessment?.signed_file;if(file)void openDocumentFile({url:`/document-files/${file.id}/download`,filename:file.original_name,mimeType:"application/pdf"}).catch(e=>message.error(getErrorMessage(e)));}}>Xem bản ký</Button>:null}
+            </Space>
+          </Card>:null}
+          {f10Authority.data?.certification_approver&&scopeId&&!f10.data.reviewed?<Button type="primary" disabled={!source.data?.qmr_attested||f10.isFetching||f10.isError||!f10.data.assessment?.valid||!f10.data.assessment.signed_file?.integrity||f10.data.assessment.criteria.some(c=>c.result==="NOT_SATISFIED")} onClick={()=>openDecision(`/p08/personnel/${expertId}/f10-review/${scopeId}`,"Thẩm xét F.10.02 — Phòng Chứng nhận")}>Ghi nhận thẩm xét F.10</Button>:null}
           <Card size="small" title="Điều kiện cần đối chiếu">{f10.data.requirements.map((v,i)=><p key={i}>{v}</p>)}</Card>
           <Card size="small" title="Nhóm hồ sơ">{f10.data.checks.map((check,i)=><p key={i}><Tag color={check.evidence_ids.length?"blue":"orange"}>{check.evidence_ids.length} hồ sơ</Tag> {check.label}</p>)}</Card>
           <Table size="small" rowKey="id" dataSource={f10.data.evidence} pagination={{pageSize:8}} scroll={{x:760}} columns={[
@@ -177,6 +198,19 @@ export default function P08PersonnelGovernanceModal({expertId,jobTitle,scopes,op
           <Form.Item name={["results",i,"verification_note"]} label="Căn cứ xác minh" rules={[required,{min:20}]}><Input.TextArea rows={3} maxLength={4000}/></Form.Item>
         </Card>)}
       </Form>
+    </Modal>
+    <Modal open={f10AssessmentOpen} title="Đối chiếu năng lực F.10.02" width="min(900px,96vw)" onCancel={()=>{if(!saveF10.isPending)setF10AssessmentOpen(false);}} onOk={()=>f10AssessmentForm.submit()} confirmLoading={saveF10.isPending} okText="Lưu đối chiếu">
+      <Alert type="info" title="Không áp dụng phải có căn cứ; mỗi kết luận đạt phải gắn bằng chứng thuộc phạm vi."/>
+      <Form form={f10AssessmentForm} layout="vertical" onFinish={v=>saveF10.mutate(v)}>
+      {(f10.data?.criterion_labels??[]).map((label,i)=><Card key={i} size="small" title={`${i+1}. ${label}`} style={{marginBlock:8}}>
+        <Form.Item hidden name={["criteria",i,"criterion"]}><InputNumber/></Form.Item>
+        <Form.Item name={["criteria",i,"result"]} label="Kết quả" rules={[required]}><Select options={[{value:"SATISFIED",label:"Đạt"},{value:"NOT_SATISFIED",label:"Không đạt"},{value:"NOT_APPLICABLE",label:"Không áp dụng"}]}/></Form.Item>
+        <Form.Item name={["criteria",i,"evidence_ids"]} label="Bằng chứng"><Select mode="multiple" options={(f10.data?.evidence??[]).map(e=>({value:e.id,label:e.title+(e.reference_no?" — "+e.reference_no:"")}))}/></Form.Item>
+        <Form.Item name={["criteria",i,"finding"]} label="Căn cứ đối chiếu" rules={[required,{min:10}]}><Input.TextArea rows={3} maxLength={4000}/></Form.Item>
+      </Card>)}</Form>
+    </Modal>
+    <Modal open={f10UploadOpen} title="Tải F.10.02 đã ký" onCancel={()=>{if(!uploadF10.isPending)setF10UploadOpen(false);}} onOk={()=>uploadF10.mutate()} confirmLoading={uploadF10.isPending} okButtonProps={{disabled:!f10File}}>
+      <Input key={String(f10UploadOpen)} type="file" accept=".pdf,application/pdf" onChange={e=>{const f=e.target.files?.[0];if(f&&(!f.name.toLowerCase().endsWith(".pdf")||f.size>20*1024*1024)){message.error("Chọn PDF tối đa 20 MB.");setF10File(null);}else setF10File(f??null);}}/>
     </Modal>
     <Modal open={!!decision} title={decision?.title} onCancel={()=>{if(!decide.isPending)setDecision(null);}} onOk={()=>decide.mutate()} confirmLoading={decide.isPending} okButtonProps={{disabled:note.trim().length<20}} okText="Ghi nhận">
       <Alert type="warning" title="Chỉ xác nhận sau khi đã đối chiếu hồ sơ thực tế. Không thay chữ ký pháp lý."/>
