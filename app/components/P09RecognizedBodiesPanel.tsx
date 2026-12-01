@@ -26,6 +26,7 @@ interface F16Revision {
 }
 interface F16IssuedStatus {
   official_issued: boolean;
+  signed_file_integrity?: "verified" | "failed" | "missing";
   signed_file_id: string | null;
   signed_file_sha256: string | null;
   issued_by: string | null;
@@ -61,8 +62,11 @@ export function P09RecognizedBodiesPanel() {
     staleTime: 60000,
   });
   const roles = accessQuery.data?.roles.map((r) => r.toUpperCase()) ?? [];
-  const visible = roles.includes("ADMIN") || roles.includes("STAFF");
-  const canApprove = roles.includes("ADMIN");
+  const permissions = accessQuery.data?.permissions ?? [];
+  const internalRole = roles.includes("ADMIN") || roles.includes("STAFF");
+  const visible = internalRole && permissions.includes("documents.read");
+  const canManage = visible && permissions.includes("documents.manage");
+  const canApprove = canManage && roles.includes("ADMIN");
   const readOnly = !visible;
 
   const revisionsQuery = useQuery({
@@ -83,7 +87,7 @@ export function P09RecognizedBodiesPanel() {
   });
 
   const renderCurrentForm = async (format: "docx" | "pdf") => {
-    if (!currentApproved) return;
+    if (!currentApproved || !canManage) return;
     try {
       setExportBusy(format);
       const response = (await api.post<F16Export>(
@@ -130,7 +134,8 @@ export function P09RecognizedBodiesPanel() {
 
   const issueApprovedForm = async () => {
     const signedId = issueStatusQuery.data?.signed_file_id;
-    if (!currentApproved || !signedId || issueNote.trim().length < 20 || !canApprove) return;
+    if (!currentApproved || !signedId || issueNote.trim().length < 20 || !canApprove ||
+      issueStatusQuery.isFetching || issueStatusQuery.isError || issueStatusQuery.data?.signed_file_integrity !== "verified" || issueStatusQuery.data.official_issued) return;
     try {
       setIssueBusy(true);
       await api.post(`/p09/recognized-certification-bodies/${currentApproved.id}/issue`, {
@@ -180,8 +185,8 @@ export function P09RecognizedBodiesPanel() {
   if (accessQuery.isLoading || readOnly) return null;
   return (
     <Card title="F.16 — Danh sách tổ chức được thừa nhận" style={{ marginTop: 16 }}
-      extra={<Button icon={<ReloadOutlined />} size="small" onClick={() => void revisionsQuery.refetch()}
-        loading={revisionsQuery.isFetching}>Tải lại</Button>}>
+      extra={<Button icon={<ReloadOutlined />} size="small" onClick={() => void queryClient.invalidateQueries({ queryKey: ["p09", "f16"] })}
+        loading={revisionsQuery.isFetching || issueStatusQuery.isFetching}>Tải lại</Button>}>
       <Space direction="vertical" size={12} style={{ width: "100%" }}>
         <Alert showIcon type="info" message="Phê duyệt F.16 không đồng nghĩa tự động giảm ngày công đánh giá"
           description="Danh sách chỉ có hiệu lực nội bộ sau khi một quản trị viên khác phê duyệt. Việc công nhận kết quả đánh giá và điều chỉnh ngày công phải có xem xét riêng; bản điện tử này không thay thế chữ ký trên mẫu gốc." />
@@ -204,14 +209,22 @@ export function P09RecognizedBodiesPanel() {
         {currentApproved ? (
           <Card size="small" title={`Xuất và phát hành F.16 v${currentApproved.revision_no}`}>
             <Space direction="vertical" size={12} style={{ width: "100%" }}>
-              <Alert showIcon type={issueStatusQuery.data?.official_issued ? "success" : "warning"}
-                message={issueStatusQuery.data?.official_issued
-                  ? "Bản F.16 đã được xác nhận phát hành theo SHA-256 hiện hành"
-                  : "Chưa phát hành chính thức theo bản ký"} />
+              {issueStatusQuery.isError ? (
+                <Alert showIcon type="error" message="Không xác minh được trạng thái bản ký F.16"
+                  action={<Button size="small" onClick={() => void issueStatusQuery.refetch()}>Thử lại</Button>} />
+              ) : issueStatusQuery.data?.signed_file_integrity === "failed" ? (
+                <Alert showIcon type="error" message="Bản ký F.16 không đạt kiểm tra toàn vẹn"
+                  description="Tệp đã thay đổi hoặc không còn trong kho hồ sơ. Cần tải lại bản ký hợp lệ và xác nhận độc lập trước khi phát hành." />
+              ) : (
+                <Alert showIcon type={issueStatusQuery.data?.official_issued && issueStatusQuery.data?.signed_file_integrity === "verified" ? "success" : "warning"}
+                  message={issueStatusQuery.data?.official_issued && issueStatusQuery.data?.signed_file_integrity === "verified"
+                    ? "Bản F.16 đã được xác nhận phát hành theo SHA-256 hiện hành"
+                    : "Chưa phát hành chính thức theo bản ký"} />
+              )}
               <Space wrap>
-                <Button disabled={Boolean(exportBusy)} loading={exportBusy === "docx"}
+                <Button disabled={!canManage || Boolean(exportBusy)} loading={exportBusy === "docx"}
                   onClick={() => void renderCurrentForm("docx")}>Xuất Word chưa ký</Button>
-                <Button disabled={Boolean(exportBusy)} loading={exportBusy === "pdf"}
+                <Button disabled={!canManage || Boolean(exportBusy)} loading={exportBusy === "pdf"}
                   onClick={() => void renderCurrentForm("pdf")}>Xuất PDF chưa ký</Button>
               </Space>
               {canApprove ? (
@@ -227,7 +240,7 @@ export function P09RecognizedBodiesPanel() {
                         rows={3} value={issueNote}
                         onChange={(event) => setIssueNote(event.target.value)}
                         placeholder="Ghi rõ căn cứ đối chiếu chữ ký, ngày, thẩm quyền..." />
-                      <Button type="primary" disabled={issueBusy || issueNote.trim().length < 20}
+                      <Button type="primary" disabled={issueBusy || issueNote.trim().length < 20 || issueStatusQuery.isFetching || issueStatusQuery.isError || issueStatusQuery.data.signed_file_integrity !== "verified"}
                         onClick={() => void issueApprovedForm()}>Xác nhận phát hành độc lập</Button>
                     </>
                   ) : null}
@@ -241,7 +254,7 @@ export function P09RecognizedBodiesPanel() {
             Xem xét phê duyệt F.16 v{pending.revision_no}
           </Button>
         ) : null}
-        <Collapse items={[{
+        {canManage ? <Collapse items={[{
           key: "create",
           label: "Lập phiên bản F.16 mới",
           children: <Form<FormValues> form={form} layout="vertical"
@@ -277,7 +290,7 @@ export function P09RecognizedBodiesPanel() {
             <Button type="primary" htmlType="submit" icon={<SaveOutlined />} loading={createMutation.isPending}
               disabled={Boolean(pending)}>Lưu dự thảo chờ phê duyệt</Button>
           </Form>,
-        }]} />
+        }]} /> : null}
         <Collapse items={[{
           key: "history",
           label: `Lịch sử phiên bản F.16 (${revisions.length})`,

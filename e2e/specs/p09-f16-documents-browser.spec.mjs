@@ -16,7 +16,8 @@ const revision = {
   organizations: [{ name: "Tổ chức được thừa nhận A", recognition_scope: "ISO 9001:2015" }],
   manday_reduction_authorized: false, signed_original_attested: false,
 };
-test("F.16 approved register and unsigned/signed release gates remain visible across viewports", async ({page}, testInfo) => {
+for (const integrity of ["missing", "failed"]) {
+test(`F.16 release gates remain visible across viewports (${integrity})`, async ({page}, testInfo) => {
   const runtime = watchRuntimeIssues(page);
   const writes = [];
   await page.addInitScript((v) => {
@@ -56,7 +57,9 @@ test("F.16 approved register and unsigned/signed release gates remain visible ac
     } else if (pathname === "/p09/recognized-certification-bodies") {
       result = [revision];
     } else if (pathname.endsWith("/issue-status")) {
-      result = {official_issued:false,signed_file_id:null,signed_file_sha256:null};
+      result = {official_issued:false,signed_file_integrity:integrity,
+        signed_file_id:integrity === "failed" ? "44444444-4444-4444-8444-444444444444" : null,
+        signed_file_sha256:integrity === "failed" ? "a".repeat(64) : null};
     } else if (pathname === "/platform-branding") {
       result = {};
     }
@@ -66,12 +69,20 @@ test("F.16 approved register and unsigned/signed release gates remain visible ac
   const card = page.getByText("F.16 — Danh sách tổ chức được thừa nhận");
   await expect(card).toBeVisible();
   await expect(page.getByText("Tổ chức được thừa nhận A")).toBeVisible();
-  await expect(page.getByText("Chưa phát hành chính thức theo bản ký")).toBeVisible();
+  if (integrity === "failed") {
+    await expect(page.getByText("Bản ký F.16 không đạt kiểm tra toàn vẹn")).toBeVisible();
+    await page.getByLabel("Căn cứ phát hành F.16").fill("Đã kiểm tra căn cứ nhưng tệp bị thay đổi");
+    await expect(page.getByRole("button", {name:"Xác nhận phát hành độc lập"})).toBeDisabled();
+  } else {
+    await expect(page.getByText("Chưa phát hành chính thức theo bản ký")).toBeVisible();
+  }
   await expect(page.getByRole("button", {name:"Xuất Word chưa ký"})).toBeVisible();
   await expect(page.getByRole("button", {name:"Xuất PDF chưa ký"})).toBeVisible();
   await expect(page.getByLabel("Bản ký F.16")).toBeVisible();
   await expectNoHorizontalOverflow(page);
-  await captureVisualBaseline(page,testInfo,"p09-f16-controlled-unsigned", {fullPage:false});
+  await captureVisualBaseline(page,testInfo,"p09-f16-controlled-" + integrity, {fullPage:false});
   expect(writes).toEqual([]);
   runtime.assertClean();
 });
+
+}

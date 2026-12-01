@@ -16,6 +16,9 @@ test("F16 renders marked unsigned Word/PDF, uploads current signed scan and sepa
   assert.match(s, /canApprove/);
   assert.match(s, /!issueStatusQuery\.data\.official_issued/);
   assert.match(s, /bản F\.16 đã ký/);
+  assert.match(s, /signed_file_integrity !== "verified"/);
+  assert.match(s, /Bản ký F\.16 không đạt kiểm tra toàn vẹn/);
+  assert.match(s, /permissions\.includes\("documents.manage"\)/);
 });
 
 test("F18 only prepares three exact legal-source variants, unverified source buttons disabled", () => {
