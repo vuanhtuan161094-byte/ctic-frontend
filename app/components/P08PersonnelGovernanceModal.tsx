@@ -27,6 +27,14 @@ export default function P08PersonnelGovernanceModal({expertId,jobTitle,scopes,op
   const [decision,setDecision]=useState<{path:string;title:string}|null>(null);
   const [note,setNote]=useState("");
   const [exporting,setExporting]=useState<string|null>(null);
+  const exportApprovalDraft=async(variant:"f08-ghg"|"f10-ghg"|"f10",format:"docx"|"pdf")=>{
+    if(variant==="f10"&&!scopeId)return;
+    setExporting(variant);
+    const code=variant==="f10"?"F.10.02-P.08":variant==="f10-ghg"?"F.10.03-P.08":"F.08.02-P.08";
+    try{await downloadDocumentFile({url:`/p08/forms/${variant}/${expertId}${variant==="f10"?"/"+scopeId:""}/export?format=${format}`,filename:code+"-CHUA-KY."+format,timeoutMs:650000});}
+    catch(e){message.error(getErrorMessage(e,"Không xuất được biểu mẫu"));}
+    finally{setExporting(null);}
+  };
   const exportF08=async(format:"docx"|"pdf")=>{
     setExporting("f08");
     try{await downloadDocumentFile({url:`/p08/forms/f08/${expertId}/export?format=${format}`,filename:"F.08-P.08-CHUA-KY."+format,timeoutMs:650000});}
@@ -116,7 +124,10 @@ export default function P08PersonnelGovernanceModal({expertId,jobTitle,scopes,op
         <Alert type="warning" showIcon title="Đối chiếu trước phê duyệt" description="Không tự quyết định phê duyệt. Số tệp không tương đương số cuộc đánh giá; người thẩm xét phải xác minh nội dung bằng chứng."/>
         <Select aria-label="Phạm vi năng lực F.10" style={{width:"100%"}} value={scopeId} onChange={setScopeId} placeholder="Chọn phạm vi năng lực" options={scopes.map(s=>({value:s.id,label:`${s.standard_code} — IAF ${s.iaf_code} — ${s.competency_role}`}))}/>
         {f10.isError?<Alert type="error" title="Không tải được bằng chứng F.10" description={getErrorMessage(f10.error)}/>:null}
-        {f10.data?<><Alert type={f10.data.enforced?"info":"warning"} title={f10.data.enforced?"Cổng F.10 đang áp dụng":"Cổng F.10 chưa bật — đang dùng luồng phê duyệt hiện hành"} description={f10.data.reviewed?"Đã thẩm xét phiên bản hồ sơ hiện tại; chưa thay thế quyết định phê duyệt năng lực.":"Cần thẩm xét đúng phiên bản hồ sơ."}/>
+        {f10.data?<><Space wrap>
+          <Button disabled={!!exporting||f10.isFetching||!scopeId} onClick={()=>void exportApprovalDraft("f10","docx")}>F.10.02 Word dự thảo</Button>
+          <Button disabled={!!exporting||f10.isFetching||!scopeId} onClick={()=>void exportApprovalDraft("f10","pdf")}>F.10.02 PDF dự thảo</Button>
+        </Space><Alert type={f10.data.enforced?"info":"warning"} title={f10.data.enforced?"Cổng F.10 đang áp dụng":"Cổng F.10 chưa bật — đang dùng luồng phê duyệt hiện hành"} description={f10.data.reviewed?"Đã thẩm xét phiên bản hồ sơ hiện tại; chưa thay thế quyết định phê duyệt năng lực.":"Cần thẩm xét đúng phiên bản hồ sơ."}/>
           {f10Authority.data?.certification_approver&&scopeId&&!f10.data.reviewed?<Button type="primary" disabled={!source.data?.qmr_attested||f10.isFetching||f10.isError} onClick={()=>openDecision(`/p08/personnel/${expertId}/f10-review/${scopeId}`,"Thẩm xét F.10.02 — Phòng Chứng nhận")}>Ghi nhận thẩm xét F.10</Button>:null}
           <Card size="small" title="Điều kiện cần đối chiếu">{f10.data.requirements.map((v,i)=><p key={i}>{v}</p>)}</Card>
           <Card size="small" title="Nhóm hồ sơ">{f10.data.checks.map((check,i)=><p key={i}><Tag color={check.evidence_ids.length?"blue":"orange"}>{check.evidence_ids.length} hồ sơ</Tag> {check.label}</p>)}</Card>
@@ -127,6 +138,11 @@ export default function P08PersonnelGovernanceModal({expertId,jobTitle,scopes,op
       {key:"f08",label:"F.08 — Cập nhật năng lực",children:<Space orientation="vertical" style={{width:"100%"}}>
         <Alert type="info" showIcon title="Phiếu cập nhật năng lực nhân sự" description="Trích xuất hồ sơ học vấn, đào tạo đã hoàn thành, kinh nghiệm, phạm vi phê duyệt và ngày công thực tế. Trường chưa có dữ liệu để trống. Bản GHG F.08.02 cần mẫu riêng."/>
         <Space wrap><Button disabled={!!exporting} onClick={()=>void exportF08("docx")}>Word chưa ký</Button><Button type="primary" disabled={!!exporting} onClick={()=>void exportF08("pdf")}>PDF chưa ký</Button></Space>
+      </Space>},
+      {key:"ghg",label:"Hồ sơ GHG",children:<Space orientation="vertical" style={{width:"100%"}}>
+        <Alert type="warning" showIcon title="Dự thảo GHG riêng, chưa xác nhận năng lực" description="Không dùng IAF/NACE của chứng nhận hệ thống làm lĩnh vực thẩm tra GHG. Chỉ điền thông tin nhân sự, kinh nghiệm và đào tạo GHG có dữ liệu. Các phần phê duyệt, thực tập và mã thẩm tra viên cần bổ sung bằng chứng và quy trình GHG riêng."/>
+        <Space wrap><Button disabled={!!exporting} onClick={()=>void exportApprovalDraft("f08-ghg","docx")}>F.08.02 Word</Button><Button disabled={!!exporting} onClick={()=>void exportApprovalDraft("f08-ghg","pdf")}>F.08.02 PDF</Button></Space>
+        <Space wrap><Button disabled={!!exporting} onClick={()=>void exportApprovalDraft("f10-ghg","docx")}>F.10.03 Word</Button><Button disabled={!!exporting} onClick={()=>void exportApprovalDraft("f10-ghg","pdf")}>F.10.03 PDF</Button></Space>
       </Space>},
       {key:"history",label:"Lịch sử",children:<Space orientation="vertical" style={{width:"100%"}}>
         {history.isError?<Alert type="error" title="Không tải được lịch sử P.08" description={getErrorMessage(history.error)}/>:null}
