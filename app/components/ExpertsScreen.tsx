@@ -1001,11 +1001,55 @@ export function ExpertsScreen({ roles, selfService = false, currentUserId }: Exp
   return selfService ? <OwnCompetenciesWorkspace /> : <ManagedExpertsScreen roles={roles} currentUserId={currentUserId} />;
 }
 
+interface F11Row {
+  row_no: number; competency_id: string; expert_code: string; full_name: string; criteria: string; level: string;
+  technical_cluster: string; iaf_code: string; economic_sector: string; nace_code: string; nace_revision: string;
+  critical_iaf_code: string; approved_date: string;
+}
+interface F11Register {
+  form_code: string; as_of: string; unsigned: boolean; missing_master_fields: string[]; note: string; rows: F11Row[];
+}
+const f11Columns: {title:string;dataIndex:keyof F11Row}[] = [
+  {title:"TT",dataIndex:"row_no"},{title:"Mã chuyên gia",dataIndex:"expert_code"},{title:"Họ tên",dataIndex:"full_name"},
+  {title:"Chuẩn mực",dataIndex:"criteria"},{title:"Cấp độ",dataIndex:"level"},{title:"Nhóm ngành",dataIndex:"technical_cluster"},
+  {title:"IAF",dataIndex:"iaf_code"},{title:"Ngành kinh tế",dataIndex:"economic_sector"},{title:"NACE rev. 2",dataIndex:"nace_code"},
+  {title:"IAF trọng yếu",dataIndex:"critical_iaf_code"},{title:"Ngày phê duyệt",dataIndex:"approved_date"},
+];
+function F11RegisterModal({open,onClose}:{open:boolean;onClose:()=>void}) {
+  const query=useQuery({queryKey:["experts","f11-register"],enabled:open,
+    queryFn:async()=>(await api.get<F11Register>("/experts/f11-register")).data,refetchOnMount:"always"});
+  const exportCsv=()=>{
+    if(!query.data || query.isFetching || query.isError) return;
+    // Prevent spreadsheet formulas from being interpreted when opening the draft CSV.
+    const cell=(value:unknown)=>{
+      let text=String(value??"");
+      if(/^[\s\u0000-\u001f]*[=+@-]/.test(text)||/^[\t\r\n]/.test(text)) text="'"+text;
+      return '"'+text.replace(/"/g,'""')+'"';
+    };
+    const rows=[["F.11-P.08 — BẢN DỰ THẢO CHƯA KÝ",query.data.as_of],f11Columns.map(c=>c.title),
+      ...query.data.rows.map(row=>f11Columns.map(c=>row[c.dataIndex]))];
+    const blob=new Blob(["\ufeff"+rows.map(row=>row.map(cell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"});
+    const url=URL.createObjectURL(blob);const link=document.createElement("a");
+    link.href=url;link.download="F.11-P.08-DU-THAO-"+query.data.as_of+".csv";
+    document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };
+  return <Modal title="F.11-P.08 — Danh sách chuyên gia" open={open} onCancel={onClose} width="min(1200px, 96vw)"
+    footer={<Space wrap><Button onClick={onClose}>Đóng</Button><Button type="primary" disabled={!query.data||query.isFetching||query.isError} onClick={exportCsv}>Tải CSV dự thảo</Button></Space>}>
+    <Alert type="warning" showIcon title="Bản trích xuất chưa ký, không thay thế phê duyệt hoặc chỉ định đoàn"
+      description={query.data?.note ?? "Chỉ gồm hồ sơ và phạm vi năng lực được duyệt còn hiệu lực."} />
+    {query.isError ? <Alert type="error" title="Không tải được danh sách F.11" description={getErrorMessage(query.error)} /> : null}
+    <Typography.Paragraph style={{marginTop:12}}>Ngày chốt dữ liệu: {query.data?.as_of ?? "—"} · {query.data?.rows.length ?? 0} phạm vi</Typography.Paragraph>
+    <Table rowKey="competency_id" size="small" loading={query.isFetching} columns={f11Columns} dataSource={query.data?.rows??[]}
+      scroll={{x:1300}} pagination={{pageSize:10,showSizeChanger:false}} />
+  </Modal>;
+}
+
 function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
   const { message } = App.useApp();
   const queryClient = useQueryClient();
   const breakpoints = Grid.useBreakpoint();
   const useCompactExpertList = !breakpoints.lg;
+  const [f11Open,setF11Open]=useState(false);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("active");
   const [expertPage, setExpertPage] = useState(1);
@@ -2203,13 +2247,15 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
             Hồ sơ, phạm vi IAF và bằng chứng năng lực chuyên gia.
           </Text>
         </div>
-        <Space>
+        <Space wrap>
           <Button icon={<ReloadOutlined />} onClick={() => void refreshAll()}>Làm mới</Button>
+          {roles.some(role=>["ADMIN","COORDINATOR"].includes(role.toUpperCase())) ? <Button onClick={()=>setF11Open(true)}>Danh sách F.11</Button> : null}
           <Button icon={<TeamOutlined />} onClick={() => setRecommendationModalOpen(true)}>Đối chiếu chuyên gia</Button>
           {canManage ? <Button icon={<UserAddOutlined />} onClick={openCreateProfile} type="primary">Thêm chuyên gia</Button> : null}
         </Space>
       </div>
 
+      <F11RegisterModal open={f11Open} onClose={()=>setF11Open(false)} />
       <div className="expert-kpi-grid">
         <Card><Statistic prefix={<TeamOutlined />} title="Tổng chuyên gia" value={overviewQuery.data?.experts.total ?? 0} /></Card>
         <Card><Statistic prefix={<SafetyCertificateOutlined />} title="Năng lực đã duyệt" value={overviewQuery.data?.competencies.approved ?? 0} /></Card>

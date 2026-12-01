@@ -88,6 +88,7 @@ interface AgreementEvidenceStatus {
   agreement_id: string;
   signed_file: { id: string; version_no: number; sha256: string | null } | null;
   evidence_verified: boolean;
+  signed_file_integrity?: "verified" | "failed" | "missing";
   verified_by: string | null;
   verified_at: string | null;
   legal_signatures_independently_validated: boolean;
@@ -231,7 +232,8 @@ export default function CommercialDocumentsPanel({
 
   const verifyEvidence = async () => {
     if (!agreement?.id || !agreementEvidenceQuery.data?.signed_file?.id ||
-        verificationNote.trim().length < 20) return;
+        agreementEvidenceQuery.isFetching || agreementEvidenceQuery.isError ||
+        agreementEvidenceQuery.data.signed_file_integrity !== "verified" || verificationNote.trim().length < 20) return;
     try {
       await api.post(`/certification-agreements/${agreement.id}/verify-evidence`, {
         signed_file_id: agreementEvidenceQuery.data.signed_file.id,
@@ -460,9 +462,9 @@ export default function CommercialDocumentsPanel({
           <Descriptions.Item label="Bản ký hiện hành">
             {signedFile ? `v${signedFile.version_no} · ${signedFile.original_name}` : "Chưa tải lên"}
             {!isContract && signedFile ? (
-              <Tag color={agreementEvidenceQuery.data?.evidence_verified ? "green" : "orange"}
+              <Tag color={agreementEvidenceQuery.data?.signed_file_integrity === "failed" ? "red" : agreementEvidenceQuery.data?.evidence_verified && agreementEvidenceQuery.data.signed_file_integrity === "verified" ? "green" : "orange"}
                 style={{ marginLeft: 8 }}>
-                {agreementEvidenceQuery.data?.evidence_verified ? "Đã đối chiếu độc lập" : "Chưa đối chiếu độc lập"}
+                {agreementEvidenceQuery.isError ? "Không kiểm tra được bản ký" : agreementEvidenceQuery.data?.signed_file_integrity === "failed" ? "Bản ký không đạt kiểm tra toàn vẹn" : agreementEvidenceQuery.data?.evidence_verified && agreementEvidenceQuery.data.signed_file_integrity === "verified" ? "Đã đối chiếu độc lập" : "Chưa đối chiếu độc lập"}
               </Tag>
             ) : null}
           </Descriptions.Item>
@@ -512,7 +514,7 @@ export default function CommercialDocumentsPanel({
 
           {!isContract && signedFile && canReviewSignedEvidence &&
             !agreementEvidenceQuery.data?.evidence_verified ? (
-              <Button disabled={!agreementEvidenceQuery.data?.signed_file?.sha256}
+              <Button disabled={!agreementEvidenceQuery.data?.signed_file?.sha256 || agreementEvidenceQuery.data.signed_file_integrity !== "verified" || agreementEvidenceQuery.isFetching || agreementEvidenceQuery.isError}
                 onClick={() => setVerificationOpen(true)}>
                 Xác minh bản ký
               </Button>
