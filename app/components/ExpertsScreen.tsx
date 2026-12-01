@@ -57,6 +57,7 @@ import { ResponsiveCardList, type ResponsiveCardItem } from "./design-system";
 import ExpertDevelopmentPanel from "./ExpertDevelopmentPanel";
 import ExpertResourceGovernancePanel from "./ExpertResourceGovernancePanel";
 import P08PersonnelGovernanceModal from "./P08PersonnelGovernanceModal";
+import P08PlanFormsModal from "./P08PlanFormsModal";
 
 const { Text, Title } = Typography;
 
@@ -2434,7 +2435,7 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
         <Space wrap>
           <Button icon={<ReloadOutlined />} onClick={() => void refreshAll()}>Làm mới</Button>
           {roles.some(role=>["ADMIN","COORDINATOR"].includes(role.toUpperCase())) ? <Button onClick={()=>setF11Open(true)}>Danh sách F.11</Button> : null}
-          {canManage ? <Button onClick={()=>setF04Open(true)}>Danh sách F.04</Button> : null}
+          {canManage ? <><P08PlanFormsModal/><Button onClick={()=>setF04Open(true)}>Danh sách F.04</Button></> : null}
           <Button icon={<TeamOutlined />} onClick={() => setRecommendationModalOpen(true)}>Đối chiếu chuyên gia</Button>
           {canManage ? <Button icon={<UserAddOutlined />} onClick={openCreateProfile} type="primary">Thêm chuyên gia</Button> : null}
         </Space>

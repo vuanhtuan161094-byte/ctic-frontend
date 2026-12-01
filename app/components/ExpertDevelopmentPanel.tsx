@@ -37,7 +37,7 @@ import dayjs from "dayjs";
 import { useMemo, useState } from "react";
 
 import { api, getErrorMessage } from "../lib/api";
-import { documentRequestFromFile, openDocumentFile } from "../lib/document-file-client";
+import { documentRequestFromFile, openDocumentFile, downloadDocumentFile } from "../lib/document-file-client";
 import { ResponsiveCardList, type ResponsiveCardItem } from "./design-system";
 
 const { Text } = Typography;
@@ -552,8 +552,16 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
     </Space>
   ) : <Text type="secondary">—</Text>;
 
+  const [exportingTraining,setExportingTraining]=useState<string|null>(null);
+  const exportF05=async(row:TrainingRecord,format:"docx"|"pdf")=>{
+    setExportingTraining(row.id);
+    try{await downloadDocumentFile({url:`/p08/forms/f05/${expertId}/${row.id}/export?format=${format}`,filename:"F.05-P.08-CHUA-KY."+format,timeoutMs:650000});}
+    catch(error){message.error(getErrorMessage(error));}
+    finally{setExportingTraining(null);}
+  };
   const trainingActionNode = (row: TrainingRecord) => canManage ? (
     <Space wrap>
+      {row.status==="COMPLETED"&&row.evaluated_at&&row.effectiveness_result?<><Button size="small" disabled={!!exportingTraining} onClick={()=>void exportF05(row,"docx")}>F.05 Word</Button><Button size="small" disabled={!!exportingTraining} onClick={()=>void exportF05(row,"pdf")}>F.05 PDF</Button></>:null}
       {row.status !== "CANCELLED" && !row.effectiveness_result ? (
         <Button icon={<CheckCircleOutlined />} onClick={() => {
           setTrainingEvaluationId(row.id);
