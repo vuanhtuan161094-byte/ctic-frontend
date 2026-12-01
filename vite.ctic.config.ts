@@ -48,6 +48,19 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       sourcemap: false,
+      // Vite 8.4 changed automatic chunk coalescing. Keep framework-heavy
+      // modules separate without weakening the authenticated entry budget.
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              { name: "vendor-antd-table", test: /[\\/]node_modules[\\/](?:@rc-component[\\/](?:table|virtual-list)|antd[\\/]es[\\/]table)[\\/]/, priority: 30 },
+              { name: "vendor-antd-pickers", test: /[\\/]node_modules[\\/](?:@rc-component[\\/](?:picker|calendar)|antd[\\/]es[\\/](?:date-picker|time-picker|calendar))[\\/]/, priority: 30 },
+              { name: "vendor-antd-select", test: /[\\/]node_modules[\\/](?:@rc-component[\\/](?:select|tree|tree-select|cascader)|antd[\\/]es[\\/](?:select|tree|tree-select|cascader))[\\/]/, priority: 30 },
+            ],
+          },
+        },
+      },
     },
   };
 });
