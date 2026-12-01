@@ -11,7 +11,9 @@ const criteria=["Hiểu biết công việc được giao","Khối lượng côn
 interface Source {qmr_attested:boolean;ready:boolean;revision:string|null;template_id:string|null;sha256:string|null;file_id:string|null;filename:string|null;note:string;}
 interface Scope {id:string;standard_code:string;iaf_code:string;competency_role:string;}
 interface Rating {criterion:number;score?:number;required_action:string;criterion_label?:string;}
-interface PersonnelRecord {qmr_approved:boolean;acknowledged:boolean;follow_up_confirmed:boolean;id:string;form_code:string;status:string;reference_date:string;next_review_date:string|null;payload:{job_title?:string;department?:string;competence_basis?:string;main_jobs?:string;supporting_jobs?:string;authority?:string;conclusion?:string;management_action_required?:boolean;ratings?:Rating[]};}
+interface PersonnelRecord {effectiveness_closed?:boolean;effectiveness_verification?:{verification_date:string;closed:boolean;results:EffectivenessResult[]}|null;qmr_approved:boolean;acknowledged:boolean;follow_up_confirmed:boolean;id:string;form_code:string;status:string;reference_date:string;next_review_date:string|null;payload:{job_title?:string;department?:string;competence_basis?:string;main_jobs?:string;supporting_jobs?:string;authority?:string;conclusion?:string;management_action_required?:boolean;ratings?:Rating[]};}
+interface EffectivenessResult {criterion:number;result:"EFFECTIVE"|"INEFFECTIVE";evidence_reference:string;verification_note:string}
+interface EffectivenessValues {verification_date:string;results:EffectivenessResult[]}
 interface F10Evidence {reviewed:boolean;enforced:boolean;manual_review_required:boolean;approval_granted:boolean;requirements:string[];checks:{label:string;evidence_ids:string[]}[];evidence:{id:string;evidence_type:string;title:string;reference_no:string|null;mandays:string|number|null;score:string|number|null;result:string|null}[];}
 interface F06Values {assignment_date:string;job_title:string;department:string;competence_basis:string;main_jobs:string;supporting_jobs:string;authority:string;}
 interface F07Values {assessment_date:string;job_title:string;department:string;conclusion:string;ratings:Rating[];}
@@ -20,6 +22,8 @@ export default function P08PersonnelGovernanceModal({expertId,jobTitle,scopes,op
   const qc=useQueryClient();
   const [tab,setTab]=useState("f01");
   const [scopeId,setScopeId]=useState<string>();
+  const [effectiveness,setEffectiveness]=useState<PersonnelRecord|null>(null);
+  const [effectivenessForm]=Form.useForm<EffectivenessValues>();
   const [decision,setDecision]=useState<{path:string;title:string}|null>(null);
   const [note,setNote]=useState("");
   const [exporting,setExporting]=useState<string|null>(null);
@@ -40,6 +44,16 @@ export default function P08PersonnelGovernanceModal({expertId,jobTitle,scopes,op
   const decide=useMutation({mutationFn:async()=>{if(!decision||note.trim().length<20)throw new Error("Cần ghi rõ căn cứ quyết định");return api.post(decision.path,{note:note.trim()});},
     onSuccess:async()=>{setDecision(null);setNote("");await Promise.all([qc.invalidateQueries({queryKey:key}),qc.invalidateQueries({queryKey:["p08","f01-source"]}),qc.invalidateQueries({queryKey:["p08",expertId,"f10"]})]);message.success("Đã ghi nhận quyết định trên đúng hồ sơ.");},
     onError:e=>message.error(getErrorMessage(e))});
+  const verifyEffectiveness=useMutation({mutationFn:async(values:EffectivenessValues)=>{
+      if(!effectiveness)throw new Error("Chưa chọn hồ sơ F.07");
+      return (await api.post<{effectiveness_closed:boolean}>(`/p08/personnel/${expertId}/records/${effectiveness.id}/f07-effectiveness`,values)).data;
+    },onSuccess:async(data)=>{setEffectiveness(null);effectivenessForm.resetFields();await qc.invalidateQueries({queryKey:key});
+      message.success(data.effectiveness_closed?"Đã xác minh tất cả biện pháp có hiệu lực.":"Đã ghi nhận; vẫn còn biện pháp chưa hiệu lực.");},onError:e=>message.error(getErrorMessage(e))});
+  const openEffectiveness=(record:PersonnelRecord)=>{
+    effectivenessForm.resetFields();effectivenessForm.setFieldsValue({verification_date:dayjs().format("YYYY-MM-DD"),
+      results:(record.payload.ratings??[]).filter(r=>r.score!==undefined&&r.score<=2).map(r=>({criterion:r.criterion,evidence_reference:"",verification_note:""}))});
+    setEffectiveness(record);
+  };
   const f10=useQuery({queryKey:["p08",expertId,"f10",scopeId],enabled:open&&!!scopeId&&tab==="f10",
     queryFn:async()=>(await api.get<F10Evidence>(`/p08/personnel/${expertId}/f10-evidence/${scopeId}`)).data});
   const save06=useMutation({mutationFn:(values:F06Values)=>api.post(`/p08/personnel/${expertId}/f06-draft`,values),
@@ -106,23 +120,41 @@ export default function P08PersonnelGovernanceModal({expertId,jobTitle,scopes,op
       </Space>},
       {key:"history",label:"Lịch sử",children:<Space orientation="vertical" style={{width:"100%"}}>
         {history.isError?<Alert type="error" title="Không tải được lịch sử P.08" description={getErrorMessage(history.error)}/>:null}
-        {history.data?.length?history.data.map(r=><Card key={r.id} size="small" title={r.form_code+" — "+r.reference_date.slice(0,10)} extra={<Tag color={r.acknowledged||r.follow_up_confirmed?"green":"default"}>{r.acknowledged?"Đã xác nhận phân công":r.qmr_approved?"QMR đã duyệt, chờ xác nhận":r.follow_up_confirmed?"Đã xác nhận theo dõi":r.status==="DRAFT"?"Dự thảo":"Đã ghi nhận"}</Tag>}>
+        {history.data?.length?history.data.map(r=><Card key={r.id} size="small" title={r.form_code+" — "+r.reference_date.slice(0,10)} extra={<Tag color={r.acknowledged||r.follow_up_confirmed?"green":"default"}>{r.acknowledged?"Đã xác nhận phân công":r.qmr_approved?"QMR đã duyệt, chờ xác nhận":r.effectiveness_closed?"Đã xác minh hiệu lực":r.follow_up_confirmed?"Đã chỉ đạo, chờ xác minh hiệu lực":r.status==="DRAFT"?"Dự thảo":"Đã ghi nhận"}</Tag>}>
           <Descriptions column={1} size="small"><Descriptions.Item label="Vị trí">{r.payload.job_title}</Descriptions.Item><Descriptions.Item label="Bộ phận">{r.payload.department}</Descriptions.Item>
             {r.payload.main_jobs?<><Descriptions.Item label="Căn cứ">{r.payload.competence_basis}</Descriptions.Item><Descriptions.Item label="Công việc chính">{r.payload.main_jobs}</Descriptions.Item><Descriptions.Item label="Hỗ trợ">{r.payload.supporting_jobs}</Descriptions.Item><Descriptions.Item label="Quyền hạn">{r.payload.authority}</Descriptions.Item></>:null}
             {r.payload.conclusion?<Descriptions.Item label="Kết luận">{r.payload.conclusion}</Descriptions.Item>:null}
             {r.next_review_date?<Descriptions.Item label="Đánh giá lại">{r.next_review_date.slice(0,10)}</Descriptions.Item>:null}</Descriptions>
-          {r.payload.management_action_required&&!r.follow_up_confirmed?<Alert type="warning" title="Cần biện pháp và chỉ đạo QMR"/>:null}
+          {r.payload.management_action_required&&!r.effectiveness_closed?<Alert type="warning" title={r.follow_up_confirmed?"Còn mở: cần xác minh hiệu lực từng biện pháp":"Cần biện pháp và chỉ đạo QMR"}/>:null}
+          {r.effectiveness_verification?<Card size="small" title={"Xác minh gần nhất — "+r.effectiveness_verification.verification_date}>
+            {r.effectiveness_verification.results.map(x=><p key={x.criterion}><Tag color={x.result==="EFFECTIVE"?"green":"red"}>{x.result==="EFFECTIVE"?"Có hiệu lực":"Chưa hiệu lực"}</Tag> Tiêu chí {x.criterion}: {x.evidence_reference} — {x.verification_note}</p>)}
+          </Card>:null}
           <Space wrap style={{marginBlock:8}}>
             <Button disabled={!!exporting} loading={exporting===r.id} onClick={()=>void exportRecord(r,"docx")}>Word chưa ký</Button>
             <Button disabled={!!exporting} onClick={()=>void exportRecord(r,"pdf")}>PDF chưa ký</Button>
             {authority.data?.qmr&&r.form_code==="F.06-P.08"&&!r.qmr_approved?<Button type="primary" disabled={!source.data?.qmr_attested||source.isFetching||source.isError} onClick={()=>openDecision(`/p08/personnel/${expertId}/records/${r.id}/f06-approve`,"Phê duyệt F.06 theo thẩm quyền QMR")}>Duyệt F.06</Button>:null}
             {authority.data?.qmr&&r.form_code==="F.07-P.08"&&r.payload.management_action_required&&!r.follow_up_confirmed?<Button onClick={()=>openDecision(`/p08/personnel/${expertId}/records/${r.id}/f07-follow-up`,"Xác nhận kết quả theo dõi F.07")}>Xác nhận theo dõi</Button>:null}
+            {authority.data?.qmr&&r.form_code==="F.07-P.08"&&r.follow_up_confirmed&&!r.effectiveness_closed?<Button type="primary" onClick={()=>openEffectiveness(r)}>Xác minh hiệu lực</Button>:null}
           </Space>
           {r.payload.ratings?<Table rowKey="criterion" size="small" dataSource={r.payload.ratings} pagination={false} scroll={{x:480}}
             columns={[{title:"Tiêu chí",dataIndex:"criterion_label"},{title:"Điểm",dataIndex:"score"},{title:"Biện pháp",dataIndex:"required_action"}]}/>:null}
         </Card>):<Empty description={history.isFetching?"Đang tải":"Chưa có hồ sơ F.06/F.07"}/>}
       </Space>},
     ]}/>
+    <Modal open={!!effectiveness} title="Xác minh hiệu lực biện pháp F.07" onCancel={()=>{if(!verifyEffectiveness.isPending)setEffectiveness(null);}}
+      onOk={()=>effectivenessForm.submit()} confirmLoading={verifyEffectiveness.isPending} okText="Ghi nhận kết quả">
+      <Alert type="info" title="Chỉ đóng khi tất cả tiêu chí điểm 1–2 được xác minh có hiệu lực" description="Nhập tham chiếu bằng chứng thực tế và căn cứ kiểm tra cho từng tiêu chí."/>
+      <Form form={effectivenessForm} layout="vertical" onFinish={v=>verifyEffectiveness.mutate(v)} style={{marginTop:12}}>
+        <Form.Item name="verification_date" label="Ngày xác minh" rules={[required]}><Input type="date"/></Form.Item>
+        {(effectiveness?.payload.ratings??[]).filter(r=>r.score!==undefined&&r.score<=2).map((r,i)=><Card key={r.criterion} size="small" title={r.criterion+". "+(r.criterion_label??"Tiêu chí")} style={{marginBottom:8}}>
+          <Typography.Paragraph>{r.required_action}</Typography.Paragraph>
+          <Form.Item hidden name={["results",i,"criterion"]}><InputNumber/></Form.Item>
+          <Form.Item name={["results",i,"result"]} label="Kết quả" rules={[required]}><Select options={[{value:"EFFECTIVE",label:"Có hiệu lực"},{value:"INEFFECTIVE",label:"Chưa hiệu lực"}]}/></Form.Item>
+          <Form.Item name={["results",i,"evidence_reference"]} label="Tham chiếu bằng chứng" rules={[required,{min:5}]}><Input maxLength={1000}/></Form.Item>
+          <Form.Item name={["results",i,"verification_note"]} label="Căn cứ xác minh" rules={[required,{min:20}]}><Input.TextArea rows={3} maxLength={4000}/></Form.Item>
+        </Card>)}
+      </Form>
+    </Modal>
     <Modal open={!!decision} title={decision?.title} onCancel={()=>{if(!decide.isPending)setDecision(null);}} onOk={()=>decide.mutate()} confirmLoading={decide.isPending} okButtonProps={{disabled:note.trim().length<20}} okText="Ghi nhận">
       <Alert type="warning" title="Chỉ xác nhận sau khi đã đối chiếu hồ sơ thực tế. Không thay chữ ký pháp lý."/>
       <Input.TextArea aria-label="Căn cứ quyết định QMR" value={note} onChange={e=>setNote(e.target.value)} rows={4} maxLength={4000} placeholder="Ghi rõ căn cứ, số hồ sơ, kết quả đối chiếu"/>
