@@ -810,6 +810,30 @@ function OwnEvidenceFiles({ evidence, editable }: { evidence: CompetencyEvidence
   </div>;
 }
 
+interface OwnF06Record {id:string;reference_date:string;acknowledged:boolean;payload:{job_title:string;department:string;main_jobs:string;supporting_jobs:string;authority:string;competence_basis:string}}
+function OwnF06Panel(){
+  const {message}=App.useApp();const qc=useQueryClient();
+  const [open,setOpen]=useState(false);const [target,setTarget]=useState<string|null>(null);const [note,setNote]=useState("");
+  const key=["p08","own-f06"];
+  const query=useQuery({queryKey:key,enabled:open,queryFn:async()=>(await api.get<OwnF06Record[]>("/p08/self/f06")).data});
+  const ack=useMutation({mutationFn:()=>api.post(`/p08/self/f06/${target}/acknowledge`,{note:note.trim()}),
+    onSuccess:async()=>{setTarget(null);setNote("");await qc.invalidateQueries({queryKey:key});message.success("Đã xác nhận nội dung phân công.");},onError:e=>message.error(getErrorMessage(e))});
+  return <><Button onClick={()=>setOpen(true)}>Phân công F.06 của tôi</Button>
+    <Modal open={open} title="Phân công F.06 của tôi" onCancel={()=>setOpen(false)} footer={<Button onClick={()=>setOpen(false)}>Đóng</Button>}>
+      {query.isError?<Alert type="error" title={getErrorMessage(query.error)}/>:null}
+      {query.isFetching?<Skeleton active/>:null}
+      {query.data?.length?query.data.map(r=><Card key={r.id} size="small" title={r.reference_date.slice(0,10)+" — "+r.payload.job_title} style={{marginBottom:8}}>
+        <Descriptions column={1} size="small"><Descriptions.Item label="Bộ phận">{r.payload.department}</Descriptions.Item>
+        <Descriptions.Item label="Công việc chính">{r.payload.main_jobs}</Descriptions.Item><Descriptions.Item label="Hỗ trợ">{r.payload.supporting_jobs}</Descriptions.Item>
+        <Descriptions.Item label="Quyền hạn">{r.payload.authority}</Descriptions.Item></Descriptions>
+        {r.acknowledged?<Tag color="green">Đã xác nhận</Tag>:<Button onClick={()=>{setTarget(r.id);setNote("");}}>Xác nhận đã đọc và hiểu</Button>}
+      </Card>):!query.isFetching?<Empty description="Chưa có F.06 được QMR duyệt"/>:null}
+      <Modal title="Xác nhận nhiệm vụ và quyền hạn" open={!!target} onCancel={()=>{if(!ack.isPending)setTarget(null);}} onOk={()=>ack.mutate()} okButtonProps={{disabled:note.trim().length<20}} confirmLoading={ack.isPending}>
+        <Input.TextArea value={note} onChange={e=>setNote(e.target.value)} rows={3} maxLength={4000} placeholder="Tôi đã đọc và hiểu rõ nhiệm vụ, quyền hạn được giao." aria-label="Nội dung xác nhận F.06"/>
+      </Modal>
+    </Modal></>;
+}
+
 function OwnCompetenciesWorkspace() {
   const { message } = App.useApp();
   const client = useQueryClient();
@@ -905,7 +929,7 @@ function OwnCompetenciesWorkspace() {
     setEvidenceFor(row.id);
   };
   return <section className="experts-screen" aria-label="Năng lực của tôi">
-    <Space className="expert-self-actions" wrap><Title level={3}>Năng lực của tôi</Title><Button onClick={() => edit()} disabled={query.isError || query.isPending}>Thêm năng lực</Button><Button onClick={() => void query.refetch()}>Tải lại</Button></Space>
+    <Space className="expert-self-actions" wrap><Title level={3}>Năng lực của tôi</Title><OwnF06Panel/><Button onClick={() => edit()} disabled={query.isError || query.isPending}>Thêm năng lực</Button><Button onClick={() => void query.refetch()}>Tải lại</Button></Space>
     {query.isError ? <Alert type="error" showIcon title={getErrorMessage(query.error)} /> : null}
     {useCompactCompetencyList ? (
       <>
