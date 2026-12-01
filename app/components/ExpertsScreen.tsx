@@ -56,6 +56,7 @@ import { CompetencyEvidenceFields } from "./CompetencyEvidenceFields";
 import { ResponsiveCardList, type ResponsiveCardItem } from "./design-system";
 import ExpertDevelopmentPanel from "./ExpertDevelopmentPanel";
 import ExpertResourceGovernancePanel from "./ExpertResourceGovernancePanel";
+import P08PersonnelGovernanceModal from "./P08PersonnelGovernanceModal";
 
 const { Text, Title } = Typography;
 
@@ -1207,6 +1208,7 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
   const useCompactExpertList = !breakpoints.lg;
   const [f11Open,setF11Open]=useState(false);
   const [f04Open,setF04Open]=useState(false);
+  const [p08Open,setP08Open]=useState(false);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("active");
   const [expertPage, setExpertPage] = useState(1);
@@ -1216,6 +1218,7 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
   const [detailCardPagination, setDetailCardPagination] = useState<{ expertId: string | null; tab: string; page: number }>({ expertId: null, tab: "", page: 1 });
   const openExpertProfile = (expertId: string | null) => {
     setSelectedExpertId(expertId);
+    setP08Open(false);
     setActiveExpertTab("profile");
     setCompetencyCardPagination({ expertId, page: 1 });
     setDetailCardPagination({ expertId, tab: "", page: 1 });
@@ -2591,6 +2594,9 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
                       </Descriptions>
                     </Card>
                     {canManage ? <F02CommitmentPanel key={selectedExpert.id} expertId={selectedExpert.id} subjectId={selectedExpert.account?.id} actorId={currentUserId} /> : null}
+                    {canManage ? <Card size="small" title="Quản lý nhân sự P.08"><Typography.Paragraph>Ma trận năng lực, phân công, đánh giá định kỳ và đối chiếu trước phê duyệt.</Typography.Paragraph>
+                      <Button onClick={()=>setP08Open(true)}>F.01 / F.06 / F.07 / F.10</Button>
+                      {p08Open?<P08PersonnelGovernanceModal key={selectedExpert.id} expertId={selectedExpert.id} jobTitle={selectedExpert.job_title} scopes={selectedExpert.competencies} open={p08Open} onClose={()=>setP08Open(false)}/>:null}</Card>:null}
                   </div>
                 ),
               },

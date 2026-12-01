@@ -1,0 +1,102 @@
+"use client";
+
+import {useState} from "react";
+import {Alert,App,Button,Card,Descriptions,Empty,Form,Input,InputNumber,Modal,Select,Space,Table,Tabs,Tag,Typography} from "antd";
+import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
+import {api,getErrorMessage} from "../lib/api";
+import {openDocumentFile} from "../lib/document-file-client";
+import dayjs from "dayjs";
+
+const criteria=["Hiểu biết công việc được giao","Khối lượng công việc hoàn thành","Chất lượng công việc hoàn thành","Xét đoán và xử lý công việc","Thái độ làm việc","Làm việc nhóm","Giao tiếp","Chịu đựng áp lực","Tự tìm hiểu công việc","Đặc tính cá nhân (cẩn thận, chịu khó...)"];
+interface Source {ready:boolean;revision:string|null;template_id:string|null;sha256:string|null;file_id:string|null;filename:string|null;note:string;}
+interface Scope {id:string;standard_code:string;iaf_code:string;competency_role:string;}
+interface Rating {criterion:number;score?:number;required_action:string;criterion_label?:string;}
+interface PersonnelRecord {id:string;form_code:string;status:string;reference_date:string;next_review_date:string|null;payload:{job_title?:string;department?:string;competence_basis?:string;main_jobs?:string;supporting_jobs?:string;authority?:string;conclusion?:string;management_action_required?:boolean;ratings?:Rating[]};}
+interface F10Evidence {manual_review_required:boolean;approval_granted:boolean;requirements:string[];checks:{label:string;evidence_ids:string[]}[];evidence:{id:string;evidence_type:string;title:string;reference_no:string|null;mandays:string|number|null;score:string|number|null;result:string|null}[];}
+interface F06Values {assignment_date:string;job_title:string;department:string;competence_basis:string;main_jobs:string;supporting_jobs:string;authority:string;}
+interface F07Values {assessment_date:string;job_title:string;department:string;conclusion:string;ratings:Rating[];}
+export default function P08PersonnelGovernanceModal({expertId,jobTitle,scopes,open,onClose}:{expertId:string;jobTitle?:string|null;scopes:Scope[];open:boolean;onClose:()=>void}) {
+  const {message}=App.useApp();
+  const qc=useQueryClient();
+  const [tab,setTab]=useState("f01");
+  const [scopeId,setScopeId]=useState<string>();
+  const [f06]=Form.useForm<F06Values>();
+  const [f07]=Form.useForm<F07Values>();
+  const key=["p08",expertId,"records"];
+  const source=useQuery({queryKey:["p08","f01-source"],enabled:open,queryFn:async()=>(await api.get<Source>("/p08/personnel/f01-source")).data});
+  const history=useQuery({queryKey:key,enabled:open,queryFn:async()=>(await api.get<PersonnelRecord[]>(`/p08/personnel/${expertId}/records`)).data});
+  const f10=useQuery({queryKey:["p08",expertId,"f10",scopeId],enabled:open&&!!scopeId&&tab==="f10",
+    queryFn:async()=>(await api.get<F10Evidence>(`/p08/personnel/${expertId}/f10-evidence/${scopeId}`)).data});
+  const save06=useMutation({mutationFn:(values:F06Values)=>api.post(`/p08/personnel/${expertId}/f06-draft`,values),
+    onSuccess:async()=>{f06.resetFields();await qc.invalidateQueries({queryKey:key});message.success("Đã lưu dự thảo F.06, chưa phân công chính thức.");setTab("history");}});
+  const save07=useMutation({mutationFn:(values:F07Values)=>api.post(`/p08/personnel/${expertId}/f07-assessment`,values),
+    onSuccess:async()=>{f07.resetFields();await qc.invalidateQueries({queryKey:key});message.success("Đã ghi nhận F.07.");setTab("history");}});
+  const openSource=()=>{const file=source.data;if(file?.ready&&file.file_id) void openDocumentFile({url:`/document-files/${file.file_id}/download`,filename:file.filename}).catch(e=>message.error(getErrorMessage(e)));};
+  const required={required:true,message:"Bắt buộc"};
+  return <Modal title="P.08 — Quản lý năng lực và phân công nhân sự" open={open} onCancel={onClose} footer={<Button onClick={onClose}>Đóng</Button>} width="min(1050px, 96vw)">
+    <Tabs activeKey={tab} onChange={setTab} items={[
+      {key:"f01",label:"F.01 — Tiêu chí",children:<Space orientation="vertical" style={{width:"100%"}}>
+        <Alert type={source.data?.ready?"success":"warning"} showIcon title={source.data?.ready?"Có nguồn F.01 hiệu lực, toàn vẹn":"Cần nguồn F.01 đã kiểm soát"} description={source.data?.note??"Nhập biểu mẫu được QMR duyệt tại Tài liệu & Mẫu biểu."}/>
+        {source.isError?<Alert type="error" title="Không tải được nguồn F.01" description={getErrorMessage(source.error)}/>:null}
+        <Descriptions column={1} size="small"><Descriptions.Item label="Phiên bản">{source.data?.revision??"—"}</Descriptions.Item>
+          <Descriptions.Item label="SHA-256"><Typography.Text style={{overflowWrap:"anywhere"}}>{source.data?.sha256??"—"}</Typography.Text></Descriptions.Item></Descriptions>
+        <Space wrap><Button disabled={!source.data?.ready||source.isFetching} onClick={openSource}>Tải ma trận F.01</Button><Button loading={source.isFetching} onClick={()=>void source.refetch()}>Kiểm tra lại</Button></Space>
+      </Space>},
+      {key:"f06",label:"F.06 — Phân công",children:<>
+        <Alert type="info" showIcon title="Dự thảo phân công" description="QMR phải phê duyệt sau khi đối chiếu năng lực F.01. Nhân sự phải đọc và xác nhận nhiệm vụ, quyền hạn; lưu dự thảo không cấp quyền hệ thống."/>
+        <Form layout="vertical" form={f06} initialValues={{assignment_date:dayjs().format("YYYY-MM-DD"),job_title:jobTitle??""}} onFinish={v=>save06.mutate(v)} style={{marginTop:12}}>
+          <Form.Item name="assignment_date" label="Ngày phân công dự kiến" rules={[required]}><Input type="date"/></Form.Item>
+          <Form.Item name="job_title" label="Vị trí công việc" rules={[required]}><Input maxLength={100}/></Form.Item>
+          <Form.Item name="department" label="Bộ phận" rules={[required]}><Input maxLength={100}/></Form.Item>
+          <Form.Item name="competence_basis" label="Căn cứ đối chiếu F.01" rules={[required,{min:10}]}><Input.TextArea maxLength={4000} rows={3}/></Form.Item>
+          <Form.Item name="main_jobs" label="Công việc chính" rules={[required]}><Input.TextArea maxLength={4000} rows={3}/></Form.Item>
+          <Form.Item name="supporting_jobs" label="Công việc hỗ trợ (ghi Không có nếu không áp dụng)" rules={[required]}><Input.TextArea maxLength={4000} rows={2}/></Form.Item>
+          <Form.Item name="authority" label="Quyền hạn" rules={[required]}><Input.TextArea maxLength={4000} rows={2}/></Form.Item>
+          {save06.isError?<Alert type="error" title="Không lưu được F.06" description={getErrorMessage(save06.error)}/>:null}
+          <Button htmlType="submit" type="primary" loading={save06.isPending} disabled={!source.data?.ready||source.isFetching}>Lưu dự thảo F.06</Button>
+        </Form></>},
+      {key:"f07",label:"F.07 — Đánh giá",children:<>
+        <Alert type="info" title="Đánh giá 10 tiêu chí, thang 1–5" description="Mỗi tiêu chí từ 1–2 điểm bắt buộc có biện pháp. Kết quả ghi nhận không thay thế chữ ký của người đánh giá hoặc chỉ đạo QMR." showIcon/>
+        <Form form={f07} layout="vertical" initialValues={{assessment_date:dayjs().format("YYYY-MM-DD"),job_title:jobTitle??"",ratings:criteria.map((_,i)=>({criterion:i+1,required_action:""}))}} onFinish={v=>save07.mutate(v)} style={{marginTop:12}}>
+          <Form.Item name="assessment_date" label="Ngày đánh giá" rules={[required]}><Input type="date"/></Form.Item>
+          <Form.Item name="job_title" label="Vị trí công việc" rules={[required]}><Input maxLength={100}/></Form.Item>
+          <Form.Item name="department" label="Bộ phận" rules={[required]}><Input maxLength={100}/></Form.Item>
+          {criteria.map((label,i)=><Card key={i} size="small" style={{marginBottom:8}} title={`${i+1}. ${label}`}>
+            <Form.Item hidden name={["ratings",i,"criterion"]}><InputNumber/></Form.Item>
+            <Form.Item name={["ratings",i,"score"]} label="Điểm" rules={[required]}>
+              <Select options={[5,4,3,2,1].map(value=>({value,label:String(value)}))} placeholder="Chọn điểm"/>
+            </Form.Item>
+            <Form.Item noStyle shouldUpdate={(prev,current)=>prev.ratings?.[i]?.score!==current.ratings?.[i]?.score}>
+              {()=>{const score=f07.getFieldValue(["ratings",i,"score"]) as number|undefined;
+                return <Form.Item name={["ratings",i,"required_action"]} label="Biện pháp kiểm soát" rules={score!==undefined&&score<=2?[required]:[]}><Input.TextArea rows={2} maxLength={2000}/></Form.Item>;}}
+            </Form.Item>
+          </Card>)}
+          <Form.Item name="conclusion" label="Kết luận" rules={[required]}><Input.TextArea maxLength={4000} rows={3}/></Form.Item>
+          {save07.isError?<Alert type="error" title="Không ghi nhận được F.07" description={getErrorMessage(save07.error)}/>:null}
+          <Button type="primary" htmlType="submit" loading={save07.isPending}>Ghi nhận F.07</Button>
+        </Form></>},
+      {key:"f10",label:"F.10 — Bằng chứng",children:<Space orientation="vertical" style={{width:"100%"}}>
+        <Alert type="warning" showIcon title="Đối chiếu trước phê duyệt" description="Không tự quyết định phê duyệt. Số tệp không tương đương số cuộc đánh giá; người thẩm xét phải xác minh nội dung bằng chứng."/>
+        <Select aria-label="Phạm vi năng lực F.10" style={{width:"100%"}} value={scopeId} onChange={setScopeId} placeholder="Chọn phạm vi năng lực" options={scopes.map(s=>({value:s.id,label:`${s.standard_code} — IAF ${s.iaf_code} — ${s.competency_role}`}))}/>
+        {f10.isError?<Alert type="error" title="Không tải được bằng chứng F.10" description={getErrorMessage(f10.error)}/>:null}
+        {f10.data?<><Card size="small" title="Điều kiện cần đối chiếu">{f10.data.requirements.map((v,i)=><p key={i}>{v}</p>)}</Card>
+          <Card size="small" title="Nhóm hồ sơ">{f10.data.checks.map((check,i)=><p key={i}><Tag color={check.evidence_ids.length?"blue":"orange"}>{check.evidence_ids.length} hồ sơ</Tag> {check.label}</p>)}</Card>
+          <Table size="small" rowKey="id" dataSource={f10.data.evidence} pagination={{pageSize:8}} scroll={{x:760}} columns={[
+            {title:"Loại",dataIndex:"evidence_type"},{title:"Tên bằng chứng",dataIndex:"title"},{title:"Tham chiếu",dataIndex:"reference_no"},
+            {title:"Ngày công",dataIndex:"mandays"},{title:"Điểm",dataIndex:"score"},{title:"Kết quả",dataIndex:"result"}]}/></>:null}
+      </Space>},
+      {key:"history",label:"Lịch sử",children:<Space orientation="vertical" style={{width:"100%"}}>
+        {history.isError?<Alert type="error" title="Không tải được lịch sử P.08" description={getErrorMessage(history.error)}/>:null}
+        {history.data?.length?history.data.map(r=><Card key={r.id} size="small" title={r.form_code+" — "+r.reference_date.slice(0,10)} extra={<Tag>{r.status==="DRAFT"?"Dự thảo":"Đã ghi nhận"}</Tag>}>
+          <Descriptions column={1} size="small"><Descriptions.Item label="Vị trí">{r.payload.job_title}</Descriptions.Item><Descriptions.Item label="Bộ phận">{r.payload.department}</Descriptions.Item>
+            {r.payload.main_jobs?<><Descriptions.Item label="Căn cứ">{r.payload.competence_basis}</Descriptions.Item><Descriptions.Item label="Công việc chính">{r.payload.main_jobs}</Descriptions.Item><Descriptions.Item label="Hỗ trợ">{r.payload.supporting_jobs}</Descriptions.Item><Descriptions.Item label="Quyền hạn">{r.payload.authority}</Descriptions.Item></>:null}
+            {r.payload.conclusion?<Descriptions.Item label="Kết luận">{r.payload.conclusion}</Descriptions.Item>:null}
+            {r.next_review_date?<Descriptions.Item label="Đánh giá lại">{r.next_review_date.slice(0,10)}</Descriptions.Item>:null}</Descriptions>
+          {r.payload.management_action_required?<Alert type="warning" title="Cần biện pháp và chỉ đạo QMR"/>:null}
+          {r.payload.ratings?<Table rowKey="criterion" size="small" dataSource={r.payload.ratings} pagination={false} scroll={{x:480}}
+            columns={[{title:"Tiêu chí",dataIndex:"criterion_label"},{title:"Điểm",dataIndex:"score"},{title:"Biện pháp",dataIndex:"required_action"}]}/>:null}
+        </Card>):<Empty description={history.isFetching?"Đang tải":"Chưa có hồ sơ F.06/F.07"}/>}
+      </Space>},
+    ]}/>
+  </Modal>;
+}
