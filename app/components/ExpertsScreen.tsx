@@ -1001,6 +1001,18 @@ export function ExpertsScreen({ roles, selfService = false, currentUserId }: Exp
   return selfService ? <OwnCompetenciesWorkspace /> : <ManagedExpertsScreen roles={roles} currentUserId={currentUserId} />;
 }
 
+function downloadPersonnelDraftCsv(filename:string, rows:unknown[][]) {
+  const cell=(value:unknown)=>{
+    let text=String(value??"");
+    if(/^[\s\u0000-\u001f]*[=+@-]/.test(text)||/^[\t\r\n]/.test(text)) text="'"+text;
+    return '"'+text.replace(/"/g,'""')+'"';
+  };
+  const blob=new Blob(["\ufeff"+rows.map(row=>row.map(cell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"});
+  const url=URL.createObjectURL(blob);const link=document.createElement("a");
+  link.href=url;link.download=filename;
+  document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
 interface F11Row {
   row_no: number; competency_id: string; expert_code: string; full_name: string; criteria: string; level: string;
   technical_cluster: string; iaf_code: string; economic_sector: string; nace_code: string; nace_revision: string;
@@ -1020,18 +1032,9 @@ function F11RegisterModal({open,onClose}:{open:boolean;onClose:()=>void}) {
     queryFn:async()=>(await api.get<F11Register>("/experts/f11-register")).data,refetchOnMount:"always"});
   const exportCsv=()=>{
     if(!query.data || query.isFetching || query.isError) return;
-    // Prevent spreadsheet formulas from being interpreted when opening the draft CSV.
-    const cell=(value:unknown)=>{
-      let text=String(value??"");
-      if(/^[\s\u0000-\u001f]*[=+@-]/.test(text)||/^[\t\r\n]/.test(text)) text="'"+text;
-      return '"'+text.replace(/"/g,'""')+'"';
-    };
     const rows=[["F.11-P.08 — BẢN DỰ THẢO CHƯA KÝ",query.data.as_of],f11Columns.map(c=>c.title),
       ...query.data.rows.map(row=>f11Columns.map(c=>row[c.dataIndex]))];
-    const blob=new Blob(["\ufeff"+rows.map(row=>row.map(cell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"});
-    const url=URL.createObjectURL(blob);const link=document.createElement("a");
-    link.href=url;link.download="F.11-P.08-DU-THAO-"+query.data.as_of+".csv";
-    document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    downloadPersonnelDraftCsv("F.11-P.08-DU-THAO-"+query.data.as_of+".csv",rows);
   };
   return <Modal title="F.11-P.08 — Danh sách chuyên gia" open={open} onCancel={onClose} width="min(1200px, 96vw)"
     footer={<Space wrap><Button onClick={onClose}>Đóng</Button><Button type="primary" disabled={!query.data||query.isFetching||query.isError} onClick={exportCsv}>Tải CSV dự thảo</Button></Space>}>
@@ -1044,12 +1047,76 @@ function F11RegisterModal({open,onClose}:{open:boolean;onClose:()=>void}) {
   </Modal>;
 }
 
+interface F04Candidate {
+  id:string;expert_id:string;title:string;provider:string|null;start_date:string;end_date:string|null;delivery_mode:string|null;status:string;
+  expert:{full_name:string;employee_code:string|null};
+}
+interface F04Draft {
+  form_code:string;unsigned:boolean;attendance_verified:boolean;topic:string;start_date:string;end_date:string|null;provider:string;trainer:string;note:string;
+  rows:{row_no:number;training_id:string;full_name:string;male_birth_year:string;female_birth_year:string;job_title:string;signature:string}[];
+}
+function F04DraftModal({open,onClose}:{open:boolean;onClose:()=>void}) {
+  const [title,setTitle]=useState("");
+  const [date,setDate]=useState("");
+  const [selected,setSelected]=useState<string[]>([]);
+  const [criteria,setCriteria]=useState<{title:string;date:string}|null>(null);
+  const [draft,setDraft]=useState<F04Draft|null>(null);
+  const candidates=useQuery({queryKey:["experts","f04-candidates",criteria],enabled:open&&!!criteria,
+    queryFn:async()=>(await api.get<F04Candidate[]>("/experts/f04-candidates",{params:{title:criteria?.title,start_date:criteria?.date}})).data,
+    refetchOnMount:"always"});
+  const prepare=useMutation({mutationFn:async(ids:string[])=>(await api.post<F04Draft>("/experts/f04-draft",{training_ids:ids})).data,
+    onSuccess:data=>setDraft(data)});
+  const reset=()=>{setSelected([]);setCriteria(null);setDraft(null);prepare.reset();};
+  const close=()=>{reset();setTitle("");setDate("");onClose();};
+  const exportDraft=()=>{
+    if(!draft||draft.attendance_verified||!draft.unsigned) return;
+    downloadPersonnelDraftCsv("F.04-P.08-DU-THAO-"+draft.start_date+".csv",[
+      ["F.04-P.08 — DANH SÁCH DỰ THẢO CHƯA KÝ"],["Nội dung đào tạo",draft.topic],
+      ["Thời gian",draft.start_date,draft.end_date??""],["Đơn vị đào tạo",draft.provider],["Người đào tạo",draft.trainer],
+      ["TT","Họ và tên","Năm sinh nam","Năm sinh nữ","Vị trí công việc","Ký tham dự"],
+      ...draft.rows.map(r=>[r.row_no,r.full_name,r.male_birth_year,r.female_birth_year,r.job_title,r.signature]),
+      [draft.note],
+    ]);
+  };
+  return <Modal title="F.04-P.08 — Danh sách tham dự đào tạo" open={open} onCancel={close} width="min(1000px, 96vw)"
+    footer={<Space wrap><Button onClick={close}>Đóng</Button><Button disabled={!draft} type="primary" onClick={exportDraft}>Tải CSV dự thảo</Button></Space>}>
+    <Alert type="warning" title="Chưa xác minh tham dự" description="Chọn đúng hồ sơ của cùng một đợt đào tạo. Hệ thống không tự xác nhận học viên đã tham dự; cần bổ sung người đào tạo và chữ ký thực tế." showIcon/>
+    <Space orientation="vertical" style={{width:"100%",marginTop:12}}>
+      <Input aria-label="Nội dung đào tạo" placeholder="Nội dung đào tạo chính xác" value={title} disabled={prepare.isPending}
+        onChange={event=>{reset();setTitle(event.target.value);}}/>
+      <Input aria-label="Ngày bắt đầu đào tạo" type="date" value={date} disabled={prepare.isPending}
+        onChange={event=>{reset();setDate(event.target.value);}}/>
+      <Button disabled={!title.trim()||!date||prepare.isPending} loading={candidates.isFetching}
+        onClick={()=>{setSelected([]);setDraft(null);prepare.reset();setCriteria({title:title.trim(),date});}}>Tìm hồ sơ đào tạo</Button>
+      {candidates.isError?<Alert type="error" title="Không tải được hồ sơ đào tạo" description={getErrorMessage(candidates.error)}/>:null}
+      {criteria?<Table size="small" rowKey="id" dataSource={candidates.data??[]} loading={candidates.isFetching}
+        rowSelection={{selectedRowKeys:selected,onChange:keys=>{setSelected(keys.map(String));setDraft(null);prepare.reset();},
+          getCheckboxProps:()=>({disabled:prepare.isPending||candidates.isFetching})}}
+        columns={[{title:"Họ tên",render:(_:unknown,r:F04Candidate)=>r.expert.full_name},
+          {title:"Mã chuyên gia",render:(_:unknown,r:F04Candidate)=>r.expert.employee_code??"—"},
+          {title:"Đơn vị đào tạo",dataIndex:"provider"},{title:"Trạng thái hồ sơ",dataIndex:"status"},
+          {title:"Kết thúc",render:(_:unknown,r:F04Candidate)=>r.end_date?.slice(0,10)??"—"},
+          {title:"Hình thức",dataIndex:"delivery_mode"}]}
+        scroll={{x:760}} pagination={{pageSize:10,showSizeChanger:false}}/>:null}
+      <Button type="primary" loading={prepare.isPending} disabled={!selected.length||selected.length>200||candidates.isFetching||candidates.isError}
+        onClick={()=>{setDraft(null);prepare.mutate(selected);}}>Lập danh sách dự thảo ({selected.length})</Button>
+      {prepare.isError?<Alert type="error" title="Không lập được danh sách" description={getErrorMessage(prepare.error)}/>:null}
+      {draft?<><Alert type="info" title={`Đã lập ${draft.rows.length} học viên — chưa ký`} description={draft.note}/>
+        <Table size="small" rowKey="training_id" dataSource={draft.rows} pagination={{pageSize:10}}
+          columns={[{title:"TT",dataIndex:"row_no"},{title:"Họ tên",dataIndex:"full_name"},
+            {title:"Năm sinh nam",dataIndex:"male_birth_year"},{title:"Năm sinh nữ",dataIndex:"female_birth_year"},
+            {title:"Vị trí công việc",dataIndex:"job_title"},{title:"Ký tham dự",dataIndex:"signature"}]} scroll={{x:680}}/></>:null}
+    </Space>
+  </Modal>;
+}
+
 function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
   const { message } = App.useApp();
   const queryClient = useQueryClient();
   const breakpoints = Grid.useBreakpoint();
   const useCompactExpertList = !breakpoints.lg;
   const [f11Open,setF11Open]=useState(false);
+  const [f04Open,setF04Open]=useState(false);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("active");
   const [expertPage, setExpertPage] = useState(1);
@@ -2250,12 +2317,14 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
         <Space wrap>
           <Button icon={<ReloadOutlined />} onClick={() => void refreshAll()}>Làm mới</Button>
           {roles.some(role=>["ADMIN","COORDINATOR"].includes(role.toUpperCase())) ? <Button onClick={()=>setF11Open(true)}>Danh sách F.11</Button> : null}
+          {canManage ? <Button onClick={()=>setF04Open(true)}>Danh sách F.04</Button> : null}
           <Button icon={<TeamOutlined />} onClick={() => setRecommendationModalOpen(true)}>Đối chiếu chuyên gia</Button>
           {canManage ? <Button icon={<UserAddOutlined />} onClick={openCreateProfile} type="primary">Thêm chuyên gia</Button> : null}
         </Space>
       </div>
 
       <F11RegisterModal open={f11Open} onClose={()=>setF11Open(false)} />
+      {canManage ? <F04DraftModal open={f04Open} onClose={()=>setF04Open(false)} /> : null}
       <div className="expert-kpi-grid">
         <Card><Statistic prefix={<TeamOutlined />} title="Tổng chuyên gia" value={overviewQuery.data?.experts.total ?? 0} /></Card>
         <Card><Statistic prefix={<SafetyCertificateOutlined />} title="Năng lực đã duyệt" value={overviewQuery.data?.competencies.approved ?? 0} /></Card>
