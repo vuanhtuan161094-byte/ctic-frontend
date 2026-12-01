@@ -1001,16 +1001,32 @@ export function ExpertsScreen({ roles, selfService = false, currentUserId }: Exp
   return selfService ? <OwnCompetenciesWorkspace /> : <ManagedExpertsScreen roles={roles} currentUserId={currentUserId} />;
 }
 
-function downloadPersonnelDraftCsv(filename:string, rows:unknown[][]) {
-  const cell=(value:unknown)=>{
-    let text=String(value??"");
-    if(/^[\s\u0000-\u001f]*[=+@-]/.test(text)||/^[\t\r\n]/.test(text)) text="'"+text;
-    return '"'+text.replace(/"/g,'""')+'"';
-  };
-  const blob=new Blob(["\ufeff"+rows.map(row=>row.map(cell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"});
+function downloadPersonnelBlob(blob:Blob,filename:string) {
   const url=URL.createObjectURL(blob);const link=document.createElement("a");
   link.href=url;link.download=filename;
   document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+async function personnelExportError(error:unknown) {
+  const body=(error as {response?:{data?:unknown}})?.response?.data;
+  if(body instanceof Blob) {
+    try {
+      const parsed=JSON.parse(await body.text()) as {message?:string|string[]};
+      if(Array.isArray(parsed.message)) return parsed.message.join("; ");
+      if(typeof parsed.message==="string") return parsed.message;
+    } catch { /* use the normal API error message */ }
+  }
+  return getErrorMessage(error);
+}
+function downloadPersonnelDraftCsv(filename:string, rows:unknown[][]) {
+  const cell=(value:unknown)=>{
+    let text=String(value??"");
+    let i=0;
+    while(i<text.length&&(text.charCodeAt(i)<=31||/\s/.test(text[i]))) i++;
+    if("=+@-".includes(text[i]??" ")||/^[\t\r\n]/.test(text)) text="'"+text;
+    return '"'+text.replace(/"/g,'""')+'"';
+  };
+  const blob=new Blob(["\ufeff"+rows.map(row=>row.map(cell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"});
+  downloadPersonnelBlob(blob,filename);
 }
 
 interface F11Row {
@@ -1028,6 +1044,16 @@ const f11Columns: {title:string;dataIndex:keyof F11Row}[] = [
   {title:"IAF trọng yếu",dataIndex:"critical_iaf_code"},{title:"Ngày phê duyệt",dataIndex:"approved_date"},
 ];
 function F11RegisterModal({open,onClose}:{open:boolean;onClose:()=>void}) {
+  const {message}=App.useApp();
+  const [exporting,setExporting]=useState<"docx"|"pdf"|null>(null);
+  const exportForm=async(format:"docx"|"pdf")=>{
+    setExporting(format);
+    try {
+      const response=await api.get<Blob>("/experts/f11-export",{params:{format},responseType:"blob",timeout:650000});
+      downloadPersonnelBlob(response.data,"F.11-P.08-DU-THAO."+format);
+    } catch(error){message.error(await personnelExportError(error));}
+    finally{setExporting(null);}
+  };
   const query=useQuery({queryKey:["experts","f11-register"],enabled:open,
     queryFn:async()=>(await api.get<F11Register>("/experts/f11-register")).data,refetchOnMount:"always"});
   const exportCsv=()=>{
@@ -1037,7 +1063,9 @@ function F11RegisterModal({open,onClose}:{open:boolean;onClose:()=>void}) {
     downloadPersonnelDraftCsv("F.11-P.08-DU-THAO-"+query.data.as_of+".csv",rows);
   };
   return <Modal title="F.11-P.08 — Danh sách chuyên gia" open={open} onCancel={onClose} width="min(1200px, 96vw)"
-    footer={<Space wrap><Button onClick={onClose}>Đóng</Button><Button type="primary" disabled={!query.data||query.isFetching||query.isError} onClick={exportCsv}>Tải CSV dự thảo</Button></Space>}>
+    footer={<Space wrap><Button onClick={onClose}>Đóng</Button><Button disabled={!query.data||query.isFetching||query.isError} onClick={exportCsv}>Tải CSV dự thảo</Button>
+      <Button loading={exporting==="docx"} disabled={!query.data||query.isFetching||query.isError||!!exporting} onClick={()=>void exportForm("docx")}>Word</Button>
+      <Button type="primary" loading={exporting==="pdf"} disabled={!query.data||query.isFetching||query.isError||!!exporting} onClick={()=>void exportForm("pdf")}>PDF</Button></Space>}>
     <Alert type="warning" showIcon title="Bản trích xuất chưa ký, không thay thế phê duyệt hoặc chỉ định đoàn"
       description={query.data?.note ?? "Chỉ gồm hồ sơ và phạm vi năng lực được duyệt còn hiệu lực."} />
     {query.isError ? <Alert type="error" title="Không tải được danh sách F.11" description={getErrorMessage(query.error)} /> : null}
@@ -1056,6 +1084,8 @@ interface F04Draft {
   rows:{row_no:number;training_id:string;full_name:string;male_birth_year:string;female_birth_year:string;job_title:string;signature:string}[];
 }
 function F04DraftModal({open,onClose}:{open:boolean;onClose:()=>void}) {
+  const {message}=App.useApp();
+  const [exporting,setExporting]=useState<"docx"|"pdf"|null>(null);
   const [title,setTitle]=useState("");
   const [date,setDate]=useState("");
   const [selected,setSelected]=useState<string[]>([]);
@@ -1068,6 +1098,16 @@ function F04DraftModal({open,onClose}:{open:boolean;onClose:()=>void}) {
     onSuccess:data=>setDraft(data)});
   const reset=()=>{setSelected([]);setCriteria(null);setDraft(null);prepare.reset();};
   const close=()=>{reset();setTitle("");setDate("");onClose();};
+  const exportForm=async(format:"docx"|"pdf")=>{
+    if(!draft||draft.attendance_verified||!draft.unsigned||exporting) return;
+    setExporting(format);
+    try {
+      const response=await api.post<Blob>("/experts/f04-export",{training_ids:draft.rows.map(row=>row.training_id)},
+        {params:{format},responseType:"blob",timeout:650000});
+      downloadPersonnelBlob(response.data,"F.04-P.08-DU-THAO."+format);
+    } catch(error){message.error(await personnelExportError(error));}
+    finally{setExporting(null);}
+  };
   const exportDraft=()=>{
     if(!draft||draft.attendance_verified||!draft.unsigned) return;
     downloadPersonnelDraftCsv("F.04-P.08-DU-THAO-"+draft.start_date+".csv",[
@@ -1079,7 +1119,9 @@ function F04DraftModal({open,onClose}:{open:boolean;onClose:()=>void}) {
     ]);
   };
   return <Modal title="F.04-P.08 — Danh sách tham dự đào tạo" open={open} onCancel={close} width="min(1000px, 96vw)"
-    footer={<Space wrap><Button onClick={close}>Đóng</Button><Button disabled={!draft} type="primary" onClick={exportDraft}>Tải CSV dự thảo</Button></Space>}>
+    footer={<Space wrap><Button onClick={close}>Đóng</Button><Button disabled={!draft} onClick={exportDraft}>Tải CSV dự thảo</Button>
+      <Button loading={exporting==="docx"} disabled={!draft||!!exporting} onClick={()=>void exportForm("docx")}>Word</Button>
+      <Button type="primary" loading={exporting==="pdf"} disabled={!draft||!!exporting} onClick={()=>void exportForm("pdf")}>PDF</Button></Space>}>
     <Alert type="warning" title="Chưa xác minh tham dự" description="Chọn đúng hồ sơ của cùng một đợt đào tạo. Hệ thống không tự xác nhận học viên đã tham dự; cần bổ sung người đào tạo và chữ ký thực tế." showIcon/>
     <Space orientation="vertical" style={{width:"100%",marginTop:12}}>
       <Input aria-label="Nội dung đào tạo" placeholder="Nội dung đào tạo chính xác" value={title} disabled={prepare.isPending}
