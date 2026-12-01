@@ -51,5 +51,8 @@
     "typescript": "5.9.3",
     "vite": "8.4.0"
   },
-  "type": "module"
+  "type": "module",
+  "overrides": {
+    "brace-expansion@1.x": "1.1.20"
+  }
 }
