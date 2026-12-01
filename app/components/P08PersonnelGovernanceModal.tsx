@@ -6,6 +6,7 @@ import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {api,getErrorMessage} from "../lib/api";
 import {openDocumentFile,downloadDocumentFile} from "../lib/document-file-client";
 import dayjs from "dayjs";
+import P08GhgWorkspace from "./P08GhgWorkspace";
 
 const criteria=["Hiểu biết công việc được giao","Khối lượng công việc hoàn thành","Chất lượng công việc hoàn thành","Xét đoán và xử lý công việc","Thái độ làm việc","Làm việc nhóm","Giao tiếp","Chịu đựng áp lực","Tự tìm hiểu công việc","Đặc tính cá nhân (cẩn thận, chịu khó...)"];
 interface Source {qmr_attested:boolean;ready:boolean;revision:string|null;template_id:string|null;sha256:string|null;file_id:string|null;filename:string|null;note:string;}
@@ -139,11 +140,7 @@ export default function P08PersonnelGovernanceModal({expertId,jobTitle,scopes,op
         <Alert type="info" showIcon title="Phiếu cập nhật năng lực nhân sự" description="Trích xuất hồ sơ học vấn, đào tạo đã hoàn thành, kinh nghiệm, phạm vi phê duyệt và ngày công thực tế. Trường chưa có dữ liệu để trống. Bản GHG F.08.02 cần mẫu riêng."/>
         <Space wrap><Button disabled={!!exporting} onClick={()=>void exportF08("docx")}>Word chưa ký</Button><Button type="primary" disabled={!!exporting} onClick={()=>void exportF08("pdf")}>PDF chưa ký</Button></Space>
       </Space>},
-      {key:"ghg",label:"Hồ sơ GHG",children:<Space orientation="vertical" style={{width:"100%"}}>
-        <Alert type="warning" showIcon title="Dự thảo GHG riêng, chưa xác nhận năng lực" description="Không dùng IAF/NACE của chứng nhận hệ thống làm lĩnh vực thẩm tra GHG. Chỉ điền thông tin nhân sự, kinh nghiệm và đào tạo GHG có dữ liệu. Các phần phê duyệt, thực tập và mã thẩm tra viên cần bổ sung bằng chứng và quy trình GHG riêng."/>
-        <Space wrap><Button disabled={!!exporting} onClick={()=>void exportApprovalDraft("f08-ghg","docx")}>F.08.02 Word</Button><Button disabled={!!exporting} onClick={()=>void exportApprovalDraft("f08-ghg","pdf")}>F.08.02 PDF</Button></Space>
-        <Space wrap><Button disabled={!!exporting} onClick={()=>void exportApprovalDraft("f10-ghg","docx")}>F.10.03 Word</Button><Button disabled={!!exporting} onClick={()=>void exportApprovalDraft("f10-ghg","pdf")}>F.10.03 PDF</Button></Space>
-      </Space>},
+      {key:"ghg",label:"Hồ sơ GHG",children:<P08GhgWorkspace expertId={expertId} active={open&&tab==="ghg"}/>},
       {key:"history",label:"Lịch sử",children:<Space orientation="vertical" style={{width:"100%"}}>
         {history.isError?<Alert type="error" title="Không tải được lịch sử P.08" description={getErrorMessage(history.error)}/>:null}
         {history.data?.length?history.data.map(r=><Card key={r.id} size="small" title={r.form_code+" — "+r.reference_date.slice(0,10)} extra={<Tag color={r.acknowledged||r.follow_up_confirmed?"green":"default"}>{r.acknowledged?"Đã xác nhận phân công":r.qmr_approved?"QMR đã duyệt, chờ xác nhận":r.effectiveness_closed?"Đã xác minh hiệu lực":r.follow_up_confirmed?"Đã chỉ đạo, chờ xác minh hiệu lực":r.status==="DRAFT"?"Dự thảo":"Đã ghi nhận"}</Tag>}>
