@@ -12,7 +12,7 @@ interface Source {qmr_attested:boolean;ready:boolean;revision:string|null;templa
 interface Scope {id:string;standard_code:string;iaf_code:string;competency_role:string;}
 interface Rating {criterion:number;score?:number;required_action:string;criterion_label?:string;}
 interface PersonnelRecord {qmr_approved:boolean;acknowledged:boolean;follow_up_confirmed:boolean;id:string;form_code:string;status:string;reference_date:string;next_review_date:string|null;payload:{job_title?:string;department?:string;competence_basis?:string;main_jobs?:string;supporting_jobs?:string;authority?:string;conclusion?:string;management_action_required?:boolean;ratings?:Rating[]};}
-interface F10Evidence {manual_review_required:boolean;approval_granted:boolean;requirements:string[];checks:{label:string;evidence_ids:string[]}[];evidence:{id:string;evidence_type:string;title:string;reference_no:string|null;mandays:string|number|null;score:string|number|null;result:string|null}[];}
+interface F10Evidence {reviewed:boolean;enforced:boolean;manual_review_required:boolean;approval_granted:boolean;requirements:string[];checks:{label:string;evidence_ids:string[]}[];evidence:{id:string;evidence_type:string;title:string;reference_no:string|null;mandays:string|number|null;score:string|number|null;result:string|null}[];}
 interface F06Values {assignment_date:string;job_title:string;department:string;competence_basis:string;main_jobs:string;supporting_jobs:string;authority:string;}
 interface F07Values {assessment_date:string;job_title:string;department:string;conclusion:string;ratings:Rating[];}
 export default function P08PersonnelGovernanceModal({expertId,jobTitle,scopes,open,onClose}:{expertId:string;jobTitle?:string|null;scopes:Scope[];open:boolean;onClose:()=>void}) {
@@ -24,6 +24,7 @@ export default function P08PersonnelGovernanceModal({expertId,jobTitle,scopes,op
   const [note,setNote]=useState("");
   const [exporting,setExporting]=useState<string|null>(null);
   const authority=useQuery({queryKey:["p08","authority"],enabled:open,queryFn:async()=>(await api.get<{qmr:boolean}>("/p08/personnel/authority")).data});
+  const f10Authority=useQuery({queryKey:["p08","f10-authority"],enabled:open&&tab==="f10",queryFn:async()=>(await api.get<{certification_approver:boolean;enforced:boolean}>("/p08/personnel/f10-authority")).data});
   const openDecision=(path:string,title:string)=>{setNote("");setDecision({path,title});};
   const exportRecord=async(record:PersonnelRecord,format:"docx"|"pdf")=>{
     setExporting(record.id);
@@ -37,7 +38,7 @@ export default function P08PersonnelGovernanceModal({expertId,jobTitle,scopes,op
   const source=useQuery({queryKey:["p08","f01-source"],enabled:open,queryFn:async()=>(await api.get<Source>("/p08/personnel/f01-source")).data});
   const history=useQuery({queryKey:key,enabled:open,queryFn:async()=>(await api.get<PersonnelRecord[]>(`/p08/personnel/${expertId}/records`)).data});
   const decide=useMutation({mutationFn:async()=>{if(!decision||note.trim().length<20)throw new Error("Cần ghi rõ căn cứ quyết định");return api.post(decision.path,{note:note.trim()});},
-    onSuccess:async()=>{setDecision(null);setNote("");await Promise.all([qc.invalidateQueries({queryKey:key}),qc.invalidateQueries({queryKey:["p08","f01-source"]})]);message.success("Đã ghi nhận quyết định trên đúng hồ sơ.");},
+    onSuccess:async()=>{setDecision(null);setNote("");await Promise.all([qc.invalidateQueries({queryKey:key}),qc.invalidateQueries({queryKey:["p08","f01-source"]}),qc.invalidateQueries({queryKey:["p08",expertId,"f10"]})]);message.success("Đã ghi nhận quyết định trên đúng hồ sơ.");},
     onError:e=>message.error(getErrorMessage(e))});
   const f10=useQuery({queryKey:["p08",expertId,"f10",scopeId],enabled:open&&!!scopeId&&tab==="f10",
     queryFn:async()=>(await api.get<F10Evidence>(`/p08/personnel/${expertId}/f10-evidence/${scopeId}`)).data});
@@ -95,7 +96,9 @@ export default function P08PersonnelGovernanceModal({expertId,jobTitle,scopes,op
         <Alert type="warning" showIcon title="Đối chiếu trước phê duyệt" description="Không tự quyết định phê duyệt. Số tệp không tương đương số cuộc đánh giá; người thẩm xét phải xác minh nội dung bằng chứng."/>
         <Select aria-label="Phạm vi năng lực F.10" style={{width:"100%"}} value={scopeId} onChange={setScopeId} placeholder="Chọn phạm vi năng lực" options={scopes.map(s=>({value:s.id,label:`${s.standard_code} — IAF ${s.iaf_code} — ${s.competency_role}`}))}/>
         {f10.isError?<Alert type="error" title="Không tải được bằng chứng F.10" description={getErrorMessage(f10.error)}/>:null}
-        {f10.data?<><Card size="small" title="Điều kiện cần đối chiếu">{f10.data.requirements.map((v,i)=><p key={i}>{v}</p>)}</Card>
+        {f10.data?<><Alert type={f10.data.enforced?"info":"warning"} title={f10.data.enforced?"Cổng F.10 đang áp dụng":"Cổng F.10 chưa bật — đang dùng luồng phê duyệt hiện hành"} description={f10.data.reviewed?"Đã thẩm xét phiên bản hồ sơ hiện tại; chưa thay thế quyết định phê duyệt năng lực.":"Cần thẩm xét đúng phiên bản hồ sơ."}/>
+          {f10Authority.data?.certification_approver&&scopeId&&!f10.data.reviewed?<Button type="primary" disabled={!source.data?.qmr_attested||f10.isFetching||f10.isError} onClick={()=>openDecision(`/p08/personnel/${expertId}/f10-review/${scopeId}`,"Thẩm xét F.10.02 — Phòng Chứng nhận")}>Ghi nhận thẩm xét F.10</Button>:null}
+          <Card size="small" title="Điều kiện cần đối chiếu">{f10.data.requirements.map((v,i)=><p key={i}>{v}</p>)}</Card>
           <Card size="small" title="Nhóm hồ sơ">{f10.data.checks.map((check,i)=><p key={i}><Tag color={check.evidence_ids.length?"blue":"orange"}>{check.evidence_ids.length} hồ sơ</Tag> {check.label}</p>)}</Card>
           <Table size="small" rowKey="id" dataSource={f10.data.evidence} pagination={{pageSize:8}} scroll={{x:760}} columns={[
             {title:"Loại",dataIndex:"evidence_type"},{title:"Tên bằng chứng",dataIndex:"title"},{title:"Tham chiếu",dataIndex:"reference_no"},
