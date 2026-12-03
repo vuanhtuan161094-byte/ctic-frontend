@@ -179,7 +179,7 @@ export function ConfigurationRouteScreen({ section }: ConfigurationRouteScreenPr
         </section>
       ) : null}
 
-      {programsSurface ? <Alert showIcon type="warning" title="ISO 9001/14001:2026 — chưa mở hồ sơ mới" description="Quản lý phiên bản riêng; chỉ sử dụng sau khi CTIC xác nhận phạm vi, năng lực và quy tắc chuyển đổi. Hồ sơ phiên bản 2015 giữ nguyên." /> : null}
+      {programsSurface ? <Alert showIcon type="warning" title="ISO 9001/14001:2026 — chưa mở hồ sơ mới" description="Quản lý phiên bản riêng; chỉ sử dụng sau khi tổ chức chứng nhận xác nhận phạm vi, năng lực và quy tắc chuyển đổi. Hồ sơ phiên bản 2015 giữ nguyên." /> : null}
       <section className="configuration-route-page__content" aria-label={destination.label}>
         <ConfigurationContent section={activeSection} />
       </section>
