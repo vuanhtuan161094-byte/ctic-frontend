@@ -261,6 +261,12 @@ test('mobile expert recommendation shows eligibility and scope in cards', async 
   await expect(cards.nth(1).getByText('Thiếu phạm vi IAF 14')).toBeVisible();
   await expect(cards.nth(1).getByText('Không thể phân công')).toBeVisible();
   await page.screenshot({ path: info.outputPath('expert-recommendations-mobile.png') });
+  // Re-open after choosing: the stale close guard must not swallow a new user action.
+  const planField = dialog.getByRole('combobox', { name: 'Kế hoạch đối chiếu chuyên gia' });
+  await planField.click();
+  await expect(planField).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Escape');
+  await expect(planField).toHaveAttribute('aria-expanded', 'false');
   expect(h.errors).toEqual([]);
 });
 
