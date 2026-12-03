@@ -75,9 +75,14 @@ async function openAdmin(page) {
 }
 
 async function selectIaf(page, code) {
-  const field = page.getByRole('dialog', { name: /^(Thêm|Sửa) năng lực/ }).getByLabel('Phạm vi IAF');
+  const dialog = page.getByRole('dialog', { name: /^(Thêm|Sửa) năng lực/ });
+  const field = dialog.getByLabel('Phạm vi IAF');
+  await expect(field).toBeEnabled();
   await field.fill(code);
-  await page.locator('.ant-select-item-option').filter({ hasText: `IAF ${code} —` }).click();
+  const option = page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: `IAF ${code} —` });
+  await expect(option).toHaveCount(1);
+  await option.click();
+  await expect(dialog.getByTestId('competency-iaf-selection')).toContainText(new RegExp('(?:[: ,])' + code + '(?:,|$)'));
 }
 
 async function chooseMobileOption(page, label, useTouch) {
@@ -105,7 +110,9 @@ test('compact desktop, canonical multi-IAF and two primary roles', async ({ page
   await dialog.getByLabel('Vai trò', { exact: true }).click();
   await expect(page.locator('.ant-select-dropdown:visible .ant-select-item-option')).toHaveCount(2);
   await page.keyboard.press('Escape');
-  await selectIaf(page, '14'); await selectIaf(page, '17'); await page.keyboard.press('Escape');
+  await selectIaf(page, '14'); await selectIaf(page, '17');
+  await expect(dialog.getByTestId('competency-iaf-selection')).toHaveText('IAF đã chọn (2): 14, 17');
+  await page.keyboard.press('Escape');
   await dialog.getByLabel('Cơ sở phê duyệt / ghi chú').click();
   await expect(dialog.getByLabel('Mức năng lực')).toHaveCount(0);
   await expect(dialog.getByLabel('Mã NACE')).toHaveCount(0);
@@ -113,7 +120,9 @@ test('compact desktop, canonical multi-IAF and two primary roles', async ({ page
   await page.screenshot({ path: info.outputPath('competency-form-1784x864.png') });
   await dialog.getByRole('button', { name: 'Lưu dự thảo' }).click();
   await expect(dialog).toBeHidden();
-  const batch = h.requests.find(r => r.path === '/expert-competencies/batch');
+  const batches = h.requests.filter(r => r.path === '/expert-competencies/batch');
+  expect(batches).toHaveLength(1);
+  const batch = batches[0];
   expect(batch.body.iaf_codes).toEqual(['14', '17']);
   expect(batch.body).not.toHaveProperty('nace_code');
   expect(batch.body).not.toHaveProperty('competency_level');

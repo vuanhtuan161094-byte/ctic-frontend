@@ -138,3 +138,12 @@ test('evidence entry is concise by type and treats the file as the detailed sour
   assert.match(source, /\/document-files\/self\/competency-evidence\/\$\{created\.id\}\/files/);
   assert.match(source, /Tệp minh chứng/);
 });
+
+ test('multi-IAF selection shows exact selected codes and disables unresolved catalog', () => {
+  const source = read('app/components/ExpertsScreen.tsx');
+  const field = source.slice(source.indexOf('function CompetencyIafField'), source.indexOf('function OwnEvidenceFiles'));
+  assert.match(field, /autoClearSearchValue virtual=\{false\}/);
+  assert.match(field, /disabled=\{query.isPending/);
+  assert.match(field, /data-testid="competency-iaf-selection"/);
+  assert.match(field, /selectedCodes\?\.length/);
+});

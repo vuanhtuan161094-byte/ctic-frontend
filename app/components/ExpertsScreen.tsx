@@ -785,13 +785,14 @@ function CompetencyRoleField() {
 function CompetencyIafField({ selfService = false, editing = false }: { selfService?: boolean; editing?: boolean }) {
   const form = Form.useFormInstance();
   const legacyScope = Form.useWatch("scope_level", { form, preserve: true }) === "NACE";
+  const selectedCodes = Form.useWatch("iaf_codes", form) as string[] | undefined;
   const query = useQuery({ queryKey: ["competency-iaf-catalog", selfService],
     queryFn: async () => (await api.get<Array<{ iaf_code: string; iaf_name: string }>>(selfService ? "/expert-competencies/me/iaf-scopes" : "/industry-classifications/iaf-scopes?active=true")).data });
   return <div><Form.Item name="iaf_codes" label="Phạm vi IAF" rules={[{ required: true, type: "array", min: 1 }]}>
-    <Select mode="multiple" maxCount={editing ? 1 : undefined} showSearch optionFilterProp="label" loading={query.isPending} disabled={query.isError || (editing && legacyScope)}
+    <Select mode="multiple" maxCount={editing ? 1 : undefined} showSearch autoClearSearchValue virtual={false} optionFilterProp="label" loading={query.isPending} disabled={query.isPending || query.isError || (editing && legacyScope)}
       optionRender={(option) => <span style={{ whiteSpace: "normal" }}>{option.label}</span>}
       options={(query.data ?? []).map((row) => ({ value: row.iaf_code, label: `IAF ${row.iaf_code} — ${row.iaf_name}` }))} />
-  </Form.Item>{query.isError ? <Alert type="error" title={getErrorMessage(query.error)} /> : null}</div>;
+  </Form.Item><Text type="secondary" aria-live="polite" data-testid="competency-iaf-selection">{selectedCodes?.length ? `IAF đã chọn (${selectedCodes.length}): ${selectedCodes.join(", ")}` : "Chưa chọn IAF"}</Text>{query.isError ? <Alert type="error" title={getErrorMessage(query.error)} /> : null}</div>;
 }
 
 function OwnEvidenceFiles({ evidence, editable }: { evidence: CompetencyEvidence; editable: boolean }) {
