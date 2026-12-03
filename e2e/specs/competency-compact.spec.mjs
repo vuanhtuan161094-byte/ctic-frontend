@@ -246,9 +246,10 @@ test('mobile expert recommendation shows eligibility and scope in cards', async 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: /Đối chiếu chuyên gia/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Đối chiếu chuyên gia theo kế hoạch' });
-  await dialog.locator('.recommendation-filter-grid .ant-select').first().click();
+  await dialog.getByRole('combobox', { name: 'Kế hoạch đối chiếu chuyên gia' }).click();
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'PLAN-001' }).click();
-  await expect(page.locator('.ant-select-dropdown')).toBeHidden();
+  await expect(dialog.getByRole('combobox', { name: 'Kế hoạch đối chiếu chuyên gia' })).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
 
   const results = dialog.locator('.expert-recommendation-responsive');
   await expect(results.locator('.cmp-data-table--responsive')).toBeHidden();
@@ -268,7 +269,7 @@ test('desktop expert recommendation keeps the comparison table', async ({ page }
   await page.goto('/resources/experts');
   await page.getByRole('button', { name: /Đối chiếu chuyên gia/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Đối chiếu chuyên gia theo kế hoạch' });
-  await dialog.locator('.recommendation-filter-grid .ant-select').first().click();
+  await dialog.getByRole('combobox', { name: 'Kế hoạch đối chiếu chuyên gia' }).click();
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'PLAN-001' }).click();
   const results = dialog.locator('.expert-recommendation-responsive');
 

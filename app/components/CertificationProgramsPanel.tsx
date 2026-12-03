@@ -200,6 +200,7 @@ function isAppliedStandard(row: Standard) {
 
 function StandardStatus({ row }: { row: Standard }) {
   if (isStoppedStandard(row)) return <Tag>Ngừng áp dụng</Tag>;
+  if (/(?:9001|14001)\s*:\s*2026\b/i.test(standardEditionLabel(row))) return <Tag color="orange">Chờ nghiệm thu chuyển đổi</Tag>;
   if (isWaitingStandard(row)) return <Tag color="cyan">Chờ hiệu lực</Tag>;
   return <Tag color="success">Đang áp dụng</Tag>;
 }

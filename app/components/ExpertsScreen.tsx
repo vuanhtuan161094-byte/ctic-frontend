@@ -48,7 +48,7 @@ import {
 } from "antd";
 import type { Dayjs } from "dayjs";
 import dayjs from "dayjs";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { api, getErrorMessage } from "../lib/api";
 import { documentRequestFromFile, openDocumentFile } from "../lib/document-file-client";
@@ -1268,6 +1268,7 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
   const [recommendationModalOpen, setRecommendationModalOpen] = useState(false);
   const [recommendationPlanId, setRecommendationPlanId] = useState<string>();
   const [recommendationPlanOpen, setRecommendationPlanOpen] = useState(false);
+  const recommendationSelectionClosed = useRef(false);
   const [recommendationRole, setRecommendationRole] = useState("TEAM_LEADER");
   const [recommendationCardPagination, setRecommendationCardPagination] = useState<{ planId?: string; role: string; page: number }>({ role: "TEAM_LEADER", page: 1 });
   const [profileForm] = Form.useForm<ExpertFormValues>();
@@ -3195,17 +3196,23 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
 
       <Modal
         footer={null}
-        onCancel={() => { setRecommendationModalOpen(false); setRecommendationPlanOpen(false); }}
+        onCancel={() => { setRecommendationModalOpen(false); setRecommendationPlanOpen(false); recommendationSelectionClosed.current = false; }}
         open={recommendationModalOpen}
         title="Đối chiếu chuyên gia theo kế hoạch"
         width={1280}
       >
         <div className="recommendation-filter-grid">
           <Select
+            aria-label="Kế hoạch đối chiếu chuyên gia"
             allowClear
+            disabled={plansQuery.isLoading || plansQuery.isError}
             loading={plansQuery.isLoading}
-            onChange={(planId) => { setRecommendationPlanId(planId); setRecommendationPlanOpen(false); }}
-            onOpenChange={setRecommendationPlanOpen}
+            virtual={false}
+            onMouseDown={() => { recommendationSelectionClosed.current = false; }}
+            onInputKeyDown={() => { if (!recommendationPlanOpen) recommendationSelectionClosed.current = false; }}
+            onChange={(planId) => { setRecommendationPlanId(planId); recommendationSelectionClosed.current = true; setRecommendationPlanOpen(false); }}
+            onSelect={() => { recommendationSelectionClosed.current = true; setRecommendationPlanOpen(false); }}
+            onOpenChange={(open) => { if (!open || !recommendationSelectionClosed.current) setRecommendationPlanOpen(open); }}
             open={recommendationPlanOpen}
             options={(plansQuery.data ?? []).map((plan) => ({
               value: plan.id,
@@ -3216,9 +3223,10 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
             optionFilterProp="label"
             value={recommendationPlanId}
           />
-          <Select onChange={setRecommendationRole} options={recommendationRoleOptions} value={recommendationRole} />
+          <Select aria-label="Vai trò đối chiếu" onChange={setRecommendationRole} options={recommendationRoleOptions} value={recommendationRole} />
         </div>
 
+        {plansQuery.isError ? <Alert type="error" showIcon title="Không tải được danh sách kế hoạch" action={<Button onClick={() => void plansQuery.refetch()}>Thử lại</Button>} /> : null}
         {recommendationQuery.isLoading ? <Skeleton active paragraph={{ rows: 8 }} /> : null}
         {recommendationQuery.isError ? <Empty description={getErrorMessage(recommendationQuery.error)} /> : null}
         {recommendationQuery.data ? (
