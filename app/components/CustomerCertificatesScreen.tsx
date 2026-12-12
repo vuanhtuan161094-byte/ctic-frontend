@@ -7,12 +7,14 @@ import { Alert, Button, Card, Empty, Grid, Input, Pagination, Select, Space, Tab
 import dayjs from "dayjs";
 import { useState } from "react";
 
+import { recordMatcher } from "../lib/record-search";
+import { useLanguage } from "../lib/ui-language";
 import { api, getErrorMessage } from "../lib/api";
 import { buildPublicApiUrl } from "../lib/deployment-config";
 
 const { Text, Title } = Typography;
 
-interface CustomerCertificate {
+export interface CustomerCertificate {
   id: string;
   verification_code: string;
   cert_number: string;
@@ -45,19 +47,20 @@ function statusColor(value?: string | null) {
   return "default";
 }
 
-function statusLabel(value?: string | null) {
-  const key = (value ?? "").trim().toLowerCase();
-  const labels: Record<string, string> = {
-    active: "Đang hiệu lực",
-    suspended: "Đình chỉ",
-    withdrawn: "Đã thu hồi",
-    expired: "Hết hiệu lực",
-    replaced: "Đã được thay thế",
-  };
-  return labels[key] ?? (value || "—").replaceAll("_", " ");
-}
+export function CustomerCertificatesScreen({ selectedId, onShowAll }: { selectedId?: string | null; onShowAll?: () => void }) {
+  const { t } = useLanguage();
+  function statusLabel(value?: string | null) {
+    const key = (value ?? "").trim().toLowerCase();
+    const labels: Record<string, string> = {
+      active: t("Đang hiệu lực"),
+      suspended: t("Đình chỉ"),
+      withdrawn: t("Đã thu hồi"),
+      expired: t("Hết hiệu lực"),
+      replaced: t("Đã được thay thế"),
+    };
+    return labels[key] ?? (value || "—").replaceAll("_", " ");
+  }
 
-export function CustomerCertificatesScreen() {
   const breakpoints = Grid.useBreakpoint();
   const useCompactPortalList = !breakpoints.lg;
   const [certificatePage, setCertificatePage] = useState(1);
@@ -72,29 +75,29 @@ export function CustomerCertificatesScreen() {
 
   const columns: TableColumnsType<CustomerCertificate> = [
     {
-      title: "Chứng chỉ",
+      title: t("Chứng chỉ"),
       key: "certificate",
       render: (_, item) => (
         <div className="table-primary-cell">
           <strong>{item.cert_number}</strong>
-          <small>{item.series_code} · Phiên bản {item.version_no}</small>
+          <small>{item.series_code} · {t("Phiên bản {count}", item.version_no)}</small>
         </div>
       ),
     },
-    { title: "Tiêu chuẩn", dataIndex: "standard_name", key: "standard_name" },
+    { title: t("Tiêu chuẩn"), dataIndex: "standard_name", key: "standard_name" },
     {
-      title: "Hiệu lực",
+      title: t("Hiệu lực"),
       key: "dates",
       render: (_, item) => <Text>{formatDate(item.issue_date)} – {formatDate(item.expire_date)}</Text>,
     },
     {
-      title: "Trạng thái",
+      title: t("Trạng thái"),
       dataIndex: "status",
       key: "status",
       render: (value: string | null) => <Tag color={statusColor(value)}>{statusLabel(value)}</Tag>,
     },
     {
-      title: "Tra cứu / PDF",
+      title: t("Tra cứu / PDF"),
       key: "actions",
       align: "right",
       render: (_, item) => (
@@ -104,7 +107,7 @@ export function CustomerCertificatesScreen() {
             onClick={() => window.open(buildPublicApiUrl(item.public_verification_path), "_blank", "noopener,noreferrer")}
             size="small"
           >
-            Tra cứu
+            {t("Tra cứu")}
           </Button>
           <Button
             disabled={!item.public_pdf_path}
@@ -113,21 +116,21 @@ export function CustomerCertificatesScreen() {
             size="small"
             type={item.official_pdf_available ? "primary" : "default"}
           >
-            PDF chính thức
+            {t("PDF chính thức")}
           </Button>
         </Space>
       ),
     },
   ];
 
-  if (query.isError) return <Card><Alert action={<Button icon={<ReloadOutlined />} onClick={() => void query.refetch()}>Thử lại</Button>} title="Không tải được chứng chỉ" description={getErrorMessage(query.error)} showIcon type="error" /></Card>;
+  if (query.isError) return <Card><Alert action={<Button icon={<ReloadOutlined />} onClick={() => void query.refetch()}>{t("Thử lại")}</Button>} title={t("Không tải được chứng chỉ")} description={getErrorMessage(query.error)} showIcon type="error" /></Card>;
 
-  const certificates = query.data ?? [];
-  const normalizedSearch = search.trim().toLocaleLowerCase("vi");
+  const certificates = (query.data ?? []).filter((item) => !selectedId || item.id === selectedId);
+  const matches = recordMatcher(search);
   const filteredCertificates = certificates.filter((item) => (
     (status === "all" || item.status?.toLowerCase() === status)
-    && (!normalizedSearch || [item.cert_number, item.series_code, item.standard_name, item.certification_scope]
-      .some((value) => value.toLocaleLowerCase("vi").includes(normalizedSearch)))
+    && matches(item.cert_number, item.series_code, item.project.project_code, item.standard_name,
+      item.organization_name, item.certification_scope, item.management_system, statusLabel(item.status))
   ));
   const statusOptions = Array.from(new Set(certificates.map((item) => item.status?.toLowerCase()).filter((value): value is string => Boolean(value))))
     .map((value) => ({ label: statusLabel(value), value }));
@@ -139,35 +142,39 @@ export function CustomerCertificatesScreen() {
     <div className="projects-screen customer-portal-screen">
       <div className="module-page-heading">
         <div>
-          <span className="eyebrow">Cổng khách hàng</span>
-          <Title level={2}>Chứng chỉ</Title>
-          <Text type="secondary">Tra cứu trạng thái và tải đúng PDF chính thức theo từng version chứng chỉ.</Text>
+          <span className="eyebrow">{t("Cổng khách hàng")}</span>
+          <Title level={2}>{t("Chứng chỉ")}</Title>
+          <Text type="secondary">{t("Tra cứu trạng thái và tải đúng PDF chính thức theo từng phiên bản chứng chỉ.")}</Text>
         </div>
+        <Button icon={<ReloadOutlined />} loading={query.isFetching} onClick={() => void query.refetch()}>{t("Làm mới")}</Button>
       </div>
-      <Card className="customer-records-card" loading={query.isLoading} title={<span><SafetyCertificateOutlined /> Chứng chỉ của tổ chức</span>}>
+      {selectedId ? <Button onClick={onShowAll}>{t("Tất cả chứng chỉ")}</Button> : null}
+      <Card className="customer-records-card" loading={query.isLoading} title={<span><SafetyCertificateOutlined /> {t("Chứng chỉ của tổ chức")}</span>}>
         {certificates.length ? (
           <>
             <div className="customer-records-toolbar">
-              <Input allowClear aria-label="Tìm chứng chỉ" onChange={(event) => { setSearch(event.target.value); setCertificatePage(1); }} placeholder="Tìm số chứng chỉ, tiêu chuẩn, phạm vi" prefix={<SearchOutlined />} value={search} />
-              <Select aria-label="Lọc trạng thái chứng chỉ" onChange={(value) => { setStatus(value); setCertificatePage(1); }} options={[{ label: "Tất cả trạng thái", value: "all" }, ...statusOptions]} value={status} />
-              <Text type="secondary">{filteredCertificates.length} chứng chỉ</Text>
+              <Input allowClear aria-label={t("Tìm chứng chỉ")} onChange={(event) => { setSearch(event.target.value); setCertificatePage(1); }} placeholder={t("Tìm chứng chỉ, mã hồ sơ, tiêu chuẩn, phạm vi")} prefix={<SearchOutlined />} value={search} />
+              <Select aria-label={t("Lọc trạng thái chứng chỉ")} onChange={(value) => { setStatus(value); setCertificatePage(1); }} options={[{ label: t("Tất cả trạng thái"), value: "all" }, ...statusOptions]} value={status} />
+              <Text type="secondary">{t("{count} chứng chỉ", filteredCertificates.length)}</Text>
             </div>
             {filteredCertificates.length ? (useCompactPortalList ? (
             <>
-              <div aria-label="Danh sách chứng chỉ" className="portal-mobile-list">
+              <div aria-label={t("Danh sách chứng chỉ")} className="portal-mobile-list">
                 {visibleCertificates.map((item) => (
                   <article className="portal-mobile-card" key={item.id}>
                     <div className="portal-mobile-card__heading">
                       <div className="portal-mobile-card__identity">
                         <strong>{item.cert_number}</strong>
-                        <small>{item.series_code} · Phiên bản {item.version_no}</small>
+                        <small>{item.series_code} · {t("Phiên bản {count}", item.version_no)}</small>
                       </div>
                       <Tag color={statusColor(item.status)}>{statusLabel(item.status)}</Tag>
                     </div>
                     <div className="portal-mobile-card__meta">
-                      <span><strong>Tiêu chuẩn:</strong> {item.standard_name}</span>
-                      <span><strong>Phạm vi:</strong> {item.certification_scope}</span>
-                      <span><strong>Hiệu lực:</strong> {formatDate(item.issue_date)} – {formatDate(item.expire_date)}</span>
+                      <span>{item.organization_name}</span>
+                      <span><strong>{t("Hồ sơ")}:</strong> {item.project.project_code} · {item.management_system || item.standard_name}</span>
+                      <span><strong>{t("Tiêu chuẩn")}:</strong> {item.standard_name}</span>
+                      <span><strong>{t("Phạm vi")}:</strong> {item.certification_scope}</span>
+                      <span><strong>{t("Hiệu lực")}:</strong> {formatDate(item.issue_date)} – {formatDate(item.expire_date)}</span>
                     </div>
                     <Space className="portal-mobile-card__actions" wrap>
                       <Button
@@ -175,7 +182,7 @@ export function CustomerCertificatesScreen() {
                         onClick={() => window.open(buildPublicApiUrl(item.public_verification_path), "_blank", "noopener,noreferrer")}
                         size="small"
                       >
-                        Tra cứu
+                        {t("Tra cứu")}
                       </Button>
                       <Button
                         disabled={!item.public_pdf_path}
@@ -184,7 +191,7 @@ export function CustomerCertificatesScreen() {
                         size="small"
                         type={item.official_pdf_available ? "primary" : "default"}
                       >
-                        PDF chính thức
+                        {t("PDF chính thức")}
                       </Button>
                     </Space>
                   </article>
@@ -198,24 +205,31 @@ export function CustomerCertificatesScreen() {
                   pageSize={10}
                   responsive
                   showSizeChanger={false}
-                  showTotal={(total) => `${total} chứng chỉ`}
+                  showTotal={(total) => t("{count} chứng chỉ", total)}
                   total={filteredCertificates.length}
                 />
               ) : null}
             </>
           ) : (
           <Table<CustomerCertificate>
+            expandable={{ expandedRowRender: (item) => (
+              <div className="cmp-record-details">
+                <strong>{item.organization_name}</strong>
+                <span>{t("Phạm vi")}: {item.certification_scope}</span>
+                <span>{t("Hồ sơ")}: {item.project.project_code} · {item.management_system || item.standard_name}</span>
+              </div>
+            ) }}
             columns={columns}
             dataSource={filteredCertificates}
             loading={query.isLoading}
-            pagination={{ pageSize: 10, hideOnSinglePage: true, showSizeChanger: false }}
+            pagination={{ current: visibleCertificatePage, onChange: setCertificatePage, pageSize: 10, hideOnSinglePage: true, showSizeChanger: false }}
             rowKey="id"
             size="small"
             scroll={{ x: 760 }}
           />
-            )) : <Empty description="Không có chứng chỉ khớp bộ lọc" />}
+            )) : <Empty description={t("Không có chứng chỉ khớp bộ lọc")}><Button onClick={() => { setSearch(""); setStatus("all"); setCertificatePage(1); }}>{t("Xóa bộ lọc")}</Button></Empty>}
           </>
-        ) : <Empty description="Chưa có chứng chỉ" />}
+        ) : <Empty description={selectedId ? t("Không tìm thấy phiên bản chứng chỉ được phép xem") : t("Chưa có chứng chỉ")} />}
       </Card>
     </div>
   );

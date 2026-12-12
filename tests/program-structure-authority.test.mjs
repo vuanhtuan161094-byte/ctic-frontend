@@ -27,10 +27,10 @@ test("customer application intake uses the customer-safe operational catalogue a
 test("configuration shell shows one combined program destination while retaining compatibility routing", () => {
   assert.match(shell, /"configuration-schemes": "schemes"/);
   assert.match(shell, /"configuration-standards": "standards"/);
-  assert.match(shell, /\{ key: "configuration-schemes", label: "Chương trình & tiêu chuẩn" \}/);
+  assert.match(shell, /\{ key: "configuration-schemes", label: t\("Chương trình & tiêu chuẩn"\) \}/);
   assert.doesNotMatch(shell, /\{ key: "configuration-standards", label: "Tiêu chuẩn & phiên bản" \}/);
-  assert.match(shell, /"configuration-schemes": "Chương trình & tiêu chuẩn"/);
-  assert.match(shell, /"configuration-standards": "Chương trình & tiêu chuẩn"/);
+  assert.match(shell, /"configuration-schemes": t\("Chương trình & tiêu chuẩn"\)/);
+  assert.match(shell, /"configuration-standards": t\("Chương trình & tiêu chuẩn"\)/);
 });
 
 test("program configuration uses governance catalogue wording", () => {

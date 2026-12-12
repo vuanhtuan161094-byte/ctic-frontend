@@ -228,3 +228,22 @@ test("FIXTURE_10Y: certificate previews stay visibly non-legal and cannot expose
   expect(api.writes).toEqual([]);
   expect(runtimeIssues.issues).toEqual([]);
 });
+
+test("global search opens the exact application outside the first page, read-only", async ({ page }, testInfo) => {
+  const fixture = generateCmpDemo10YearFixture("full-10y");
+  const api = await installTenYearReadOnlyApi(page, fixture, session);
+  const target = fixture.applications.at(-1);
+  await page.route(/\/me\/global-search(?:\?|$)/, (route) => route.fulfill({ json: {
+    items: [{ key: "application:" + target.id, type: "application", title: target.application_code,
+      description: target.standard_name, entity_id: target.id, destination_path: null }],
+    pagination: { total: 1, page: 1, page_count: 1, page_size: 10 },
+  } }));
+  await page.goto("/applications");
+  await page.locator(".global-search-trigger").click();
+  await page.getByRole("textbox", { name: "Từ khóa tìm kiếm" }).fill(target.application_code);
+  await page.locator(".global-search-result-row").getByRole("button").click();
+  await expect(page.locator(".application-wizard-modal")).toContainText("Thông tin đơn đăng ký ban đầu · " + target.application_code);
+  await expectNoHorizontalOverflow(page);
+  await captureVisualBaseline(page, testInfo, "application-from-search", { fullPage: false });
+  expect(api.writes).toEqual([]);
+});

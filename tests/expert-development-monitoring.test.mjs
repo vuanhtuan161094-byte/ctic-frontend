@@ -44,8 +44,8 @@ test('witness completion implements F.09 4-1-N assessment criteria', () => {
 test('P.08 monitoring coverage surfaces witness report review feedback and EMS-specific signals', () => {
   const source = read('app/components/ExpertDevelopmentPanel.tsx');
   assert.match(source, /Chu kỳ witness/);
-  assert.match(source, /Review báo cáo 12 tháng/);
-  assert.match(source, /Feedback KH\/thị trường 12 tháng/);
+  assert.match(source, /Rà soát báo cáo 12 tháng/);
+  assert.match(source, /Phản hồi khách hàng\/thị trường 12 tháng/);
   assert.match(source, /EMS witness \+ feedback/);
 });
 

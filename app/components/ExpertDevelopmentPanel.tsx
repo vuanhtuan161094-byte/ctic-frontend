@@ -36,6 +36,8 @@ import type { Dayjs } from "dayjs";
 import dayjs from "dayjs";
 import { useMemo, useState } from "react";
 
+import { recordMatcher } from "../lib/record-search";
+import { useLanguage } from "../lib/ui-language";
 import { api, getErrorMessage } from "../lib/api";
 import { documentRequestFromFile, openDocumentFile, downloadDocumentFile } from "../lib/document-file-client";
 import { ResponsiveCardList, type ResponsiveCardItem } from "./design-system";
@@ -574,6 +576,16 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
     </Space>
   ) : null;
 
+  const trainingDetails = (row: TrainingRecord) => (
+    <div className="cmp-record-details">
+      {row.duration_hours != null && <span>{row.duration_hours} giờ</span>}
+      {row.certificate_number && <span>Số chứng chỉ: {row.certificate_number}</span>}
+      {row.completion_result && <span>Kết quả: {row.completion_result}</span>}
+      {row.evaluated_at && <span>Đánh giá: {formatDate(row.evaluated_at)} · {row.evaluator?.full_name || "—"}</span>}
+      {row.note && <span>{row.note}</span>}
+    </div>
+  );
+
   const trainingColumns: TableColumnsType<TrainingRecord> = [
     {
       title: "Thời gian",
@@ -586,6 +598,7 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
       render: (_, row) => (
         <div className="expert-development-main-cell">
           <strong>{row.title}</strong>
+          {trainingDetails(row)}
           <small>{trainingTypeLabels[row.training_type] || row.training_type}{row.provider ? ` · ${row.provider}` : ""}</small>
           <small>{row.standard_code || row.competency?.standard_code || "Không gắn tiêu chuẩn"}</small>
         </div>
@@ -655,7 +668,7 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
         <div className="expert-development-main-cell">
           <strong>{monitoringMethodLabels[row.monitoring_method] || row.monitoring_method}</strong>
           <span>{row.monitoring_content}</span>
-          <small>{row.audit_plan?.plan_code ? `Audit plan: ${row.audit_plan.plan_code}` : "Không gắn audit plan"}</small>
+          <small>{row.audit_plan?.plan_code ? `Kế hoạch: ${row.audit_plan.plan_code}` : "Không gắn kế hoạch"}</small>
         </div>
       ),
     },
@@ -684,11 +697,40 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
     },
   ];
 
-  const trainingCards: ResponsiveCardItem[] = (developmentQuery.data?.trainings ?? []).map((row) => ({
+  const { t } = useLanguage();
+  const [keyword, setKeyword] = useState("");
+  const [recordStatus, setRecordStatus] = useState("all");
+  const matches = recordMatcher(keyword);
+  const inStatus = (status: string) => recordStatus === "all" || status === recordStatus;
+  const trainings = (developmentQuery.data?.trainings ?? []).filter((row) =>
+    inStatus(row.status) && matches(row.title, row.provider, row.certificate_number, row.standard_code,
+      row.competency?.standard_code, row.effectiveness_comment, row.note, row.evaluator?.full_name,
+      ...row.attachments.map((file) => file.original_name)));
+  const monitoring = (developmentQuery.data?.monitoring ?? []).filter((row) =>
+    inStatus(row.status) && matches(monitoringMethodLabels[row.monitoring_method], row.monitoring_content,
+      row.standard_code, row.competency?.standard_code, row.audit_plan?.plan_code, row.assessor?.full_name,
+      row.finding, row.summary, row.required_action, ...row.attachments.map((file) => file.original_name),
+      ...row.witness_items.flatMap((item) => [item.criterion_label, item.comment])));
+  const filtering = Boolean(keyword.trim()) || recordStatus !== "all";
+  const trainingEmpty = filtering ? t("Không có kết quả phù hợp") : "Chưa có hồ sơ đào tạo chuyên gia";
+  const monitoringEmpty = filtering ? t("Không có kết quả phù hợp") : "Chưa có kế hoạch giám sát năng lực";
+  const resetPage = () => setMobilePage({ tab: activeDevelopmentTab, page: 1 });
+  const pageFor = (tab: string, length: number) => Math.min(mobilePage.tab === tab ? mobilePage.page : 1,
+    Math.max(1, Math.ceil(length / 8)));
+
+  if (developmentQuery.isError && !developmentQuery.data) return (
+    <Alert showIcon type="error" title="Không tải được hồ sơ đào tạo và giám sát"
+      description={getErrorMessage(developmentQuery.error)}
+      action={<Button onClick={() => void developmentQuery.refetch()}>{t("Thử lại")}</Button>} />
+  );
+  if (developmentQuery.isLoading) return <Card loading />;
+
+  const trainingCards: ResponsiveCardItem[] = trainings.map((row) => ({
     key: row.id,
     title: row.title,
     status: statusTag(row.status),
     fields: [
+      { key: "details", label: "Hồ sơ", value: trainingDetails(row) },
       { key: "type", label: "Loại / đơn vị", value: `${trainingTypeLabels[row.training_type] || row.training_type}${row.provider ? ` · ${row.provider}` : ""}` },
       { key: "standard", label: "Tiêu chuẩn", value: row.standard_code || row.competency?.standard_code || "—" },
       { key: "dates", label: "Thời gian", value: `${formatDate(row.start_date)}${row.end_date ? ` – ${formatDate(row.end_date)}` : ""}` },
@@ -697,7 +739,7 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
     ],
     actions: trainingActionNode(row),
   }));
-  const monitoringCards: ResponsiveCardItem[] = (developmentQuery.data?.monitoring ?? []).map((row) => ({
+  const monitoringCards: ResponsiveCardItem[] = monitoring.map((row) => ({
     key: row.id,
     title: monitoringMethodLabels[row.monitoring_method] || row.monitoring_method,
     status: statusTag(row.status),
@@ -747,10 +789,10 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
         <Space wrap size={[8, 8]}>
           {governance ? witnessStatusTag(governance.witness.status) : null}
           <Tag color={governance?.current_cycle_coverage.audit_report_review_12m ? "green" : "gold"}>
-            Review báo cáo 12 tháng: {governance?.current_cycle_coverage.audit_report_review_12m ? "Có" : "Chưa có"}
+            Rà soát báo cáo 12 tháng: {governance?.current_cycle_coverage.audit_report_review_12m ? "Có" : "Chưa có"}
           </Tag>
           <Tag color={governance?.current_cycle_coverage.customer_or_market_feedback_12m ? "green" : "gold"}>
-            Feedback KH/thị trường 12 tháng: {governance?.current_cycle_coverage.customer_or_market_feedback_12m ? "Có" : "Chưa có"}
+            Phản hồi khách hàng/thị trường 12 tháng: {governance?.current_cycle_coverage.customer_or_market_feedback_12m ? "Có" : "Chưa có"}
           </Tag>
           {governance?.current_cycle_coverage.ems_auditor ? (
             <Tag color={governance.current_cycle_coverage.ems_required_methods_met ? "green" : "red"}>
@@ -765,6 +807,19 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
         ) : null}
       </Card>
 
+      {developmentQuery.isError && <Alert type="warning" title="Không cập nhật được hồ sơ. Đang hiển thị dữ liệu lần tải trước."
+        action={<Button onClick={() => void developmentQuery.refetch()}>{t("Thử lại")}</Button>} />}
+      <div className="cmp-record-filter">
+        <Input allowClear aria-label={t("Tìm hồ sơ đào tạo và giám sát")} placeholder={t("Tìm hồ sơ đào tạo và giám sát")}
+          value={keyword} onChange={(event) => { setKeyword(event.target.value); resetPage(); }} />
+        <Select aria-label={t("Lọc hồ sơ")} value={recordStatus} onChange={(value) => { setRecordStatus(value); resetPage(); }}
+          options={[
+            { value: "all", label: t("Tất cả trạng thái") }, { value: "PLANNED", label: t("Đã lên kế hoạch") },
+            { value: "COMPLETED", label: t("Đã hoàn thành") }, { value: "CANCELLED", label: t("Đã hủy") },
+          ]} />
+        <span role="status">{t("{count} kết quả", activeDevelopmentTab === "training" ? trainings.length : monitoring.length)}</span>
+        <Button disabled={!filtering} onClick={() => { setKeyword(""); setRecordStatus("all"); resetPage(); }}>{t("Xóa bộ lọc")}</Button>
+      </div>
       <Select
         aria-label="Mục đào tạo và giám sát"
         className="expert-development-mobile-select"
@@ -799,14 +854,14 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
               <div className="expert-development-responsive">
               <div className="cmp-data-table--responsive"><Table
                 columns={trainingColumns}
-                dataSource={developmentQuery.data?.trainings ?? []}
+                dataSource={trainings}
                 loading={developmentQuery.isLoading}
-                locale={{ emptyText: <Empty description="Chưa có hồ sơ đào tạo chuyên gia" /> }}
-                pagination={{ pageSize: 8 }}
+                locale={{ emptyText: <Empty description={trainingEmpty} /> }}
+                pagination={{ pageSize: 8, current: pageFor("training", trainings.length), showSizeChanger: false, onChange: (page) => setMobilePage({ tab: "training", page }) }}
                 rowKey="id"
                 scroll={{ x: 1280 }}
               /></div>
-              {renderMobileCards("training", trainingCards, "Chưa có hồ sơ đào tạo chuyên gia")}
+              {renderMobileCards("training", trainingCards, trainingEmpty)}
               </div>
             </Card>
           ),
@@ -817,7 +872,7 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
           children: (
             <Card
               className="expert-competency-tab-card"
-              title="Kế hoạch giám sát năng lực, witness F.09, review báo cáo và feedback"
+              title="Giám sát năng lực, chứng kiến F.09, rà soát báo cáo và phản hồi"
               extra={canManage ? (
                 <Button icon={<PlusOutlined />} onClick={() => {
                   monitoringForm.setFieldsValue({
@@ -833,7 +888,7 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
               <div className="expert-development-responsive">
               <div className="cmp-data-table--responsive"><Table
                 columns={monitoringColumns}
-                dataSource={developmentQuery.data?.monitoring ?? []}
+                dataSource={monitoring}
                 expandable={{
                   expandedRowRender: (row) => row.monitoring_method === "WITNESS" && row.witness_items.length ? (
                     <Table
@@ -851,12 +906,12 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
                   rowExpandable: (row) => row.monitoring_method === "WITNESS" && row.status === "COMPLETED",
                 }}
                 loading={developmentQuery.isLoading}
-                locale={{ emptyText: <Empty description="Chưa có kế hoạch giám sát năng lực" /> }}
-                pagination={{ pageSize: 8 }}
+                locale={{ emptyText: <Empty description={monitoringEmpty} /> }}
+                pagination={{ pageSize: 8, current: pageFor("monitoring", monitoring.length), showSizeChanger: false, onChange: (page) => setMobilePage({ tab: "monitoring", page }) }}
                 rowKey="id"
                 scroll={{ x: 1400 }}
               /></div>
-              {renderMobileCards("monitoring", monitoringCards, "Chưa có kế hoạch giám sát năng lực")}
+              {renderMobileCards("monitoring", monitoringCards, monitoringEmpty)}
               </div>
             </Card>
           ),
@@ -957,7 +1012,7 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
             <Form.Item label="Ngày dự kiến" name="planned_date" rules={[{ required: true }]}><DatePicker format="DD/MM/YYYY" style={{ width: "100%" }} /></Form.Item>
             <Form.Item label="Hạn hoàn thành" name="due_date"><DatePicker format="DD/MM/YYYY" style={{ width: "100%" }} /></Form.Item>
             <Form.Item label="Liên kết phạm vi năng lực" name="competency_id"><Select allowClear options={competencyOptions} showSearch optionFilterProp="label" /></Form.Item>
-            <Form.Item label="Liên kết audit plan" name="audit_plan_id"><Select allowClear options={auditPlanOptions} showSearch optionFilterProp="label" /></Form.Item>
+            <Form.Item label="Liên kết kế hoạch đánh giá" name="audit_plan_id"><Select allowClear options={auditPlanOptions} showSearch optionFilterProp="label" /></Form.Item>
           </div>
           <Form.Item label="Nội dung giám sát" name="monitoring_content" rules={[{ required: true, message: "Nhập nội dung giám sát" }]}>
             <Input.TextArea rows={3} placeholder="Ví dụ: Đánh giá chứng kiến năng lực thực hiện audit ISO 14001 tại hiện trường" />

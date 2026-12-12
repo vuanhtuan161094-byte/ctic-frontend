@@ -79,9 +79,9 @@ test("calendar list keys prevent rendering duplicate normalized identities", () 
 
 test("global Schedule remains separate from My Calendar", () => {
   assert.match(shell, /key: "my-calendar"/);
-  assert.match(shell, /label: "Lịch"/);
+  assert.match(shell, /label: t\("Lịch"\)/);
   assert.match(shell, /key: "schedule-resources"/);
-  assert.match(shell, /label: "Lịch & nguồn lực"/);
+  assert.match(shell, /label: t\("Lịch & nguồn lực"\)/);
 });
 
 test("My Work offers status filters without a manual DONE mutation", () => {

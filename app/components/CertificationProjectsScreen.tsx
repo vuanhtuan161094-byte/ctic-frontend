@@ -550,6 +550,8 @@ interface ProjectCreationValues {
 interface CertificationProjectsScreenProps {
   onOpenProject: (projectId: string) => void;
   mode?: "projects" | "applications";
+  applicationTarget?: string | null;
+  onTargetConsumed?: (value: null) => void;
   initialReviewId?: string | null;
 }
 
@@ -1299,7 +1301,7 @@ function applicationReviewSectionForField(field: string) {
   return "conclusion";
 }
 
-export function CertificationProjectsScreen({ onOpenProject, mode = "projects", initialReviewId = null }: CertificationProjectsScreenProps) {
+export function CertificationProjectsScreen({ onOpenProject, mode = "projects", applicationTarget, onTargetConsumed, initialReviewId = null }: CertificationProjectsScreenProps) {
   const isApplicationWorkspace = mode === "applications";
   const breakpoints = Grid.useBreakpoint();
   const useCompactWorkspaceList = !breakpoints.lg;
@@ -2202,7 +2204,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
     });
   }, [isApplicationWorkspace, wizardForm]);
 
-  const openApplicationView = (application: ProjectApplication) => {
+  const openApplicationView = useCallback((application: ProjectApplication) => {
     setApplicationDialogMode("view");
     setCreationStep(0);
     setCreatedProjectId(null);
@@ -2217,7 +2219,24 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
       applyApplicationToForm(application);
       wizardForm.setFieldValue("application_mode", "new");
     }, 0);
-  };
+  }, [wizardForm, applyApplicationToForm]);
+
+  useEffect(() => {
+    if (!applicationTarget || !isApplicationWorkspace || !applicationsQuery.data || applicationsQuery.isFetching) return;
+    const application = applicationsQuery.data.find((row) => row.id === applicationTarget);
+    const timer = window.setTimeout(() => {
+      onTargetConsumed?.(null);
+      if (!application || applicationsQuery.isError) {
+        message.warning("Không thể mở đơn đã chọn. Hãy làm mới danh sách và kiểm tra quyền truy cập.");
+      } else if (creationOpen) {
+        message.warning("Hãy đóng đơn hiện tại trước khi mở đơn khác.");
+      } else {
+        openApplicationView(application);
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [applicationTarget, isApplicationWorkspace, applicationsQuery.data, applicationsQuery.isFetching,
+    applicationsQuery.isError, onTargetConsumed, openApplicationView, creationOpen]);
 
   const openApplicationEdit = (application: ProjectApplication) => {
     setApplicationDialogMode("edit");
@@ -3872,7 +3891,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
       </Card>
 
       <Modal
-        className={isApplicationWorkspace ? "application-wizard-modal" : "project-wizard-modal"}
+        className={isApplicationWorkspace ? (applicationDialogMode === "view" ? "application-wizard-modal application-readonly" : "application-wizard-modal") : "project-wizard-modal"}
         cancelText="Đóng"
         destroyOnHidden
         footer={createdProjectId ? (
@@ -4011,7 +4030,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
               </>
             ) : (
               <Alert
-                message={applicationDialogMode === "view" ? "Thông tin đơn đăng ký ban đầu" : applicationDialogMode === "status" ? "Trạng thái Application Review — chỉ đọc" : "Chỉnh sửa đơn đăng ký"}
+                message={applicationDialogMode === "view" ? `Thông tin đơn đăng ký ban đầu · ${savedApplication?.application_code ?? "—"}` : applicationDialogMode === "status" ? "Trạng thái Application Review — chỉ đọc" : "Chỉnh sửa đơn đăng ký"}
                 description={applicationDialogMode === "edit" && savedApplication && ["accepted", "rejected"].includes(normalizeStatus(savedApplication.status))
                   ? "Khi lưu thay đổi, kết quả xem xét cũ không còn là căn cứ cuối cùng và đơn sẽ chuyển về trạng thái cần xem xét lại."
                   : undefined}

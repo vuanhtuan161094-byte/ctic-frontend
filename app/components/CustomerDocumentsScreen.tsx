@@ -30,6 +30,8 @@ import {
 import type { TableColumnsType } from "antd";
 import { useMemo, useState } from "react";
 
+import { recordMatcher } from "../lib/record-search";
+import { useLanguage } from "../lib/ui-language";
 import { api, getErrorMessage } from "../lib/api";
 import { openDocumentFile } from "../lib/document-file-client";
 
@@ -112,6 +114,7 @@ function formatSize(bytes: number) {
 }
 
 export function CustomerDocumentsScreen() {
+  const { t } = useLanguage();
   const breakpoints = Grid.useBreakpoint();
   const useCompactPortalList = !breakpoints.lg;
   const { message } = App.useApp();
@@ -132,7 +135,16 @@ export function CustomerDocumentsScreen() {
   });
 
   const applications = useMemo(() => query.data?.applications ?? [], [query.data?.applications]);
-  const requests = useMemo(() => query.data?.requests ?? [], [query.data?.requests]);
+  const [keyword, setKeyword] = useState("");
+  const [requestStatus, setRequestStatus] = useState("all");
+  const requests = useMemo(() => {
+    const matches = recordMatcher(keyword);
+    return (query.data?.requests ?? []).filter((row) =>
+      (requestStatus === "all" || requestStatus === row.status) &&
+      matches(row.request_code, row.title, row.description, row.application.application_code,
+        row.application.standard_name, row.review_comment, categoryLabels[row.category],
+        ...row.documents.map((file) => file.original_name)));
+  }, [query.data?.requests, keyword, requestStatus]);
   const requestPageCount = Math.max(1, Math.ceil(requests.length / 10));
   const visibleRequestPage = Math.min(requestPage, requestPageCount);
   const visibleRequests = requests.slice((visibleRequestPage - 1) * 10, visibleRequestPage * 10);
@@ -302,7 +314,21 @@ export function CustomerDocumentsScreen() {
       ) : (
       <>
       <Card style={{ marginBottom: 16 }} title={<Space><FileSearchOutlined />Yêu cầu bổ sung tài liệu</Space>}>
-        {useCompactPortalList ? (
+        {query.data?.requests.length ? (
+          <div className="customer-records-toolbar">
+            <Input allowClear aria-label="Tìm yêu cầu tài liệu" placeholder="Mã đơn, yêu cầu, tên tệp…"
+              value={keyword} onChange={(event) => { setKeyword(event.target.value); setRequestPage(1); }} />
+            <Select aria-label="Trạng thái yêu cầu" value={requestStatus}
+              onChange={(value) => { setRequestStatus(value); setRequestPage(1); }}
+              options={[{ value: "all", label: t("Tất cả trạng thái") }, ...Object.entries(statusMeta).map(([value, { label }]) => ({ value, label }))]} />
+            <span role="status">{t("{count} kết quả", requests.length)}</span>
+          </div>
+        ) : null}
+        {!requests.length && query.data?.requests.length ? (
+          <Empty description={t("Không có kết quả phù hợp")}>
+            <Button onClick={() => { setKeyword(""); setRequestStatus("all"); setRequestPage(1); }}>{t("Xóa bộ lọc")}</Button>
+          </Empty>
+        ) : useCompactPortalList ? (
           requests.length ? (
             <>
               <div aria-label="Danh sách yêu cầu bổ sung tài liệu" className="portal-mobile-list">
@@ -376,7 +402,7 @@ export function CustomerDocumentsScreen() {
             dataSource={requests}
             loading={query.isLoading}
             locale={{ emptyText: <Empty description="Không có yêu cầu bổ sung tài liệu" /> }}
-            pagination={{ pageSize: 10 }}
+            pagination={{ current: visibleRequestPage, onChange: setRequestPage, pageSize: 10, showSizeChanger: false }}
             rowKey="id"
             size="small"
             expandable={{ expandedRowRender: renderRequestDetails }}

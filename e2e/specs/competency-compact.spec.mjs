@@ -43,7 +43,7 @@ async function fixture(page, { self = false, role = 'ADMIN', subject = 'other', 
     if (path === '/experts/e1/development') return json({
       expert: { id: 'e1', full_name: 'Nguyễn Minh An', profile_status: 'APPROVED' },
       competencies: [], audit_plan_options: [], governance: null,
-      trainings: withDevelopment ? [{ id: 'training-1', training_type: 'INTERNAL', title: 'Đào tạo ISO 9001', provider: 'CTIC', standard_code: 'ISO 9001:2015', start_date: '2026-01-10', status: 'PLANNED', attachments: [] }] : [],
+      trainings: withDevelopment ? [{ id: 'training-1', training_type: 'INTERNAL', title: 'Đào tạo ISO 9001', provider: 'CTIC', certificate_number: 'SYN-中文-101', duration_hours: 16, standard_code: 'ISO 9001:2015', start_date: '2026-01-10', status: 'PLANNED', attachments: [] }] : [],
       monitoring: withDevelopment ? [{ id: 'monitoring-1', monitoring_method: 'WITNESS', monitoring_content: 'Chứng kiến đánh giá tại nhà máy', plan_type: 'SCHEDULED', planned_date: '2026-03-10', status: 'PLANNED', witness_items: [{ criterion_code: 'F09-1', criterion_label: 'Chuẩn bị đánh giá', rating: '4' }], attachments: [] }] : [],
     });
     if (path === '/experts/e1/resource-governance') return json({
@@ -408,6 +408,12 @@ test('desktop expert development keeps training and monitoring tables', async ({
     await expect(development.locator('.cmp-data-table--responsive').first()).toBeVisible();
     await expect(development.locator('.cmp-responsive-card-list').first()).toBeHidden();
   }
+  const search = development.getByRole('textbox', { name: 'Tìm hồ sơ đào tạo và giám sát' });
+  await search.fill('dao tao 中文');
+  await expect(development.locator('.ant-table:visible')).toContainText('SYN-中文-101');
+  await search.fill('missing-record');
+  await expect(development.locator('.ant-table:visible')).toContainText('Không có kết quả phù hợp');
+  await development.getByRole('button', { name: 'Xóa bộ lọc' }).click();
   await development.getByRole('tab', { name: /Giám sát F.12/ }).click();
   await expect(development.getByRole('tabpanel', { name: /Giám sát F.12/ }).locator('tr[data-row-key="monitoring-1"]')).toBeVisible();
   expect(h.errors).toEqual([]);

@@ -28,10 +28,12 @@ test("task KPI filters are operable with keyboard and expose pressed state", asy
   assert.doesNotMatch(source, /Các bộ lọc bên dưới chỉ áp dụng cho danh sách đã tải/);
 });
 
-test("quick search describes its real recent-data scope", async () => {
+test("portal search describes its authorized case and certificate scope", async () => {
   const source = await file("app/components/DashboardShell.tsx");
-  assert.match(source, /Tìm trong dữ liệu gần đây/);
-  assert.match(source, /Tìm hồ sơ và công việc gần đây/);
+  assert.match(source, /Tìm hồ sơ và chứng chỉ/);
+  assert.match(source, /customer-portal\/me\/certifications/);
+  assert.match(source, /customer-portal\/me\/certificates/);
+  assert.doesNotMatch(source, /dashboard\/overview/);
   assert.doesNotMatch(source, /title="Tìm kiếm nhanh"/);
 });
 

@@ -34,7 +34,7 @@ test('taxonomy is one business workspace for ISIC -> NACE -> IAF', () => {
 });
 
 test('navigation exposes one taxonomy destination and keeps legacy mapping route compatible', () => {
-  assert.match(shell, /label: "Phân loại ngành"/);
+  assert.match(shell, /label: t\("Phân loại ngành"\)/);
   assert.doesNotMatch(shell, /label: "Quy đổi phân loại"/);
   assert.match(routes, /if \(section === "mappings"\) return "classifications"/);
   assert.match(routes, /<IndustryTaxonomyPanel mode="all" \/>/);

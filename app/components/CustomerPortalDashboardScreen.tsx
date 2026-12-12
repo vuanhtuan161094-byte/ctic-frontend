@@ -23,6 +23,7 @@ import {
 import type { KeyboardEvent, ReactNode } from "react";
 import dayjs from "dayjs";
 
+import { useLanguage } from "../lib/ui-language";
 import { api, getErrorMessage } from "../lib/api";
 
 const { Text, Title } = Typography;
@@ -110,6 +111,7 @@ export function CustomerPortalDashboardScreen({
   onOpenNotifications,
   onOpenSchedule,
 }: CustomerPortalDashboardScreenProps) {
+  const { t } = useLanguage();
   const branding = useOrganizationBranding();
   const query = useQuery({
     queryKey: ["customer-portal", "dashboard"],
@@ -126,9 +128,9 @@ export function CustomerPortalDashboardScreen({
   if (query.isError || !query.data) {
     return (
       <Alert
-        action={<Button onClick={() => void query.refetch()}>Thử lại</Button>}
+        action={<Button onClick={() => void query.refetch()}>{t("Thử lại")}</Button>}
         description={getErrorMessage(query.error)}
-        message="Không tải được cổng khách hàng"
+        message={t("Không tải được cổng khách hàng")}
         showIcon
         type="error"
       />
@@ -138,32 +140,32 @@ export function CustomerPortalDashboardScreen({
   const data = query.data;
   const organizationLabel = data.customers.length === 1
     ? data.customers[0].company_name
-    : `${data.customers.length} tổ chức được phân quyền`;
+    : t("{count} tổ chức được phân quyền", data.customers.length);
 
   return (
     <div className="projects-screen customer-portal-screen customer-portal-dashboard">
       <div className="module-page-heading">
         <div>
           <span className="eyebrow">{branding.platformName}</span>
-          <Title level={2}>Tổng quan chứng nhận</Title>
+          <Title level={2}>{t("Tổng quan chứng nhận")}</Title>
           <Text type="secondary">
-            {organizationLabel}. Theo dõi đơn đăng ký, lịch đánh giá, NC/CAP, kết quả và chứng chỉ trong một nơi.
+            {organizationLabel} · {t("Theo dõi đơn đăng ký, lịch đánh giá, NC/CAP, kết quả và chứng chỉ trong một nơi.")}
           </Text>
         </div>
       </div>
 
-      <section className="project-summary-grid" aria-label="Tổng hợp cổng khách hàng">
-        <PortalSummaryCard onActivate={onOpenApplications} prefix={<FileTextOutlined />} title="Đơn đăng ký" value={data.summary.applications} />
-        <PortalSummaryCard onActivate={onOpenCertifications} prefix={<FolderOpenOutlined />} title="Hồ sơ đang hoạt động" value={data.summary.active_projects} />
-        <PortalSummaryCard onActivate={onOpenCorrectiveActions} prefix={<AuditOutlined />} title="NC/CAP đang xử lý" value={data.summary.open_corrective_actions} />
-        <PortalSummaryCard onActivate={onOpenCertificates} prefix={<SafetyCertificateOutlined />} title="Chứng chỉ hiệu lực" value={data.summary.active_certificates} />
-        <PortalSummaryCard onActivate={onOpenNotifications} prefix={<BellOutlined />} title="Thông báo chưa đọc" value={data.summary.unread_notifications} />
+      <section className="project-summary-grid" aria-label={t("Tổng hợp cổng khách hàng")}>
+        <PortalSummaryCard onActivate={onOpenApplications} prefix={<FileTextOutlined />} title={t("Đơn đăng ký")} value={data.summary.applications} />
+        <PortalSummaryCard onActivate={onOpenCertifications} prefix={<FolderOpenOutlined />} title={t("Hồ sơ đang hoạt động")} value={data.summary.active_projects} />
+        <PortalSummaryCard onActivate={onOpenCorrectiveActions} prefix={<AuditOutlined />} title={t("NC/CAP đang xử lý")} value={data.summary.open_corrective_actions} />
+        <PortalSummaryCard onActivate={onOpenCertificates} prefix={<SafetyCertificateOutlined />} title={t("Chứng chỉ hiệu lực")} value={data.summary.active_certificates} />
+        <PortalSummaryCard onActivate={onOpenNotifications} prefix={<BellOutlined />} title={t("Thông báo chưa đọc")} value={data.summary.unread_notifications} />
       </section>
 
       <Card
         className="customer-portal-upcoming-audits"
-        extra={<Button onClick={onOpenSchedule}>Xem toàn bộ lịch</Button>}
-        title="Lịch đánh giá sắp tới"
+        extra={<Button onClick={onOpenSchedule}>{t("Xem toàn bộ lịch")}</Button>}
+        title={t("Lịch đánh giá sắp tới")}
       >
         {data.upcoming_audits.length ? (
           <List
@@ -173,7 +175,7 @@ export function CustomerPortalDashboardScreen({
                 <List.Item.Meta
                   description={(
                     <Space size={6} wrap>
-                      <Tag>{item.audit_type ?? "Đánh giá"}</Tag>
+                      <Tag>{item.audit_type ?? t("Đánh giá")}</Tag>
                       <Text>{formatDateRange(item.planned_start_date, item.planned_end_date)}</Text>
                       {item.location ? <Text type="secondary">{item.location}</Text> : null}
                     </Space>
@@ -181,7 +183,7 @@ export function CustomerPortalDashboardScreen({
                   title={(
                     <Space wrap>
                       <Text strong>{item.project_code}</Text>
-                      <Text>{item.plan_code ?? "Kế hoạch đánh giá"}</Text>
+                      <Text>{item.plan_code ?? t("Kế hoạch đánh giá")}</Text>
                       {item.standard_name ? <Tag color="blue">{item.standard_name}</Tag> : null}
                     </Space>
                   )}
@@ -190,7 +192,7 @@ export function CustomerPortalDashboardScreen({
             )}
           />
         ) : (
-          <Empty description="Chưa có lịch đánh giá sắp tới được công bố" />
+          <Empty description={t("Chưa có lịch đánh giá sắp tới được công bố")} />
         )}
       </Card>
     </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "../lib/ui-language";
 import {
   CheckCircleOutlined,
   ClockCircleOutlined,
@@ -248,6 +249,7 @@ function getDueMeta(value?: string | null) {
 }
 
 export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
+  const { t } = useLanguage();
   const [searchTerm, setSearchTerm] = useState("");
   const [timeFilter, setTimeFilter] = useState<TimeFilter>("all");
   const [priorityFilter, setPriorityFilter] = useState("all");
@@ -533,6 +535,7 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
         {taskQuery.isFetching ? <Text type="secondary">Đang cập nhật danh sách công việc...</Text> : null}
         <div className="my-tasks-filters my-tasks-filters-v2">
           <Input
+            aria-label={t("Từ khóa tìm kiếm")}
             allowClear
             onChange={(event) => { setSearchTerm(event.target.value); setServerPage(1); }}
             placeholder="Tìm mã hồ sơ, khách hàng hoặc nội dung công việc..."
@@ -585,6 +588,13 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
             value={groupFilter}
           />
         </div>
+
+        {searchTerm || statusFilter !== "ACTIVE" || [timeFilter, priorityFilter, groupFilter].some((item) => item !== "all") ? (
+          <Button type="link" onClick={() => {
+            setSearchTerm(""); setDebouncedSearch(""); setStatusFilter("ACTIVE"); setServerPage(1);
+            setTimeFilter("all"); setPriorityFilter("all"); setGroupFilter("all");
+          }}>{t("Xóa bộ lọc")}</Button>
+        ) : null}
 
         {useMobileTaskCards ? (
           <div className="my-task-mobile-list">
