@@ -6,25 +6,10 @@ import {
   openDocumentFile,
   downloadDocumentFile,
 } from "../lib/document-file-client";
-import { useLanguage, type Language } from "../lib/ui-language";
+import { useLanguage } from "../lib/ui-language";
 
-type DateValue = string | null | undefined;
-export function businessDate(
-  value: DateValue,
-  language: Language,
-  time = false,
-) {
-  if (!value) return "—";
-  const date = new Date(time ? value : value.slice(0, 10) + "T00:00:00Z");
-  if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat(language === "en" ? "en-GB" : language, {
-    timeZone: time ? "Asia/Ho_Chi_Minh" : "UTC",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    ...(time && { hour: "2-digit", minute: "2-digit", hour12: false }),
-  }).format(date);
-}
+import { businessDate, type DateValue } from "../lib/business-date";
+export { businessDate };
 const types: Record<string, string> = {
   INITIAL: "Chứng nhận lần đầu",
   EXPANSION: "Mở rộng chứng nhận",

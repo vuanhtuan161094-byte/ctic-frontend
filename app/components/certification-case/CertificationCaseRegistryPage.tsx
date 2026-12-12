@@ -14,6 +14,7 @@ import { api, getErrorMessage } from "../../lib/api";
 import {
   DataTable,
   DomainStatusBadge,
+  resolveDomainStatus,
   EmptyState,
   ErrorState,
   FilterPopover,
@@ -104,9 +105,9 @@ export function CertificationCaseRegistryView({ records, loading = false, error,
   const standardOptions = useMemo(() => Array.from(new Set(records.map((record) => record.standard_name).filter(Boolean)))
     .sort((left, right) => left.localeCompare(right, "vi"))
     .map((value) => ({ value, label: value })), [records]);
-  const statusOptions = useMemo(() => Array.from(new Set(records.map((record) => record.status).filter(Boolean)))
+  const statusOptions = Array.from(new Set(records.map((record) => record.status).filter(Boolean)))
     .sort()
-    .map((value) => ({ value, label: value.replaceAll("_", " ") })), [records]);
+    .map((value) => ({ value, label: l(resolveDomainStatus("case",normalizeCaseValue(value)).label) }));
 
   const filteredRecords = useMemo(() => {
     const keyword = normalizeCaseValue(query);
@@ -159,7 +160,7 @@ export function CertificationCaseRegistryView({ records, loading = false, error,
       ellipsis: true,
       render: (_, record) => {
         const customer = caseCustomer(record);
-        return <div className="cmp-case-table-identity"><strong>{customer?.company_name ?? "Chưa xác định"}</strong><span>{customer?.customer_code ?? "Chưa có mã khách hàng"}</span></div>;
+        return <div className="cmp-case-table-identity"><strong>{customer?.company_name ?? l("Chưa xác định")}</strong><span>{customer?.customer_code ?? "Chưa có mã khách hàng"}</span></div>;
       },
     },
     { title: l("Tiêu chuẩn / phiên bản"), dataIndex: "standard_name", key: "standard_name", width: 164, ellipsis: true },
@@ -198,7 +199,7 @@ export function CertificationCaseRegistryView({ records, loading = false, error,
       title: record.project_code,
       status: <DomainStatusBadge domain="case" code={normalizeCaseValue(record.status)} />,
       fields: [
-        { key: "customer", label: l("Khách hàng"), value: customer?.company_name ?? "Chưa xác định" },
+        { key: "customer", label: l("Khách hàng"), value: customer?.company_name ?? l("Chưa xác định") },
         { key: "standard", label: l("Tiêu chuẩn"), value: record.standard_name },
         {key:"application",label:l("Đơn đăng ký"),value:record.certification_applications?.application_code??"—"},
         {key:"task",label:l(priority.has(record.id)?"Việc ưu tiên":"Cập nhật"),value:work(record)},
@@ -211,8 +212,8 @@ export function CertificationCaseRegistryView({ records, loading = false, error,
   const hasSearchOrFilters = Boolean(query.trim()) || appliedFilters > 0;
   const filterControl = (
     <FilterPopover appliedCount={appliedFilters} onReset={() => { setPage(1);setStatus("all"); setStandard("all"); }}>
-      <label className="cmp-case-filter-field"><span>{l("Trạng thái hồ sơ")}</span><Select value={status} onChange={v=>{setStatus(v);setPage(1);}} options={[{ value: "all", label: "Tất cả" }, ...statusOptions]} /></label>
-      <label className="cmp-case-filter-field"><span>{l("Tiêu chuẩn / phiên bản")}</span><Select value={standard} onChange={v=>{setStandard(v);setPage(1);}} options={[{ value: "all", label: "Tất cả" }, ...standardOptions]} /></label>
+      <label className="cmp-case-filter-field"><span>{l("Trạng thái hồ sơ")}</span><Select value={status} onChange={v=>{setStatus(v);setPage(1);}} options={[{ value: "all", label: l("Tất cả") }, ...statusOptions]} /></label>
+      <label className="cmp-case-filter-field"><span>{l("Tiêu chuẩn / phiên bản")}</span><Select value={standard} onChange={v=>{setStandard(v);setPage(1);}} options={[{ value: "all", label: l("Tất cả") }, ...standardOptions]} /></label>
     </FilterPopover>
   );
   const emptyState = records.length === 0 ? (
@@ -243,12 +244,12 @@ export function CertificationCaseRegistryView({ records, loading = false, error,
         />
 
         {loading ? <LoadingSkeleton variant="list" rows={7} /> : error ? (
-          <ErrorState description={getErrorMessage(error)} retry={{ label: "Thử lại", onAction: onRefresh }} />
+          <ErrorState description={getErrorMessage(error)} retry={{ label: l("Thử lại"), onAction: onRefresh }} />
         ) : filteredRecords.length === 0 ? (
           <div data-empty-kind={hasSearchOrFilters && records.length > 0 ? "filtered" : "registry"}>{emptyState}</div>
         ) : (
           <DataTable
-            aria-label="Danh sách hồ sơ chứng nhận"
+            aria-label={l("Danh sách hồ sơ chứng nhận")}
             columns={columns}
             dataSource={filteredRecords}
             rowKey="id"
@@ -278,6 +279,7 @@ export interface CertificationCaseRegistryPageProps extends RegistryContext {
 }
 
 export function CertificationCaseRegistryPage({ authorized, accessPending = false, onExit, onOpenCase,...context }: CertificationCaseRegistryPageProps) {
+  const {displayLabel:l}=useLanguage();
   const casesQuery = useQuery({
     queryKey: ["certification-projects", "case-registry-v2"],
     queryFn: async () => (await api.get<CertificationCaseRecord[]>("/certification-projects")).data,
@@ -289,7 +291,7 @@ export function CertificationCaseRegistryPage({ authorized, accessPending = fals
 
   if (accessPending) return <LoadingSkeleton variant="page" rows={8} />;
   if (!authorized || (isAxiosError(casesQuery.error) && casesQuery.error.response?.status === 403)) {
-    return <ForbiddenState exit={{ label: "Về tổng quan", onAction: onExit }} />;
+    return <ForbiddenState exit={{ label: l("Về tổng quan"), onAction: onExit }} />;
   }
 
   return (

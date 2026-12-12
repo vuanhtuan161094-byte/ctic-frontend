@@ -75,6 +75,8 @@ test("FIXTURE_10Y: 51 dossier projections preserve customer and cycle links", as
 
   await expect(page.getByRole("heading", { name: "Hồ sơ chứng nhận" })).toBeVisible();
   await expect(page.getByText(`${fixture.projects.length} / ${fixture.projects.length} hồ sơ`)).toBeVisible();
+  await expect(page.locator('[data-status-domain="case"]').first()).toBeVisible();
+  await expect(page.locator('[data-status-domain="case"]').filter({ hasText: /^(completed|in_progress)$/i })).toHaveCount(0);
   const payload = await (await projectsResponse).json();
   expect(payload[0].certification_applications.customers.company_name).toBe(fixture.projects[0].customer.company_name);
   expect(payload[0]).not.toHaveProperty("customer");

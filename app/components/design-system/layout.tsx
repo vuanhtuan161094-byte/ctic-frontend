@@ -1,3 +1,4 @@
+import { useLanguage } from "../../lib/ui-language";
 import { Button, Card, Space, Typography } from "antd";
 import type { ReactNode } from "react";
 
@@ -64,15 +65,16 @@ export interface ResponsibilityCardProps {
 }
 
 export function ResponsibilityCard({ state, actor, role, destination, details }: ResponsibilityCardProps) {
+  const {displayLabel}=useLanguage();
   return (
-    <Card className="cmp-responsibility-card" size="small" title={RESPONSIBILITY_LABELS[state]}>
+    <Card className="cmp-responsibility-card" size="small" title={displayLabel(RESPONSIBILITY_LABELS[state])}>
       {actor || role ? <div className="cmp-responsibility-card__actor">{actor ?? role}</div> : null}
       {actor && role ? <Typography.Text type="secondary">{role}</Typography.Text> : null}
       {details ? <div>{details}</div> : null}
       {destination ? (
         <div className="cmp-responsibility-card__destination">
           <Button type="link" onClick={destination.onNavigate} disabled={!destination.onNavigate}>
-            {destination.label ?? "Mở công việc"}
+            {destination.label ?? displayLabel("Mở công việc")}
           </Button>
         </div>
       ) : null}
