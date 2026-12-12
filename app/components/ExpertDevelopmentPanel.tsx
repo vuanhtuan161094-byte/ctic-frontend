@@ -603,7 +603,7 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
           onOk: () => completeTraining.mutateAsync(row.id),
         })}>{t("Ghi nhận hoàn thành")}</Button>
       )}
-      {row.status !== "CANCELLED" && !row.effectiveness_result ? (
+      {row.status === "COMPLETED" && !row.evaluated_at && !row.effectiveness_result ? (
         <Button icon={<CheckCircleOutlined />} onClick={() => {
           setTrainingEvaluationId(row.id);
           trainingEvaluationForm.resetFields();

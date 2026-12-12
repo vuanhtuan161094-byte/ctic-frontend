@@ -1,4 +1,6 @@
 "use client";
+import { ApplicationRecord, businessDate } from "./ApplicationRecord";
+import { useLanguage } from "../lib/ui-language";
 
 import {
   CheckCircleOutlined,
@@ -1302,6 +1304,7 @@ function applicationReviewSectionForField(field: string) {
 }
 
 export function CertificationProjectsScreen({ onOpenProject, mode = "projects", applicationTarget, onTargetConsumed, initialReviewId = null }: CertificationProjectsScreenProps) {
+  const { t: tr,displayLabel:localize,language } = useLanguage();
   const isApplicationWorkspace = mode === "applications";
   const breakpoints = Grid.useBreakpoint();
   const useCompactWorkspaceList = !breakpoints.lg;
@@ -1514,7 +1517,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
   const contracts = useMemo(() => contractsQuery.data ?? [], [contractsQuery.data]);
   const agreements = useMemo(() => agreementsQuery.data ?? [], [agreementsQuery.data]);
   const experts = useMemo(() => expertsQuery.data ?? [], [expertsQuery.data]);
-  const reviewAssignees = reviewAssigneesQuery.data ?? { reviewers: [] };
+  const reviewAssignees = Array.isArray(reviewAssigneesQuery.data?.reviewers) ? reviewAssigneesQuery.data : { reviewers: [] };
   const isicCodes = useMemo(() => isicCodesQuery.data ?? [], [isicCodesQuery.data]);
   const isicSelectOptions = useMemo(
     () => isicCodes.map((code) => ({
@@ -1583,21 +1586,23 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
     : null;
   const activeCapabilityReviewId = latestWorkflowReview?.id ?? draftReviewId;
   const capabilityEvaluationQuery = useQuery({
-    queryKey: ["application-review-capability", activeCapabilityReviewId],
+    queryKey: ["application-review-capability", activeCapabilityReviewId, latestWorkflowReview?.submitted_at],
     queryFn: async () => (
       await api.get<CertificationBodyCapabilityEvaluation>(
         `/application-reviews/${activeCapabilityReviewId}/capability-evaluation`,
       )
     ).data,
     enabled: Boolean(activeCapabilityReviewId && creationOpen && actualCreationStep === 1),
-    staleTime: 5 * 60_000,
+    staleTime: 0,
     gcTime: 15 * 60_000,
     refetchOnWindowFocus: false,
     retry: false,
   });
-  const capabilityEvaluation = capabilityPrecheck?.signature === capabilitySelectionSignature
+  const assessment = reviewWorkflowStatus !== "SUBMITTED" && capabilityPrecheck?.signature === capabilitySelectionSignature
     ? capabilityPrecheck.evaluation
-    : capabilityEvaluationQuery.data ?? null;
+    : capabilityEvaluationQuery.isError ? null : capabilityEvaluationQuery.data;
+  const capabilityEvaluation = assessment && Array.isArray(assessment.items) && assessment.items.length
+    ? assessment : null;
   const capabilitySummaryRows = useMemo(() => {
     if (!capabilityEvaluation) return [];
     const grouped = new Map<string, {
@@ -2214,12 +2219,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
     setCreationError(null);
     setValidationIssues([]);
     setCreationOpen(true);
-    window.setTimeout(() => {
-      wizardForm.resetFields();
-      applyApplicationToForm(application);
-      wizardForm.setFieldValue("application_mode", "new");
-    }, 0);
-  }, [wizardForm, applyApplicationToForm]);
+  }, []);
 
   useEffect(() => {
     if (!applicationTarget || !isApplicationWorkspace || !applicationsQuery.data || applicationsQuery.isFetching) return;
@@ -2660,7 +2660,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
 
       const values = wizardForm.getFieldsValue(true) as ProjectCreationValues;
       if (values.reviewer_id === currentUserId) {
-        throw new Error("Người lập/coordinator và reviewer phải là hai tài khoản khác nhau.");
+        throw new Error("Người lập và người xem xét phải là hai tài khoản khác nhau.");
       }
       const stage1 = Number(values.stage1_mandays ?? 0);
       const stage2 = Number(values.stage2_mandays ?? 0);
@@ -2947,7 +2947,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
         queryClient.invalidateQueries({ queryKey: ["application-reviews"] }),
         invalidatePersonalWorkflowQueries(queryClient),
       ]);
-      message.success(`Đã gửi bản xem xét đơn ${application.application_code} tới reviewer`);
+      message.success(`Đã gửi bản xem xét đơn ${application.application_code} tới người xem xét`);
       closeCreationWizard();
     } catch (error) {
       handleCreationFailure(error);
@@ -3027,6 +3027,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
     try {
       await api.patch(`/application-reviews/${reviewId}/review`, {
         action,
+        expected_submitted_at: latestWorkflowReview?.submitted_at,
         comment: workflowComment.trim() || undefined,
       });
       await Promise.all([
@@ -3043,7 +3044,11 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
       setWorkflowComment("");
       closeCreationWizard();
     } catch (error) {
-      message.error(getErrorMessage(error));
+      if ((error as {response?:{status?:number}}).response?.status === 409) {
+        message.warning(tr("Hồ sơ đã thay đổi. Tải lại để kiểm tra trước khi lưu."));
+        await applicationsQuery.refetch();
+        closeCreationWizard();
+      } else message.error(getErrorMessage(error));
     } finally {
       setWorkflowActionSubmitting(false);
     }
@@ -3486,7 +3491,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
 
   const applicationWorkflowStatus = (application: ProjectApplication) => {
     const workflow = String(application.application_reviews?.[0]?.workflow_status ?? "").toUpperCase();
-    if (workflow === "SUBMITTED") return <Tag color="purple" icon={<ClockCircleOutlined />}>Đã gửi reviewer</Tag>;
+    if (workflow === "SUBMITTED") return <Tag color="purple" icon={<ClockCircleOutlined />}>{tr("Đã gửi người xem xét")}</Tag>;
     if (workflow === "RETURNED") return <Tag color="orange" icon={<WarningOutlined />}>Cần chỉnh sửa xem xét</Tag>;
     if (workflow === "APPROVED") return <Tag color="green" icon={<CheckCircleOutlined />}>Đã phê duyệt xem xét</Tag>;
     if (workflow === "DRAFT") return <Tag color="blue" icon={<FileSearchOutlined />}>Đang lập xem xét</Tag>;
@@ -3520,7 +3525,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
         size="small"
         type={normalizeStatus(application.status) === "accepted" ? "default" : "primary"}
       >
-        {applicationReviewActionLabel(application)}
+        {localize(applicationReviewActionLabel(application))}
       </Button>
       <Button
         aria-label="Sửa đơn"
@@ -3608,7 +3613,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
 
   const applicationColumns: TableColumnsType<ProjectApplication> = [
     {
-      title: "Mã đơn",
+      title: localize("Mã đơn"),
       dataIndex: "application_code",
       key: "application_code",
       width: 150,
@@ -3623,7 +3628,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
       ),
     },
     {
-      title: "Khách hàng",
+      title: localize("Khách hàng"),
       key: "customer",
       width: 240,
       render: (_, record) => (
@@ -3634,7 +3639,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
       ),
     },
     {
-      title: "Tiêu chuẩn / phạm vi",
+      title: localize("Tiêu chuẩn / phạm vi"),
       key: "standard_scope",
       width: 300,
       render: (_, record) => (
@@ -3645,26 +3650,26 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
       ),
     },
     {
-      title: "Nhân sự / địa điểm",
+      title: localize("Nhân sự / địa điểm"),
       key: "resources",
       responsive: ["lg"],
       width: 150,
       render: (_, record) => `${record.employee_count ?? "—"} người · ${record.sites?.length ?? record.site_count ?? 1} địa điểm`,
     },
     {
-      title: "Trạng thái",
+      title: localize("Trạng thái"),
       dataIndex: "status",
       key: "status",
       width: 150,
       render: (_, record) => applicationWorkflowStatus(record),
     },
     {
-      title: "Cập nhật",
+      title: localize("Cập nhật"),
       dataIndex: "updated_at",
       key: "updated_at",
       responsive: ["xl"],
       width: 110,
-      render: (value?: string) => value ? dayjs(value).format("DD/MM/YYYY") : "—",
+      render: (value?: string) => businessDate(value,language),
     },
     {
       title: "",
@@ -3692,37 +3697,54 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
     );
   }
 
+  if (isApplicationWorkspace && creationOpen && applicationDialogMode === "view" && savedApplication) {
+    const record = savedApplication;
+    const assigned = record.application_reviews?.[0]?.reviewer_id === currentUserId;
+    const viewStatus = ["APPROVED", "SUBMITTED"].includes(reviewWorkflowStatus) && !canReviewWorkflow;
+    return <section role="dialog" aria-label={tr("Đơn đăng ký chứng nhận")} className="record-workspace application-wizard-modal"
+      onKeyDown={event=>{if(event.key==="Escape")closeCreationWizard();}}>
+      <header><Button autoFocus onClick={closeCreationWizard} aria-label={tr("Trở về danh sách")}>←</Button>
+        <h2>{record.application_code}</h2>
+        <span>{record.customers?.customer_code}</span>
+      </header>
+      <div className="record-body">
+        <ApplicationRecord record={record} files={applicationDocumentFiles}
+          fileError={applicationDocumentFilesQuery.isError && <Button onClick={()=>applicationDocumentFilesQuery.refetch()}>{tr("Thử lại")}</Button>}
+          links={record.certification_projects?.map(project=><Button key={project.id} type="link" onClick={()=>onOpenProject(project.id)}>{project.project_code}</Button>)}/>
+      </div>
+      <footer><Button onClick={closeCreationWizard}>{tr("Đóng")}</Button>
+        {canEditApplication(record)&&<Button onClick={()=>openApplicationEdit(record)}>{tr("Chỉnh sửa đơn")}</Button>}
+        {(canManageApplications || assigned || viewStatus)&&<Button type="primary" onClick={()=>openApplicationReviewAction(record)}>
+          {viewStatus ? tr("Xem trạng thái") : tr("Mở xem xét")}</Button>}
+      </footer>
+    </section>;
+  }
+
   return (
     <div className="projects-screen">
       <div className="module-page-heading">
         <div>
-          <span className="eyebrow">QUẢN LÝ CHỨNG NHẬN</span>
-          <Title level={2}>{isApplicationWorkspace ? "Đơn đăng ký chứng nhận" : "Hồ sơ chứng nhận"}</Title>
-          <Text type="secondary">
-            {isApplicationWorkspace
-              ? "Tiếp nhận đơn, yêu cầu bổ sung và thực hiện xem xét trước khi khởi tạo hồ sơ chứng nhận."
-              : "Quản lý các hồ sơ đã được khởi tạo từ đơn đăng ký được chấp nhận."}
-          </Text>
+          <Title level={2}>{isApplicationWorkspace ? tr("Đơn đăng ký chứng nhận") : tr("Hồ sơ chứng nhận")} · {workspaceRows.length}</Title>
         </div>
         <Button icon={<PlusOutlined />} onClick={openCreationWizard} type="primary">
-          {isApplicationWorkspace ? "Tạo đơn đăng ký" : "Khởi tạo từ đơn đã duyệt"}
+          {isApplicationWorkspace ? tr("Tạo đơn đăng ký") : tr("Khởi tạo từ đơn đã duyệt")}
         </Button>
       </div>
 
       <section className="project-summary-strip" aria-label={isApplicationWorkspace ? "Tổng hợp đơn đăng ký" : "Tổng hợp hồ sơ chứng nhận"}>
         {isApplicationWorkspace ? (
           <>
-            <div><FileSearchOutlined /><span>Tổng đơn</span><strong>{applications.length}</strong></div>
-            <div><ClockCircleOutlined /><span>Chờ xem xét</span><strong>{pendingApplications}</strong></div>
+            <div><FileSearchOutlined /><span>{localize("Tổng đơn")}</span><strong>{applications.length}</strong></div>
+            <div><ClockCircleOutlined /><span>{localize("Chờ xem xét")}</span><strong>{pendingApplications}</strong></div>
             <div><WarningOutlined /><span>Chờ bổ sung</span><strong>{moreInfoApplications}</strong></div>
-            <div><CheckCircleOutlined /><span>Đã chấp nhận</span><strong>{acceptedApplicationCount}</strong></div>
+            <div><CheckCircleOutlined /><span>{localize("Đã chấp nhận")}</span><strong>{acceptedApplicationCount}</strong></div>
           </>
         ) : (
           <>
-            <div><FolderOpenOutlined /><span>Tổng hồ sơ</span><strong>{projects.length}</strong></div>
-            <div><ClockCircleOutlined /><span>Đang thực hiện</span><strong>{activeProjects}</strong></div>
-            <div><WarningOutlined /><span>Cần xử lý</span><strong>{attentionProjects}</strong></div>
-            <div><CheckCircleOutlined /><span>Đã cấp chứng chỉ</span><strong>{issuedProjects}</strong></div>
+            <div><FolderOpenOutlined /><span>{localize("Tổng hồ sơ")}</span><strong>{projects.length}</strong></div>
+            <div><ClockCircleOutlined /><span>{localize("Đang thực hiện")}</span><strong>{activeProjects}</strong></div>
+            <div><WarningOutlined /><span>{localize("Cần xử lý")}</span><strong>{attentionProjects}</strong></div>
+            <div><CheckCircleOutlined /><span>{localize("Đã cấp chứng chỉ")}</span><strong>{issuedProjects}</strong></div>
           </>
         )}
       </section>
@@ -3732,34 +3754,34 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
           <Input
             allowClear
             onChange={(event) => { setSearchTerm(event.target.value); setWorkspacePage(1); }}
-            placeholder={isApplicationWorkspace ? "Tìm mã đơn, khách hàng, tiêu chuẩn..." : "Tìm mã hồ sơ, khách hàng, đơn đăng ký..."}
+            placeholder={isApplicationWorkspace ? tr("Tìm mã đơn, khách hàng, tiêu chuẩn...") : tr("Tìm mã hồ sơ, khách hàng, đơn đăng ký...")}
             prefix={<SearchOutlined />}
             value={searchTerm}
           />
           <Select
-            aria-label="Lọc theo trạng thái"
+            aria-label={localize("Lọc theo trạng thái")}
             onChange={(value) => { setStatusFilter(value); setWorkspacePage(1); }}
             options={[
-              { value: "all", label: "Tất cả trạng thái" },
-              ...(isApplicationWorkspace ? applicationStatuses : statuses).map((status) => ({ value: status, label: statusLabels[status] ?? status.replaceAll("_", " ") })),
+              { value: "all", label: localize("Tất cả trạng thái") },
+              ...(isApplicationWorkspace ? applicationStatuses : statuses).map((status) => ({ value: status, label: localize(statusLabels[status] ?? status.replaceAll("_", " ")) })),
             ]}
             value={statusFilter}
           />
           <Select
-            aria-label="Lọc theo tiêu chuẩn"
+            aria-label={localize("Lọc theo tiêu chuẩn")}
             onChange={(value) => { setStandardFilter(value); setWorkspacePage(1); }}
             options={[
-              { value: "all", label: "Tất cả tiêu chuẩn" },
+              { value: "all", label: localize("Tất cả tiêu chuẩn") },
               ...(isApplicationWorkspace ? applicationStandards : standards).map((standard) => ({ value: standard, label: standard })),
             ]}
             value={standardFilter}
           />
           {isApplicationWorkspace && (
             <Select
-              aria-label="Lọc theo tháng cập nhật"
+              aria-label={localize("Lọc theo tháng cập nhật")}
               onChange={(value) => { setApplicationMonthFilter(value); setWorkspacePage(1); }}
               options={[
-                { value: "all", label: "Tất cả tháng" },
+                { value: "all", label: localize("Tất cả tháng") },
                 ...Array.from({ length: 12 }, (_, index) => ({ value: String(index + 1), label: `Tháng ${index + 1}` })),
               ]}
               value={applicationMonthFilter}
@@ -3767,10 +3789,10 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
           )}
           {isApplicationWorkspace && (
             <Select
-              aria-label="Lọc theo năm cập nhật"
+              aria-label={localize("Lọc theo năm cập nhật")}
               onChange={(value) => { setApplicationYearFilter(value); setWorkspacePage(1); }}
               options={[
-                { value: "all", label: "Tất cả năm" },
+                { value: "all", label: localize("Tất cả năm") },
                 ...applicationYears.map((year) => ({ value: String(year), label: String(year) })),
               ]}
               value={applicationYearFilter}
@@ -3891,7 +3913,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
       </Card>
 
       <Modal
-        className={isApplicationWorkspace ? (applicationDialogMode === "view" ? "application-wizard-modal application-readonly" : "application-wizard-modal") : "project-wizard-modal"}
+        className={isApplicationWorkspace ? "application-wizard-modal record-editor" : "project-wizard-modal record-editor"}
         cancelText="Đóng"
         destroyOnHidden
         footer={createdProjectId ? (
@@ -3911,16 +3933,6 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
         ) : isApplicationWorkspace ? (
           applicationDialogMode === "status" ? (
             <Button onClick={closeCreationWizard}>Đóng</Button>
-          ) : applicationDialogMode === "view" ? (
-            <Space wrap>
-              <Button onClick={closeCreationWizard}>Đóng</Button>
-              {savedApplication && canEditApplication(savedApplication) && (
-                <Button icon={<EditOutlined />} onClick={() => openApplicationEdit(savedApplication)}>Chỉnh sửa đơn</Button>
-              )}
-              {savedApplication && (
-                <Button icon={<FileSearchOutlined />} onClick={() => openApplicationReview(savedApplication)} type="primary">Mở xem xét</Button>
-              )}
-            </Space>
           ) : applicationDialogMode === "edit" ? (
             <Space wrap>
               <Button disabled={creationSubmitting} onClick={closeCreationWizard}>Hủy</Button>
@@ -3936,15 +3948,15 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
                     loading={workflowActionSubmitting}
                     onClick={() => void submitWorkflowAction("RETURN")}
                   >
-                    Trả coordinator
+                    {tr("Trả điều phối viên")}
                   </Button>
                   <Button
-                    disabled={capabilityEvaluation?.overall_result !== "CAPABLE"}
+                    disabled={!latestWorkflowReview?.submitted_at || capabilityEvaluationQuery.isFetching || capabilityEvaluation?.overall_result !== "CAPABLE" || capabilityEvaluation.items.some(item=>item.result !== "CAPABLE")}
                     loading={workflowActionSubmitting || capabilityEvaluationQuery.isLoading}
                     onClick={() => void submitWorkflowAction("APPROVE")}
                     type="primary"
                   >
-                    Phê duyệt
+                    {tr("Phê duyệt")}
                   </Button>
                 </>
               )}
@@ -3972,7 +3984,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
                     Lưu nháp
                   </Button>
                   <Button loading={creationSubmitting} onClick={() => void submitApplicationReview()} type="primary">
-                    {reviewWorkflowStatus === "RETURNED" ? "Gửi lại reviewer" : "Gửi reviewer"}
+                    {reviewWorkflowStatus === "RETURNED" ? tr("Gửi lại người xem xét") : tr("Gửi người xem xét")}
                   </Button>
                 </>
               )}
@@ -4457,12 +4469,13 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
                   </div>
                   {latestWorkflowReview?.id && (
                     <Collapse
+                      defaultActiveKey={reviewWorkflowStatus === "RETURNED" ? ["workflow-status"] : []}
                       className="application-workflow-collapse"
                       items={[{
                         key: "workflow-status",
                         label: (
                           <div className="application-workflow-label">
-                            <span>Quy trình xem xét</span>
+                            <span>{tr("Quy trình xem xét")}</span>
                             <Tag color={
                               reviewWorkflowStatus === "APPROVED" ? "green" :
                               reviewWorkflowStatus === "RETURNED" ? "orange" :
@@ -4470,8 +4483,8 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
                             }>
                               {{
                                 DRAFT: "Bản nháp",
-                                SUBMITTED: "Đã gửi reviewer",
-                                RETURNED: latestInvalidationAction ? "Cần xem xét lại" : "Reviewer trả lại",
+                                SUBMITTED: tr("Đã gửi người xem xét"),
+                                RETURNED: latestInvalidationAction ? "Cần xem xét lại" : "Người xem xét trả lại",
                                 APPROVED: "Đã phê duyệt",
                               }[reviewWorkflowStatus] ?? reviewWorkflowStatus}
                             </Tag>
@@ -4492,43 +4505,43 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
                               <Descriptions.Item label="Người lập">
                                 {latestWorkflowReview.prepared_by?.full_name || latestWorkflowReview.prepared_by?.username || "—"}
                               </Descriptions.Item>
-                              <Descriptions.Item label="Reviewer">
+                              <Descriptions.Item label={tr("Người xem xét")}>
                                 {latestWorkflowReview.users?.full_name || latestWorkflowReview.users?.username || latestWorkflowReview.approved_by_name || "—"}
                               </Descriptions.Item>
-                              <Descriptions.Item label="Ý kiến reviewer">
+                              <Descriptions.Item label="Ý kiến xem xét">
                                 {latestWorkflowReview.approver_comment || "—"}
                               </Descriptions.Item>
                             </Descriptions>
                             {reviewWorkflowStatus === "SUBMITTED" && !canReviewWorkflow && (
                               <Alert
-                                message={`Đang chờ reviewer: ${latestWorkflowReview.users?.full_name || latestWorkflowReview.users?.username || latestWorkflowReview.approved_by_name || "Chưa xác định"}`}
+                                message={`Đang chờ người xem xét: ${latestWorkflowReview.users?.full_name || latestWorkflowReview.users?.username || latestWorkflowReview.approved_by_name || "Chưa xác định"}`}
                                 showIcon
                                 style={{ marginTop: 6 }}
                                 type="info"
                               />
-                            )}
-                            {canReviewWorkflow && (
-                              <ConfigProvider componentDisabled={false}>
-                                <TextArea
-                                  className="application-workflow-comment"
-                                  maxLength={4000}
-                                  onChange={(event) => setWorkflowComment(event.target.value)}
-                                  placeholder="Nhận xét reviewer; bắt buộc khi trả lại"
-                                  rows={2}
-                                  value={workflowComment}
-                                />
-                              </ConfigProvider>
                             )}
                           </>
                         ),
                       }]}
                     />
                   )}
+                    {canReviewWorkflow && <ConfigProvider componentDisabled={false}>
+                      <div className="review-decision-note">
+                        <TextArea aria-label={tr("Ý kiến xem xét")} className="application-workflow-comment"
+                          maxLength={4000} onChange={event=>setWorkflowComment(event.target.value)}
+                          placeholder={tr("Nhận xét bắt buộc khi trả lại")} rows={2} value={workflowComment}/>
+                        {!capabilityEvaluationQuery.isFetching && capabilityEvaluation?.overall_result !== "CAPABLE" &&
+                          <Button type="link" onClick={()=>{
+                            setApplicationReviewSection("scope");
+                            void capabilityEvaluationQuery.refetch();
+                          }}>{tr("Kiểm tra năng lực")}</Button>}
+                      </div>
+                    </ConfigProvider>}
                     <Collapse
                       className="application-source-collapse"
                       items={[{
                         key: "application-summary",
-                        label: `Xem thông tin gốc của đơn ${reviewApplication?.application_code ?? ""}`,
+                        label: `${tr("Xem thông tin gốc của đơn")} ${reviewApplication?.application_code ?? ""}`,
                         children: (
                           <Space direction="vertical" size={12} style={{ width: "100%" }}>
                             <Card size="small" title="1. Tổ chức và đầu mối liên hệ">
@@ -4695,7 +4708,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
 
                     <ApplicationReviewSection
                       sectionKey="criteria"
-                      title="1. Nội dung xem xét"
+                      title={`1. ${tr("Nội dung xem xét")}`}
                       activeSection={applicationReviewSection}
                       onActiveSection={setApplicationReviewSection}
                     >
@@ -4704,6 +4717,17 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
                           <div className="application-review-list">
                             {fields.map((field, index) => {
                               const item = wizardForm.getFieldValue(["review_items", field.name]) as ReviewItemForm | undefined;
+                              if (hasActiveWorkflow) {
+                                const result = item?.result;
+                                return <div className="review-readback" key={field.key}>
+                                  <div>{index+1}. {language === "en" && item?.content_en ? item.content_en : item?.content_vi}
+                                    {item?.comment && <p>{item.comment}</p>}
+                                  </div>
+                                  <Tag color={result==="YES"?"green":result==="NO"?"red":"default"}>
+                                    {result ? localize({YES:"Đạt",NO:"Không đạt",NA:"Không áp dụng"}[result] ?? result) : tr("Chưa có kết quả")}
+                                  </Tag>
+                                </div>;
+                              }
                               return (
                                 <div className="application-review-row" key={field.key}>
                                   <span className="application-review-row__number">{index + 1}</span>
@@ -4820,7 +4844,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
                           >
                             {!activeCapabilityReviewId && !capabilityEvaluation ? (
                               <div className="cb-capability-empty">
-                                <Text type="secondary">Đối chiếu theo tiêu chuẩn + IAF trước khi gửi reviewer.</Text>
+                                <Text type="secondary">Đối chiếu theo tiêu chuẩn + IAF trước khi gửi người xem xét.</Text>
                                 <Button loading={creationSubmitting} onClick={() => void checkCertificationBodyCapability()} size="small" type="primary">
                                   Đối chiếu
                                 </Button>
@@ -4858,7 +4882,8 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
                                 </div>
                               </>
                             ) : (
-                              <Alert message="Chưa thể đối chiếu năng lực tổ chức" showIcon type="warning" />
+                              <Alert message={tr("Chưa thể đối chiếu năng lực tổ chức")} showIcon type="warning"
+                                action={<Button onClick={()=>void capabilityEvaluationQuery.refetch()}>{tr("Thử lại")}</Button>} />
                             )}
                           </Card>
                         </div>
@@ -5347,7 +5372,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
 
                     <ApplicationReviewSection
                       sectionKey="conclusion"
-                      title="4. Kết luận & reviewer"
+                      title="4. Kết luận và người xem xét"
                       activeSection={applicationReviewSection}
                       onActiveSection={setApplicationReviewSection}
                     >
@@ -5362,9 +5387,9 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
                         <Form.Item label="Mã khách hàng" name="client_code"><Input readOnly /></Form.Item>
                         <Form.Item className="span-2" label="Kết luận" name="conclusion" rules={[{ required: true, message: "Nhập kết luận" }]}><TextArea autoSize={{ minRows: 2, maxRows: 4 }} /></Form.Item>
                         <Form.Item
-                          label="Reviewer"
+                          label={tr("Người xem xét")}
                           name="reviewer_id"
-                          rules={[{ required: true, message: "Chọn một reviewer" }]}
+                          rules={[{ required: true, message: "Chọn người xem xét" }]}
                         >
                           <Select
                             allowClear
@@ -5374,7 +5399,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
                               value: user.id,
                               label: `${user.full_name?.trim() || user.username} · ${user.roles?.join(", ") || "Tài khoản nội bộ"}`,
                             }))}
-                            placeholder="Chọn đánh giá viên/chuyên gia khác coordinator"
+                            placeholder="Chọn đánh giá viên/chuyên gia khác người lập"
                             showSearch
                           />
                         </Form.Item>

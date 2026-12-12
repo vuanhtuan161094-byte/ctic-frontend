@@ -16,7 +16,6 @@ import {
   Checkbox,
   Col,
   DatePicker,
-  Descriptions,
   Drawer,
   Empty,
   Form,
@@ -36,6 +35,7 @@ import dayjs, { type Dayjs } from "dayjs";
 import { useMemo, useState } from "react";
 
 import { recordMatcher } from "../lib/record-search";
+import { ApplicationRecord, businessDate, certificationLabel } from "./ApplicationRecord";
 import { useLanguage } from "../lib/ui-language";
 import { saveRecords, saveWord, printCopy } from "../lib/record-workbook";
 import { api, getErrorMessage } from "../lib/api";
@@ -107,6 +107,7 @@ interface CustomerApplication {
   other_requests: string | null;
   declaration_accepted: boolean;
   status: string;
+  updated_at: string;
   portal_status: "DRAFT" | "SUBMITTED" | "UNDER_REVIEW" | "REVISION_REQUIRED" | "ACCEPTED" | "IN_CERTIFICATION" | "REJECTED" | "CANCELLED";
   can_edit: boolean;
   can_submit: boolean;
@@ -198,7 +199,7 @@ function toPayload(values: ApplicationFormValues) {
 }
 
 export function CustomerApplicationsScreen({ onOpenCase }: { onOpenCase?: (id: string) => void }) {
-  const { t } = useLanguage();
+  const { t, language, displayLabel } = useLanguage();
   const [keyword, setKeyword] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [detailId, setDetailId] = useState<string>();
@@ -244,7 +245,7 @@ export function CustomerApplicationsScreen({ onOpenCase }: { onOpenCase?: (id: s
     mutationFn: async (values: ApplicationFormValues) => {
       const payload = toPayload(values);
       if (editing) {
-        return (await api.patch(`/customer-portal/me/applications/${editing.id}`, payload)).data;
+        return (await api.patch(`/customer-portal/me/applications/${editing.id}`, payload, {headers:{"If-Match":JSON.stringify(editing.updated_at)}})).data;
       }
       return (await api.post("/customer-portal/me/applications", payload)).data;
     },
@@ -258,18 +259,18 @@ export function CustomerApplicationsScreen({ onOpenCase }: { onOpenCase?: (id: s
       form.resetFields();
       await refresh();
     },
-    onError: (error) => { message.error(getErrorMessage(error)); void refresh(); },
+    onError: (error) => { message.error((error as { response?: { status?: number } }).response?.status === 409 ? t("Hồ sơ đã thay đổi. Tải lại để kiểm tra trước khi lưu.") : getErrorMessage(error)); void refresh(); },
   });
 
   const submitMutation = useMutation({
-    mutationFn: async (id: string) => (
-      await api.post(`/customer-portal/me/applications/${id}/submit`)
+    mutationFn: async (item: CustomerApplication) => (
+      await api.post(`/customer-portal/me/applications/${item.id}/submit`, {}, {headers:{"If-Match":JSON.stringify(item.updated_at)}})
     ).data,
     onSuccess: async () => {
       message.success(t("Đã gửi đơn đăng ký tới tổ chức chứng nhận."));
       await refresh();
     },
-    onError: (error) => { message.error(getErrorMessage(error)); void refresh(); },
+    onError: (error) => { message.error((error as { response?: { status?: number } }).response?.status === 409 ? t("Hồ sơ đã thay đổi. Tải lại để kiểm tra trước khi lưu.") : getErrorMessage(error)); void refresh(); },
   });
 
   const organizations = useMemo(() => organizationsQuery.data ?? [], [organizationsQuery.data]);
@@ -365,7 +366,7 @@ export function CustomerApplicationsScreen({ onOpenCase }: { onOpenCase?: (id: s
       render: (_, item) => (
         <div className="table-primary-cell">
           <strong>{item.application_code}</strong>
-          <small>{dayjs(item.application_date).format("DD/MM/YYYY")} · {item.customers.company_name}</small>
+          <small>{businessDate(item.application_date,language)} · {item.customers.company_name}</small>
         </div>
       ),
     },
@@ -409,13 +410,13 @@ export function CustomerApplicationsScreen({ onOpenCase }: { onOpenCase?: (id: s
           {item.can_submit && <Button
             disabled={!item.can_submit}
             icon={<SendOutlined />}
-            loading={submitMutation.isPending && submitMutation.variables === item.id}
+            loading={submitMutation.isPending && submitMutation.variables?.id === item.id}
             onClick={() => modal.confirm({
               title: t("Gửi đơn đăng ký?"),
               content: <><strong>{item.application_code} · {item.customers.company_name}</strong><p>{item.standard_name} · {item.certification_scope}</p>{t("Sau khi gửi, đơn sẽ chuyển sang trạng thái chờ tiếp nhận và tạm khóa chỉnh sửa.")}</>,
               okText: t("Gửi đơn"),
               cancelText: t("Hủy"),
-              onOk: async () => submitMutation.mutateAsync(item.id),
+              onOk: async () => submitMutation.mutateAsync(item),
             })}
             size="small"
             type={item.can_submit ? "primary" : "default"}
@@ -428,8 +429,8 @@ export function CustomerApplicationsScreen({ onOpenCase }: { onOpenCase?: (id: s
   const all = applicationsQuery.data ?? [];
   const detail = all.find(item => item.id === detailId);
   const fields = detail ? [
-            [t("Ngày đăng ký"), detail.application_date.slice(0, 10)],
-            [t("Loại chứng nhận"), detail.certification_type],
+            [t("Ngày đăng ký"), businessDate(detail.application_date,language)],
+            [t("Loại chứng nhận"), certificationLabel(detail.certification_type,displayLabel)],
             [t("Tiêu chuẩn"), detail.standard_name],
             [t("Phạm vi"), detail.certification_scope],
             [t("Địa chỉ trụ sở"), detail.headquarters_address],
@@ -439,9 +440,9 @@ export function CustomerApplicationsScreen({ onOpenCase }: { onOpenCase?: (id: s
             [t("Nhân sự hiệu lực"), detail.employee_count],
             [t("Số ca"), detail.shift_count],
             [t("Nhân sự và ca làm việc"), [detail.shift1_count, detail.shift2_count, detail.shift3_count].map(n => n ?? "—").join(" / ")],
-            [t("Ngày đánh giá đề nghị"), detail.requested_audit_date?.slice(0, 10)],
-            [t("GĐ1 đề nghị"), detail.stage1_requested_date?.slice(0, 10)],
-            [t("GĐ2 đề nghị"), detail.stage2_requested_date?.slice(0, 10)],
+            [t("Ngày đánh giá đề nghị"), businessDate(detail.requested_audit_date,language)],
+            [t("GĐ1 đề nghị"), businessDate(detail.stage1_requested_date,language)],
+            [t("GĐ2 đề nghị"), businessDate(detail.stage2_requested_date,language)],
             [t("Quá trình thuê ngoài"), detail.external_provider_used ? detail.outsourced_processes || t("Có") : detail.external_provider_used === false ? t("Không") : null],
             [t("Thông tin hệ thống quản lý khác"), detail.other_management_systems ? detail.management_system_details || t("Có") : detail.other_management_systems === false ? t("Không") : null],
             [t("Ngôn ngữ chứng chỉ"), detail.certificate_languages], [t("Yêu cầu khác"), detail.other_requests],
@@ -480,9 +481,8 @@ export function CustomerApplicationsScreen({ onOpenCase }: { onOpenCase?: (id: s
     <div className="projects-screen customer-portal-screen">
       <div className="module-page-heading">
         <div>
-          <span className="eyebrow">{t("Cổng khách hàng")}</span>
           <Title level={2}>{t("Đơn đăng ký chứng nhận")}</Title>
-          <Text type="secondary">{t("Tạo, cập nhật và gửi đơn đăng ký trực tiếp. Sau khi gửi, tổ chức chứng nhận tiếp nhận và phân công người xem xét.")}</Text>
+
         </div>
         <Button icon={<FileAddOutlined />} onClick={openCreate} type="primary">{t("Tạo đơn đăng ký")}</Button>
       </div>
@@ -509,7 +509,7 @@ export function CustomerApplicationsScreen({ onOpenCase }: { onOpenCase?: (id: s
                       <div className="portal-mobile-card__heading">
                         <div className="portal-mobile-card__identity">
                           <strong>{item.application_code}</strong>
-                          <small>{dayjs(item.application_date).format("DD/MM/YYYY")} · {item.customers.company_name}</small>
+                          <small>{businessDate(item.application_date,language)} · {item.customers.company_name}</small>
                         </div>
                         <Tag color={status.color}>{t(status.label)}</Tag>
                       </div>
@@ -542,6 +542,7 @@ export function CustomerApplicationsScreen({ onOpenCase }: { onOpenCase?: (id: s
             dataSource={applications}
             loading={applicationsQuery.isLoading}
             pagination={{ current: visibleApplicationPage, onChange: setApplicationPage, pageSize: 10, showSizeChanger: false, hideOnSinglePage: true }}
+            onRow={item=>({onClick:e=>{if(!(e.target as HTMLElement).closest("button,a"))setDetailId(item.id);}})}
             rowKey="id"
             scroll={{ x: 1000 }}
           />
@@ -549,27 +550,13 @@ export function CustomerApplicationsScreen({ onOpenCase }: { onOpenCase?: (id: s
         ) : <Empty description={all.length ? t("Không có kết quả phù hợp") : t("Chưa có đơn đăng ký")} />}
       </Card>
 
-      <Drawer className="r1-case" width={720} title={detail?.application_code}
+      <Drawer className="r1-case record-drawer" width={820} title={detail?.application_code}
         extra={<Space wrap>
           <Button size="small" onClick={() => saveWord(copyLines)}>Word</Button>
           <Button size="small" onClick={() => { if (!printCopy(copyLines)) message.warning(t("Vui lòng cho phép mở cửa sổ in")); }}>{t("In / PDF")}</Button>
         </Space>} open={Boolean(detail)} onClose={() => setDetailId(undefined)}
         footer={detail && renderApplicationActions(detail, true)}>
-        {detail && <>
-          <Tag color={portalStatusMeta[detail.portal_status].color}>{t(portalStatusMeta[detail.portal_status].label)}</Tag>
-          <Title level={4}>{detail.customers.company_name}</Title>
-          {detail.can_edit && !detail.declaration_accepted && <Alert showIcon type="info" message={t("Sửa đơn và xác nhận cam kết trước khi gửi.")} />}
-          <Descriptions bordered size="small" column={1} items={
-           fields.map(([label, value], key) => ({ label, key, children: value ?? "—" }))} />
-          <Title level={5}>{t("Địa điểm chứng nhận")} · {detail.sites.length}</Title>
-          {detail.sites.map((site, index) => <Card key={index} size="small" title={site.site_name || site.address} extra={site.is_headquarters && <Tag>{t("Trụ sở chính")}</Tag>}>
-            <div>{site.address}</div><div>{site.activities}</div>{t("Nhân sự")} · {site.employee_count ?? "—"}
-          </Card>)}
-          {detail.review && <Descriptions title={t("Xem xét đơn")} column={1} size="small" items={[
-            [t("Đang xem xét"), detail.review.submitted_at], [t("Cần bổ sung"), detail.review.returned_at],
-            [t("Đã chấp nhận"), detail.review.approved_at],
-          ].filter(([, value]) => value).map(([label, value], key) => ({key, label, children: dayjs(value).format("DD/MM/YYYY HH:mm")}))} />}
-        </>}
+        {detail && <ApplicationRecord record={detail}/>}
       </Drawer>
       <Modal
         centered

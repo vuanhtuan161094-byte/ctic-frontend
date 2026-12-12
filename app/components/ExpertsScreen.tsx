@@ -48,7 +48,9 @@ import {
 } from "antd";
 import type { Dayjs } from "dayjs";
 import dayjs from "dayjs";
-import { useMemo, useState } from "react";
+import { useLanguage } from "../lib/ui-language";
+import { businessDate } from "./ApplicationRecord";
+import { lazy, Suspense, useMemo, useState } from "react";
 
 import { api, getErrorMessage } from "../lib/api";
 import { documentRequestFromFile, openDocumentFile } from "../lib/document-file-client";
@@ -422,6 +424,8 @@ interface ExpertRecommendation {
 }
 
 interface RecommendationResponse {
+  scope_status?: "NOT_CONFIGURED" | "NEEDS_APPROVAL" | "APPROVED";
+  team_context?: { missing_scope_ids: string[] };
   plan: {
     id: string;
     plan_code?: string | null;
@@ -641,9 +645,10 @@ const approvalColors: Record<string, string> = {
 };
 
 const matchLabels: Record<string, string> = {
-  ELIGIBLE: "Đủ điều kiện",
+  ALREADY_ASSIGNED: "Đã có trong đoàn",
   SCHEDULE_CONFLICT: "Trùng lịch",
   INSUFFICIENT_SCOPE: "Thiếu phạm vi",
+  SCOPE_GAP: "Thiếu phạm vi",
   DATE_CONFLICT: "Trùng lịch",
   LEAVE: "Đang nghỉ phép",
   UNAVAILABLE: "Không sẵn sàng",
@@ -654,19 +659,8 @@ const matchLabels: Record<string, string> = {
   REMOTE_WORKLOAD: "Có workload từ xa",
 };
 
-const matchColors: Record<string, string> = {
-  ELIGIBLE: "green",
-  SCHEDULE_CONFLICT: "red",
-  INSUFFICIENT_SCOPE: "gold",
-  DATE_CONFLICT: "red",
-  LEAVE: "red",
-  UNAVAILABLE: "red",
-  OTHER_COMMITMENT: "gold",
-  COMPETENCY_NOT_ELIGIBLE: "red",
-  INDEPENDENCE_CONFLICT: "red",
-  INDEPENDENCE_RESTRICTED: "orange",
-  REMOTE_WORKLOAD: "gold",
-};
+const AppointmentEditor = lazy(() => import("./ScheduleResourcesScreen")
+  .then(module => ({default:module.ScheduleResourcesScreen})));
 
 const certificateTypeOptions = [
   { value: "AUDITOR", label: "Chứng chỉ chuyên gia đánh giá" },
@@ -1271,6 +1265,8 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
   const [candidateSearch, setCandidateSearch] = useState("");
   const [eligibility, setEligibility] = useState("all");
   const [candidatePage, setCandidatePage] = useState(1);
+  const {t,language,displayLabel:label}=useLanguage();
+  const [appointment,setAppointment]=useState<string|null>(null);
   const canCompare = roles.some((role) => ["ADMIN", "COORDINATOR"].includes(role.toUpperCase()));
 
   function resetCandidateFilters() {
@@ -2309,81 +2305,65 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
     };
   });
 
-  const recommendationColumns = useMemo<TableColumnsType<ExpertRecommendation>>(() => [
-    {
-      title: "Chuyên gia",
-      key: "expert",
-      render: (_, record) => (
-        <div className="expert-summary-cell">
-          <strong>{record.expert.full_name}</strong>
-          <small>{record.expert.employee_code || "Chưa có mã"} · {record.expert.account?.username || "Chưa có tài khoản"}</small>
-          <small>{record.expert.email || "—"}</small>
-        </div>
-      ),
-    },
-    {
-      title: "Kết quả đối chiếu",
-      key: "match",
-      width: 190,
-      render: (_, record) => (
-        <div className="expert-summary-cell">
-          <Tag color={matchColors[record.match_status] ?? "default"}>{matchLabels[record.match_status] ?? record.match_status}</Tag>
-          {record.eligibility_reasons.map((reason) => (
-            <small key={`${reason.code}-${reason.message}`}>
-              <Tag color={reason.severity === "BLOCK" ? "red" : "gold"}>{reason.code}</Tag>
-              {reason.message}
-            </small>
-          ))}
-          {!record.eligibility_reasons.length ? <small>{record.reasons.join("; ")}</small> : null}
-        </div>
-      ),
-    },
-    {
-      title: "Chương trình / vai trò",
-      key: "program",
-      width: 220,
-      render: (_, record) => (
-        <Space direction="vertical" size={3}>
-          {record.competencies.map((item) => (
-            <Tag key={item.id}>{item.standard_code} · {roleLabels[normalize(item.competency_role)] ?? item.competency_role}</Tag>
-          ))}
-        </Space>
-      ),
-    },
-    {
-      title: "Phạm vi đáp ứng",
-      key: "coverage",
-      width: 300,
-      render: (_, record) => (
-        <div className="expert-summary-cell">
-          <strong>{record.coverage.covered}/{record.coverage.total} phạm vi</strong>
-          <Space size={[4, 4]} wrap>
-            {record.coverage.scopes.map((scope) => (
-              <Tag color={scope.qualified ? "green" : "red"} key={`${scope.iaf_code}-${scope.nace_code}`}>
-                IAF {scope.iaf_code} · NACE {scope.nace_code}
-              </Tag>
-            ))}
-          </Space>
-        </div>
-      ),
-    },
-    {
-      title: "Nguồn lực",
-      key: "availability",
-      width: 220,
-      render: (_, record) => (
-        <div className="expert-summary-cell">
-          <Tag color={record.eligible ? "green" : "red"}>{record.eligible ? "Có thể phân công" : "Không thể phân công"}</Tag>
-          <small>{record.workload.assigned_mandays} MD · {record.workload.engagement_count} lần phân công</small>
-          {record.workload.other_commitments ? <small>{record.workload.other_commitments} cam kết khác</small> : null}
-        </div>
-      ),
-    },
-  ], []);
+  const comparison = recommendationQuery.data;
+  const plan = comparison?.plan;
+  const scopeCount = comparison?.required_scopes.length ?? 0;
+  const missing = comparison?.team_context?.missing_scope_ids.length;
+  const scopeMessage = comparison?.scope_status === "NEEDS_APPROVAL"
+    ? t("Chờ duyệt phạm vi") : t("Chưa có phạm vi được duyệt");
+  const ready = (record: ExpertRecommendation) => record.eligible && record.coverage.total > 0
+    && scopeCount > 0 && (!comparison?.scope_status || comparison.scope_status === "APPROVED");
+  function verdict(record: ExpertRecommendation) {
+    return <Tag color={ready(record) ? "green" : "red"}>
+      {ready(record) ? t("Có thể phân công") : t("Không thể phân công")}
+    </Tag>;
+  }
+  function criteria(record: ExpertRecommendation) {
+    const c = record.checks;
+    const checks = [
+      [t("Chương trình và vai trò"), c?.program_and_role],
+      [t("Lịch trống"), c && c.schedule_available && c.availability_available],
+      [t("Độc lập"), c?.independence_eligible],
+    ] as const;
+    return <div className="candidate-checks">
+      {checks.map(([name,ok])=><span key={name} data-check={String(ok)}>
+        {name} <b aria-label={ok==null?t("Chưa xác minh"):ok?t("Đã đáp ứng"):t("Cần kiểm tra")}>{ok==null?"?":ok?"✓":"!"}</b>
+      </span>)}
+      {record.eligibility_reasons.filter(r=>!["SCOPE_NOT_CONFIGURED","SCOPE_NEEDS_APPROVAL"].includes(r.code)).map(r=>
+        <small key={r.code+r.message} data-severity={r.severity}>
+          {language==="vi" ? r.message.replace(/independence/gi,"tính độc lập") : label(matchLabels[r.code] || r.message)}
+        </small>)}
+    </div>;
+  }
+  function coverage(record:ExpertRecommendation) {
+    return scopeCount && record.coverage.total ? <div className="expert-summary-cell">
+      <b>{record.coverage.covered}/{record.coverage.total}</b>
+      {record.coverage.scopes.map((scope,i)=><Tag color={scope.qualified?"green":"orange"} key={i}>
+        IAF {scope.iaf_code} · NACE {scope.nace_code}
+      </Tag>)}
+    </div> : <span>—</span>;
+  }
+  const programmes = (record:ExpertRecommendation) => <Space wrap size={4}>{record.competencies.map(item=>
+    <Tag key={item.id}>{item.standard_code} · {label(roleLabels[normalize(item.competency_role)] ?? item.competency_role)}</Tag>)}</Space>;
+  const load = ({workload:w}:ExpertRecommendation) => <div className="expert-summary-cell">
+    <small>{new Intl.NumberFormat(language).format(w.assigned_mandays)} MD · {w.engagement_count} {t("lần phân công")}</small>
+    {!!w.other_commitments && <small>{w.other_commitments} {t("cam kết khác")}</small>}
+  </div>;
+  const recommendationColumns: TableColumnsType<ExpertRecommendation> = [
+    {title:label("Chuyên gia"),key:"expert",render:(_,r)=><div className="expert-summary-cell">
+      <strong>{r.expert.full_name}</strong>
+      <small>{r.expert.employee_code || t("Chưa có mã")} · {r.expert.account?.username || t("Chưa có tài khoản")}</small>
+      <small>{r.expert.email || "—"}</small>{programmes(r)}
+    </div>},
+    {title:t("Kết quả đối chiếu"),key:"match",render:(_,r)=>criteria(r)},
+    {title:t("Phạm vi đáp ứng"),key:"coverage",width:208,render:(_,r)=>coverage(r)},
+    {title:t("Kết quả"),key:"availability",width:214,render:(_,r)=><>{verdict(r)}{load(r)}</>},
+  ];
 
   const candidates = recommendationQuery.data?.recommendations ?? [];
   const candidateTerm = candidateSearch.trim().toLocaleLowerCase("vi");
-  const recommendationRows = candidates.filter(({ expert, eligible }) => {
+  const recommendationRows = candidates.filter(record => {
+    const {expert}=record; const eligible=ready(record);
     if (eligibility !== "all" && eligible !== (eligibility === "eligible")) return false;
     return [expert.full_name, expert.employee_code, expert.account?.username]
       .some((value) => value?.toLocaleLowerCase("vi").includes(candidateTerm));
@@ -2391,20 +2371,19 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
   const recommendationPageSize = 8;
   const recommendationPageCount = Math.max(1, Math.ceil(recommendationRows.length / recommendationPageSize));
   const recommendationCardPage = Math.min(candidatePage, recommendationPageCount);
-  const candidateEmpty = <Empty description={candidates.length ? "Không có chuyên gia khớp bộ lọc" : "Chưa có chuyên gia đang hoạt động để đối chiếu"} />;
+  const candidateEmpty = <Empty description={candidates.length ? t("Không có chuyên gia khớp bộ lọc") : t("Chưa có chuyên gia đang hoạt động để đối chiếu")} />;
   const recommendationCards: ResponsiveCardItem[] = recommendationRows
     .slice((recommendationCardPage - 1) * recommendationPageSize, recommendationCardPage * recommendationPageSize)
     .map((record) => ({
       key: record.expert.id,
       title: record.expert.full_name,
-      status: <Tag color={matchColors[record.match_status] ?? "default"}>{matchLabels[record.match_status] ?? record.match_status}</Tag>,
+      status: verdict(record),
       fields: [
-        { key: "identity", label: "Mã / tài khoản", value: `${record.expert.employee_code || "—"} · ${record.expert.account?.username || "Chưa có tài khoản"}` },
-        { key: "email", label: "Email", value: record.expert.email || "—" },
-        { key: "reasons", label: "Kết quả", value: record.eligibility_reasons.length ? <Space orientation="vertical" size={4}>{record.eligibility_reasons.map((reason) => <span key={`${reason.code}-${reason.message}`}><Tag color={reason.severity === "BLOCK" ? "red" : "gold"}>{reason.code}</Tag>{reason.message}</span>)}</Space> : record.reasons.join("; ") || "—" },
-        { key: "program", label: "Chương trình / vai trò", value: record.competencies.length ? <Space size={[4, 4]} wrap>{record.competencies.map((item) => <Tag key={item.id}>{item.standard_code} · {roleLabels[normalize(item.competency_role)] ?? item.competency_role}</Tag>)}</Space> : "—" },
-        { key: "coverage", label: `Phạm vi ${record.coverage.covered}/${record.coverage.total}`, value: record.coverage.scopes.length ? <Space size={[4, 4]} wrap>{record.coverage.scopes.map((scope) => <Tag color={scope.qualified ? "green" : "red"} key={`${scope.iaf_code}-${scope.nace_code}`}>IAF {scope.iaf_code} · NACE {scope.nace_code}</Tag>)}</Space> : "—" },
-        { key: "resource", label: "Nguồn lực", value: <Space orientation="vertical" size={2}><Tag color={record.eligible ? "green" : "red"}>{record.eligible ? "Có thể phân công" : "Không thể phân công"}</Tag><span>{record.workload.assigned_mandays} MD · {record.workload.engagement_count} lần phân công</span>{record.workload.other_commitments ? <span>{record.workload.other_commitments} cam kết khác</span> : null}</Space> },
+        {key:"identity",label:t("Mã / tài khoản"),value:[record.expert.employee_code,record.expert.account?.username,record.expert.email].filter(Boolean).join(" · ")||"—"},
+        {key:"reasons",label:t("Kết quả"),value:criteria(record)},
+        {key:"program",label:t("Chương trình và vai trò"),value:record.competencies.length?programmes(record):"—"},
+        {key:"coverage",label:t("Phạm vi đáp ứng"),value:coverage(record)},
+        {key:"resource",label:t("Nguồn lực"),value:load(record)},
       ],
     }));
 
@@ -2450,7 +2429,7 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
           <Button icon={<ReloadOutlined />} onClick={() => void refreshAll()}>Làm mới</Button>
           {roles.some(role=>["ADMIN","COORDINATOR"].includes(role.toUpperCase())) ? <Button onClick={()=>setF11Open(true)}>Danh sách F.11</Button> : null}
           {canManage ? <><P08PlanFormsModal/><Button onClick={()=>setF04Open(true)}>Danh sách F.04</Button></> : null}
-          {canCompare ? <Button icon={<TeamOutlined />} onClick={() => setRecommendationModalOpen(true)}>Đối chiếu chuyên gia</Button> : null}
+          {canCompare ? <Button icon={<TeamOutlined />} onClick={() => setRecommendationModalOpen(true)}>{t("Đối chiếu chuyên gia")}</Button> : null}
           {canManage ? <Button icon={<UserAddOutlined />} onClick={openCreateProfile} type="primary">Thêm chuyên gia</Button> : null}
         </Space>
       </div>
@@ -2534,7 +2513,7 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
             locale={{ emptyText: <Empty description={expertEmptyDescription} /> }}
             pagination={{ pageSize: 10, showTotal: (total) => `${total} chuyên gia` }}
             rowKey="id"
-            scroll={{ x: 1180 }}
+            scroll={{ x: 990 }}
           />
         )}
       </Card>
@@ -3211,13 +3190,14 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
       <Modal
         footer={null}
         onCancel={() => setRecommendationModalOpen(false)}
-        open={canCompare && recommendationModalOpen}
-        title="Đối chiếu chuyên gia theo kế hoạch"
+        className="record-editor comparison-editor"
+        open={canCompare && recommendationModalOpen && !appointment}
+        title={label("Đối chiếu chuyên gia theo kế hoạch")}
         width={1280}
       >
         <div className="recommendation-filter-grid">
           <Select
-            aria-label="Kế hoạch đối chiếu chuyên gia"
+            aria-label={label("Kế hoạch đối chiếu chuyên gia")}
             getPopupContainer={(trigger) => trigger.parentElement ?? trigger}
             allowClear
             disabled={plansQuery.isLoading || plansQuery.isError}
@@ -3228,51 +3208,47 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
               value: plan.id,
               label: `${plan.plan_code || "Chưa có mã"} · ${plan.certification_projects?.project_code || "—"} · ${plan.certification_projects?.standard_name || "—"}`,
             }))}
-            placeholder="Chọn kế hoạch đánh giá"
+            placeholder={label("Chọn kế hoạch đánh giá")}
             showSearch
             optionFilterProp="label"
             value={recommendationPlanId}
           />
-          <Select getPopupContainer={(trigger) => trigger.parentElement ?? trigger} aria-label="Vai trò đối chiếu" onChange={(role) => { setRecommendationRole(role); resetCandidateFilters(); }} options={recommendationRoleOptions} value={recommendationRole} />
+          <Select getPopupContainer={(trigger) => trigger.parentElement ?? trigger} aria-label={label("Vai trò đối chiếu")} onChange={(role) => { setRecommendationRole(role); resetCandidateFilters(); }} options={recommendationRoleOptions.map(o=>({...o,label:label(o.label)}))} value={recommendationRole} />
         </div>
 
-        {plansQuery.isError ? <Alert type="error" showIcon title="Không tải được danh sách kế hoạch" action={<Button onClick={() => void plansQuery.refetch()}>Thử lại</Button>} /> : null}
+        {plansQuery.isError ? <Alert type="error" showIcon title={label("Không tải được danh sách kế hoạch")} action={<Button onClick={() => void plansQuery.refetch()}>Thử lại</Button>} /> : null}
         {recommendationQuery.isLoading ? <Skeleton active paragraph={{ rows: 8 }} /> : null}
         {recommendationQuery.isError ? <Alert type="error" showIcon title={getErrorMessage(recommendationQuery.error)} action={<Button loading={recommendationQuery.isFetching} onClick={() => void recommendationQuery.refetch()}>Thử lại</Button>} /> : null}
         {recommendationQuery.data && !recommendationQuery.isError ? (
           <div className="recommendation-result">
-            <Card size="small">
-              <Descriptions column={breakpoints.md ? 3 : 1} size="small">
-                <Descriptions.Item label="Kế hoạch">{recommendationQuery.data.plan.plan_code || "—"}</Descriptions.Item>
-                <Descriptions.Item label="Hồ sơ">{recommendationQuery.data.plan.project_code || "—"}</Descriptions.Item>
-                <Descriptions.Item label="Khách hàng">{recommendationQuery.data.plan.customer_name || "—"}</Descriptions.Item>
-                <Descriptions.Item label="Chương trình">{recommendationQuery.data.plan.standard_code || "—"}</Descriptions.Item>
-                <Descriptions.Item label="Thời gian">{formatDateRange(recommendationQuery.data.plan.planned_start_date, recommendationQuery.data.plan.planned_end_date)}</Descriptions.Item>
-                <Descriptions.Item label="Phạm vi yêu cầu">
-                  {recommendationQuery.data.required_scopes.length ? recommendationQuery.data.required_scopes.map((scope, index) => (
-                    <div key={index}>IAF {scope.iaf_code} · NACE {scope.nace_code}{scope.scope_description ? ` · ${scope.scope_description}` : ""}</div>
-                  )) : "Chưa có phạm vi"}
-                </Descriptions.Item>
-              </Descriptions>
-            </Card>
+            <div className="comparison-brief">
+              <div><strong>{plan?.customer_name}</strong> · {plan?.project_code} · {plan?.standard_code}
+                <div>{businessDate(plan?.planned_start_date,language)} – {businessDate(plan?.planned_end_date,language)}</div>
+              </div>
+              <div>{scopeCount ? <>
+                <strong>{t("Phạm vi đoàn")} · {missing==null?t("Chưa xác minh"):`${scopeCount-missing}/${scopeCount}`}</strong>
+                {recommendationQuery.data.required_scopes.map((s,i)=><div key={i}>IAF {s.iaf_code} · NACE {s.nace_code} {s.scope_description}</div>)}
+              </> : <Tag color="orange">{scopeMessage}</Tag>}</div>
+              {canCompare && plan?.id && <Button onClick={()=>setAppointment(plan.id)}>{t("Mở phân công")}</Button>}
+            </div>
             <div className="recommendation-toolbar">
-              <Input allowClear prefix={<SearchOutlined />} aria-label="Tìm chuyên gia đối chiếu"
-                placeholder="Tên, mã hoặc tài khoản" value={candidateSearch}
+              <Input allowClear prefix={<SearchOutlined />} aria-label={label("Tìm chuyên gia đối chiếu")}
+                placeholder={label("Tên, mã hoặc tài khoản")} value={candidateSearch}
                 onChange={(event) => { setCandidateSearch(event.target.value); setCandidatePage(1); }} />
-              <Select aria-label="Khả năng phân công" value={eligibility}
+              <Select aria-label={label("Khả năng phân công")} value={eligibility}
                 onChange={(value) => { setEligibility(value); setCandidatePage(1); }}
                 options={[
-                  { value: "all", label: "Tất cả chuyên gia" },
-                  { value: "eligible", label: "Có thể phân công" },
-                  { value: "blocked", label: "Không thể phân công" },
+                  { value: "all", label: t("Tất cả chuyên gia") },
+                  { value: "eligible", label: t("Có thể phân công") },
+                  { value: "blocked", label: t("Không thể phân công") },
                 ]} />
-              <Text role="status">{recommendationRows.length} / {candidates.length} chuyên gia</Text>
+              <Text role="status">{recommendationRows.length} / {candidates.length} {t("Chuyên gia")}</Text>
             </div>
             <div className="expert-recommendation-responsive">
               {breakpoints.xl ? (
                 <div className="cmp-data-table--responsive">
                   <Table columns={recommendationColumns} dataSource={recommendationRows} locale={{ emptyText: candidateEmpty }}
-                    pagination={false} rowKey={(record) => record.expert.id} scroll={{ x: 1180 }} />
+                    pagination={false} rowKey={(record) => record.expert.id} scroll={{ x: 990 }} />
                 </div>
               ) : (
                 <>
@@ -3286,9 +3262,14 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
             </div>
           </div>
         ) : recommendationPlanId ? null : (
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chọn kế hoạch để đối chiếu tài khoản, hồ sơ phê duyệt, chương trình, IAF/NACE và lịch chuyên gia" />
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={label("Chọn kế hoạch để đối chiếu tài khoản, hồ sơ phê duyệt, chương trình, IAF/NACE và lịch chuyên gia")} />
         )}
       </Modal>
+      {appointment && canCompare && <Suspense fallback={<Skeleton active/>}>
+        <AppointmentEditor appointmentEditorOnly initialPlanId={`appointment:${appointment}`}
+          onEditorClose={()=>{setAppointment(null);void recommendationQuery.refetch();}}
+          onOpenProject={()=>undefined} roles={roles}/>
+      </Suspense>}
     </div>
   );
 }

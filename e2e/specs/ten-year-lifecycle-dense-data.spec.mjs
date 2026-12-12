@@ -242,7 +242,7 @@ test("global search opens the exact application outside the first page, read-onl
   await page.locator(".global-search-trigger").click();
   await page.getByRole("textbox", { name: "Từ khóa tìm kiếm" }).fill(target.application_code);
   await page.locator(".global-search-result-row").getByRole("button").click();
-  await expect(page.locator(".application-wizard-modal")).toContainText("Thông tin đơn đăng ký ban đầu · " + target.application_code);
+  await expect(page.locator(".record-workspace h2")).toHaveText(target.application_code);
   await expectNoHorizontalOverflow(page);
   await captureVisualBaseline(page, testInfo, "application-from-search", { fullPage: false });
   expect(api.writes).toEqual([]);

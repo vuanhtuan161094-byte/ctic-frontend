@@ -8,6 +8,7 @@ const competency = (id, status = 'DRAFT') => ({ id, expert_id: 'e1', standard_co
   effective_date: '2026-01-01', approval_status: status, evidence_summary: 'Chứng chỉ và kinh nghiệm', evidence_records: [], action_records: [] });
 
 async function fixture(page, { self = false, role = 'ADMIN', subject = 'other', duplicate = false, withDetails = false, withRecommendations = false, withDevelopment = false, withResources = false } = {}) {
+  let completed = false;
   const session = { access_token: 'controlled-compact-fixture', user: { id: 'actor', username: 'fixture', full_name: 'Tài khoản kiểm thử', roles: [self ? 'AUDITOR' : role] } };
   const rows = self ? ['DRAFT', 'RETURNED', 'PENDING_APPROVAL', 'APPROVED', 'SUSPENDED'].map((status, i) => ({ ...competency('c' + i, status), evidence_records: [{ id: 'ev' + i, title: 'Chứng chỉ ' + i, status: 'ACTIVE' }] }))
     : [{ ...competency('pending', 'PENDING_APPROVAL'), action_records: [{ action_type: 'SUBMIT', actor_id: 'actor' }] },
@@ -26,6 +27,10 @@ async function fixture(page, { self = false, role = 'ADMIN', subject = 'other', 
     const req = route.request(); const path = new URL(req.url()).pathname;
     requests.push({ path, method: req.method(), body: req.headers()['content-type']?.includes('application/json') ? req.postDataJSON() : null });
     const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+    if (path === '/experts/e1/trainings/training-1/complete' && req.method() === 'POST') {
+      completed = true;
+      return json({id:'training-1',status:'COMPLETED'},201);
+    }
     if (path === '/auth/me') return json({ user: { ...session.user, permissions: self ? [] : ['experts.read', 'competencies.read', 'competencies.manage'] } });
     if (path === '/notifications/me') return json({ items: [], summary: { total: 0, unread: 0 } });
     if (path === '/platform-branding') return json({});
@@ -35,15 +40,16 @@ async function fixture(page, { self = false, role = 'ADMIN', subject = 'other', 
     if (path === '/experts/recommendations') return json({
       plan: { id: 'plan-1', plan_code: 'PLAN-001', project_code: 'PRJ-001', customer_name: 'Khách hàng An Bình', standard_code: 'ISO 9001:2015', planned_start_date: '2026-09-01', planned_end_date: '2026-09-03' },
       required_scopes: [{ iaf_code: '14', nace_code: '22.19' }],
+      scope_status: 'APPROVED', team_context: { missing_scope_ids: ['scope1'] },
       recommendations: withRecommendations ? [
-        { expert: { id: 'candidate-1', full_name: 'Nguyễn Minh An', employee_code: 'CG-001', email: 'an@example.test', account: { username: 'expert-an' } }, eligible: true, match_status: 'ELIGIBLE', reasons: [], eligibility_reasons: [], competencies: [competency('match-1')], coverage: { covered: 1, total: 1, scopes: [{ iaf_code: '14', nace_code: '22.19', qualified: true }] }, workload: { assigned_mandays: 2, engagement_count: 1, other_commitments: 0 } },
-        { expert: { id: 'candidate-2', full_name: 'Trần Thanh Bình', employee_code: 'CG-002' }, eligible: false, match_status: 'INSUFFICIENT_SCOPE', reasons: [], eligibility_reasons: [{ code: 'SCOPE_GAP', message: 'Thiếu phạm vi IAF 14', severity: 'BLOCK' }], competencies: [], coverage: { covered: 0, total: 1, scopes: [{ iaf_code: '14', nace_code: '22.19', qualified: false }] }, workload: { assigned_mandays: 8, engagement_count: 3, other_commitments: 1 } },
+        { checks: { program_and_role: true, schedule_available: true, availability_available: true, independence_eligible: true }, expert: { id: 'candidate-1', full_name: 'Nguyễn Minh An', employee_code: 'CG-001', email: 'an@example.test', account: { username: 'expert-an' } }, eligible: true, match_status: 'ELIGIBLE', reasons: [], eligibility_reasons: [], competencies: [competency('match-1')], coverage: { covered: 1, total: 1, scopes: [{ iaf_code: '14', nace_code: '22.19', qualified: true }] }, workload: { assigned_mandays: 2, engagement_count: 1, other_commitments: 0 } },
+        { checks: { program_and_role: true, schedule_available: true, availability_available: true, independence_eligible: true }, expert: { id: 'candidate-2', full_name: 'Trần Thanh Bình', employee_code: 'CG-002' }, eligible: false, match_status: 'INSUFFICIENT_SCOPE', reasons: [], eligibility_reasons: [{ code: 'SCOPE_GAP', message: 'Thiếu phạm vi IAF 14', severity: 'BLOCK' }], competencies: [], coverage: { covered: 0, total: 1, scopes: [{ iaf_code: '14', nace_code: '22.19', qualified: false }] }, workload: { assigned_mandays: 8, engagement_count: 3, other_commitments: 1 } },
       ] : [],
     });
     if (path === '/experts/e1/development') return json({
       expert: { id: 'e1', full_name: 'Nguyễn Minh An', profile_status: 'APPROVED' },
       competencies: [], audit_plan_options: [], governance: null,
-      trainings: withDevelopment ? [{ id: 'training-1', training_type: 'INTERNAL', title: 'Đào tạo ISO 9001', provider: 'CTIC', certificate_number: 'SYN-中文-101', duration_hours: 16, standard_code: 'ISO 9001:2015', start_date: '2026-01-10', status: 'PLANNED', attachments: [] }] : [],
+      trainings: withDevelopment ? [{ id: 'training-1', training_type: 'INTERNAL', title: 'Đào tạo ISO 9001', provider: 'CTIC', certificate_number: 'SYN-中文-101', duration_hours: 16, standard_code: 'ISO 9001:2015', start_date: '2026-01-10', status: completed ? 'COMPLETED' : 'PLANNED', attachments: [] }] : [],
       monitoring: withDevelopment ? [{ id: 'monitoring-1', monitoring_method: 'WITNESS', monitoring_content: 'Chứng kiến đánh giá tại nhà máy', plan_type: 'SCHEDULED', planned_date: '2026-03-10', status: 'PLANNED', witness_items: [{ criterion_code: 'F09-1', criterion_label: 'Chuẩn bị đánh giá', rating: '4' }], attachments: [] }] : [],
     });
     if (path === '/experts/e1/resource-governance') return json({
@@ -380,7 +386,8 @@ test('mobile expert development cards keep training and monitoring actions', asy
   const training = development.getByRole('tabpanel', { name: /Đào tạo \(/ }).locator('.expert-development-responsive');
   await expect(training.locator('.cmp-data-table--responsive')).toBeHidden();
   await expect(training.locator('.cmp-responsive-card').getByText('Đào tạo ISO 9001')).toBeVisible();
-  await expect(training.locator('.cmp-responsive-card').getByRole('button', { name: 'Đánh giá hiệu quả' })).toBeVisible();
+  await expect(training.locator('.cmp-responsive-card').getByRole('button', { name: 'Đánh giá hiệu quả' })).toHaveCount(0);
+  await expect(training.locator('.cmp-responsive-card').getByRole('button', { name: 'Ghi nhận hoàn thành' })).toBeVisible();
   await expect(training.locator('.cmp-responsive-card').getByRole('button', { name: 'Hủy' })).toBeVisible();
   await page.screenshot({ path: info.outputPath('expert-training-mobile.png') });
 
@@ -492,4 +499,29 @@ test('training completion stays separate from evaluation and uses the selected e
   await expect(evaluation).toContainText('F.05-P.08');
   await expect(evaluation.getByText('Đạt', { exact: true })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('evaluate-training.png'), animations: 'disabled' });
+});
+
+test('expert recommendation fails closed for a plan without approved scopes', async ({ page }, info) => {
+  if (info.project.name.startsWith("mobile")) await page.setViewportSize({width:390,height:844});
+  await fixture(page, { withRecommendations: true });
+  await page.route('**/experts/recommendations?*', route => route.fulfill({ json: {
+    plan: { id: 'plan-1', plan_code: 'PLAN-001', customer_name: 'An Bình', standard_code: 'ISO 9001:2015' },
+    scope_status: 'NOT_CONFIGURED', required_scopes: [],
+    recommendations: [{
+      expert: { id: 'demo', full_name: 'An Nguyễn' }, eligible: true,
+      checks: { program_and_role: true, schedule_available: true, availability_available: true, independence_eligible: true },
+      eligibility_reasons: [], competencies: [competency('matched')],
+      coverage: { covered: 0, total: 0, scopes: [] }, workload: { assigned_mandays: 0, engagement_count: 0 },
+    }],
+  } }));
+  await page.goto('/resources/experts');
+  await page.getByRole('button', { name: /Đối chiếu chuyên gia/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Đối chiếu chuyên gia theo kế hoạch' });
+  await dialog.getByRole('combobox', { name: 'Kế hoạch đối chiếu chuyên gia' }).click();
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'PLAN-001' }).click();
+  await expect(dialog.getByText('Chưa có phạm vi được duyệt')).toBeVisible();
+  await expect(dialog.getByText('Không thể phân công', {exact:true})).toBeVisible();
+  await expect(dialog.locator('.recommendation-result')).not.toContainText(/0\/0|Có thể phân công|Đủ điều kiện/);
+  await expect(dialog.getByRole('button', {name:'Mở phân công'})).toBeEnabled();
+  await page.screenshot({path:info.outputPath('scope-block.png'),animations:'disabled'});
 });

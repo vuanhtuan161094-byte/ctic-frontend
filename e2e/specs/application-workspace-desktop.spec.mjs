@@ -49,6 +49,7 @@ const applications = [
     workflow_status: application.workflow_status,
     reviewer_id: "browser-admin",
     review_date: "2026-10-11",
+    submitted_at: "2026-10-11T08:00:00.000Z",
     comment: "Bổ sung thông tin phạm vi và địa điểm.",
     conclusion: "Đang xem xét",
     client_code: `C-${String(index + 1).padStart(2, "0")}`,
@@ -133,6 +134,23 @@ test("application list keeps row actions compact and preserves open-details acce
     "Unexpected browser/runtime issues beyond the existing Ant Design deprecation warnings",
   ).toEqual([]);
   await captureVisualBaseline(page, testInfo, "application-open-details");
+  const workspace = page.locator(".record-workspace");
+  const next = workspace.locator("footer .ant-btn-primary");
+  for (const [width,height] of testInfo.project.name.startsWith("desktop") ? [[1440,900],[1366,768],[820,1180]] : [[390,844]]) {
+    await page.setViewportSize({width,height});
+    await expect(next).toBeInViewport({ratio:1});
+    await expect(workspace.locator("input:disabled")).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    await page.screenshot({path:testInfo.outputPath("readback-"+width+".png"),animations:"disabled"});
+  }
+  await next.click();
+  await expect(page.locator(".record-workspace")).toHaveCount(0);
+  await expect(page.locator(".ant-modal:visible").first()).toBeVisible();
+  // An empty capability response must never enable approval or crash the workspace.
+  const approve = page.locator(".record-editor .ant-modal-footer .ant-btn-primary");
+  await expect(approve).toBeDisabled();
+  await expect(approve).toBeInViewport({ratio:1});
+  await page.screenshot({path:testInfo.outputPath("next-action.png"),animations:"disabled"});
 });
 
 test("application desktop actions fit at 1366×768", async ({ page }, testInfo) => {

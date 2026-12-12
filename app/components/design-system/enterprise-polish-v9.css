@@ -81,21 +81,18 @@
 }
 
 .personal-dashboard .personal-kpi-card {
-  background: linear-gradient(154deg,
-    var(--cmp-surface-raised) 56%,
-    color-mix(in srgb, var(--cmp-brand-primary) 4%, var(--cmp-surface-raised)));
-  border: 1px solid var(--cmp-border-default);
-  border-radius: var(--cmp-radius-lg);
-  box-shadow: 0 3px 12px rgba(21, 50, 86, .045);
+  background: var(--cmp-surface-raised);
+  border: 0;
+  border-inline-end: 1px solid var(--cmp-border-default);
+  border-radius: 0;
+  box-shadow: none;
   overflow: hidden;
   position: relative;
   transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
 
 .personal-dashboard .personal-kpi-card::before {
-  background: linear-gradient(90deg, var(--cmp-brand-primary),
-    color-mix(in srgb, var(--cmp-brand-accent) 60%, white));
-  border-radius: var(--cmp-radius-lg) var(--cmp-radius-lg) 0 0;
+  background: var(--kpi-accent, var(--cmp-brand-primary));
   content: "";
   height: 3px;
   inset: 0 0 auto;
@@ -105,7 +102,7 @@
 .personal-dashboard .personal-kpi-card:not(:disabled):hover {
   border-color: color-mix(in srgb, var(--cmp-brand-primary) 29%, var(--cmp-border-default));
   box-shadow: 0 8px 20px rgba(21, 50, 86, .075);
-  transform: translateY(-2px);
+  transform: none;
 }
 
 .personal-dashboard .personal-kpi-card:focus-visible {
@@ -183,17 +180,14 @@
 
 /* Subtle entry animation is limited to dashboard identity cards. */
 @keyframes cmp-v9-card-reveal {
-  from { opacity: .6; transform: translateY(5px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: .85; }
+  to { opacity: 1; }
 }
 
 @media (min-width: 769px) {
   .personal-dashboard .personal-kpi-card {
     animation: cmp-v9-card-reveal 240ms cubic-bezier(.2, .68, .3, 1) both;
   }
-  .personal-dashboard .personal-kpi-card:nth-child(2) { animation-delay: 35ms; }
-  .personal-dashboard .personal-kpi-card:nth-child(3) { animation-delay: 65ms; }
-  .personal-dashboard .personal-kpi-card:nth-child(n+4) { animation-delay: 85ms; }
 }
 
 @media (max-width: 768px) {

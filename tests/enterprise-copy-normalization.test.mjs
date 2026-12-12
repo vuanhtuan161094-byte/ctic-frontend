@@ -16,7 +16,7 @@ test("login never exposes internal procedure code P.09", () => {
 test("operational dashboard avoids consumer-style personal copy", () => {
   assert.doesNotMatch(dashboard, /của tôi/i);
   assert.doesNotMatch(dashboard, /Xin chào/i);
-  assert.match(dashboard, /<Title level=\{2\}>Tổng quan<\/Title>/);
+  assert.match(dashboard, /<Title level=\{2\}>\{l\("Tổng quan"\)\}<\/Title>/);
   assert.match(dashboard, /Chưa tạo hồ sơ/);
 });
 

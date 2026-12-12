@@ -49,7 +49,8 @@ test('recommendation UI renders structured eligibility codes and admin-only muta
   assert.match(experts, /eligibility_reasons/);
   assert.match(experts, /INDEPENDENCE_CONFLICT/);
   assert.match(experts, /COMPETENCY_NOT_ELIGIBLE/);
-  assert.match(experts, /record\.eligible \? "Có thể phân công" : "Không thể phân công"/);
+  assert.match(experts, /record\.eligible && record\.coverage\.total > 0/);
+  assert.match(experts, /ready\(record\) \? t\("Có thể phân công"\) : t\("Không thể phân công"\)/);
   assert.match(resource, /canManage \? <Button/);
   assert.match(resource, /Khai báo conflict/);
 });
