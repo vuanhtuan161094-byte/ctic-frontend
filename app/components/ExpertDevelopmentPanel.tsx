@@ -655,7 +655,7 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
       render: (_, row) => row.effectiveness_result ? (
         <div className="expert-development-main-cell">
           <span>{effectivenessMethodLabels[row.effectiveness_method || ""] || row.effectiveness_method || "—"}</span>
-          <small>{row.effectiveness_score != null ? `Điểm: ${row.effectiveness_score}` : t("Không chấm điểm")}</small>
+          <small>{row.effectiveness_score != null ? `${t("Điểm:")} ${row.effectiveness_score}` : t("Không chấm điểm")}</small>
           <small>{row.effectiveness_comment || "—"}</small>
         </div>
       ) : <Text type="secondary">{t("Chưa đánh giá hiệu quả")}</Text>,
@@ -709,7 +709,7 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
         <div className="expert-development-main-cell">
           <strong>{monitoringMethodLabels[row.monitoring_method] || row.monitoring_method}</strong>
           <span>{row.monitoring_content}</span>
-          <small>{row.audit_plan?.plan_code ? `Kế hoạch: ${row.audit_plan.plan_code}` : t("Không gắn kế hoạch")}</small>
+          <small>{row.audit_plan?.plan_code ? `${t("Kế hoạch:")} ${row.audit_plan.plan_code}` : t("Không gắn kế hoạch")}</small>
         </div>
       ),
     },
@@ -775,7 +775,7 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
       { key: "type", label: t("Loại / đơn vị"), value: `${trainingTypeLabels[row.training_type] || row.training_type}${row.provider ? ` · ${row.provider}` : ""}` },
       { key: "standard", label: t("Tiêu chuẩn"), value: row.standard_code || row.competency?.standard_code || "—" },
       { key: "dates", label: t("Thời gian"), value: `${formatDate(row.start_date)}${row.end_date ? ` – ${formatDate(row.end_date)}` : ""}` },
-      { key: "effectiveness", label: t("Hiệu quả"), value: row.effectiveness_result ? <Space orientation="vertical" size={2}>{resultTag(row.effectiveness_result)}<span>{effectivenessMethodLabels[row.effectiveness_method || ""] || row.effectiveness_method || "—"}{row.effectiveness_score != null ? ` · Điểm: ${row.effectiveness_score}` : ""}</span>{row.effectiveness_comment ? <span>{row.effectiveness_comment}</span> : null}</Space> : t("Chưa đánh giá hiệu quả") },
+      { key: "effectiveness", label: t("Hiệu quả"), value: row.effectiveness_result ? <Space orientation="vertical" size={2}>{resultTag(row.effectiveness_result)}<span>{effectivenessMethodLabels[row.effectiveness_method || ""] || row.effectiveness_method || "—"}{row.effectiveness_score != null ? ` · ${t("Điểm:")} ${row.effectiveness_score}` : ""}</span>{row.effectiveness_comment ? <span>{row.effectiveness_comment}</span> : null}</Space> : t("Chưa đánh giá hiệu quả") },
       { key: "attachments", label: t("Minh chứng"), value: attachmentButtons(row.attachments) },
     ],
     actions: trainingActionNode(row),
@@ -787,7 +787,7 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
     fields: [
       { key: "content", label: t("Nội dung"), value: row.monitoring_content },
       { key: "plan", label: t("Kế hoạch"), value: row.audit_plan?.plan_code || "—" },
-      { key: "dates", label: t("Thời gian"), value: `Kế hoạch ${formatDate(row.planned_date)} · Hạn ${formatDate(row.due_date || row.planned_date)} · Thực hiện ${formatDate(row.performed_date)}` },
+      { key: "dates", label: t("Thời gian"), value: `${t("Kế hoạch")} ${formatDate(row.planned_date)} · ${t("Hạn")} ${formatDate(row.due_date || row.planned_date)} · ${t("Thực hiện")} ${formatDate(row.performed_date)}` },
       { key: "result", label: t("Kết quả"), value: <Space wrap>{resultTag(row.result)}{row.score != null ? <Tag>{row.score}/100</Tag> : null}</Space> },
       { key: "finding", label: t("Phát hiện / hành động"), value: <Space orientation="vertical" size={2}><span>{row.finding || row.summary || "—"}</span>{row.required_action ? <span>{t("Hành động:")}{row.required_action}</span> : null}{row.next_monitoring_date ? <span>{t("Tiếp theo:")}{formatDate(row.next_monitoring_date)}</span> : null}</Space> },
       ...(row.monitoring_method === "WITNESS" && row.witness_items.length ? [{ key: "witness", label: t("Tiêu chí F.09"), value: <Space orientation="vertical" size={2}>{row.witness_items.map((item) => <span key={item.id || item.criterion_code}>{item.criterion_label}: {item.rating}{item.comment ? ` · ${item.comment}` : ""}</span>)}</Space> }] : []),

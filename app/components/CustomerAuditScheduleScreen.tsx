@@ -85,7 +85,7 @@ export function CustomerAuditScheduleScreen() {
       key: "plan",
       render: (_, item) => (
         <Space direction="vertical" size={2}>
-          <Text strong>{item.plan_code ?? "Kế hoạch đánh giá"}</Text>
+          <Text strong>{item.plan_code ?? t("Kế hoạch đánh giá")}</Text>
           <Tag>{auditTypeLabel(item.audit_type)}</Tag>
         </Space>
       ),
@@ -161,7 +161,7 @@ export function CustomerAuditScheduleScreen() {
         ) : plans.length ? (
           useCompactPortalList ? (
             <>
-              <div aria-label="Danh sách lịch đánh giá" className="portal-mobile-list">
+              <div aria-label={t("Danh sách lịch đánh giá")} className="portal-mobile-list">
                 {visiblePlans.map((item) => (
                   <article className="portal-mobile-card" key={item.id}>
                     <div className="portal-mobile-card__heading">
@@ -173,7 +173,7 @@ export function CustomerAuditScheduleScreen() {
                       <Tag color="blue">{planStatusLabel(item.status)}</Tag>
                     </div>
                     <div className="portal-mobile-card__meta">
-                      <span><strong>{t("Kế hoạch")}:</strong> {item.plan_code ?? "Kế hoạch đánh giá"} · {auditTypeLabel(item.audit_type)}</span>
+                      <span><strong>{t("Kế hoạch")}:</strong> {item.plan_code ?? t("Kế hoạch đánh giá")} · {auditTypeLabel(item.audit_type)}</span>
                       <span><strong>{t("Thời gian")}:</strong> <CalendarOutlined /> {formatDate(item.planned_start_date)} – {formatDate(item.planned_end_date ?? item.planned_start_date)}</span>
                       <span><strong>{t("Địa điểm")}:</strong> {item.location ? <><EnvironmentOutlined /> {item.location}</> : "—"}</span>
                       {item.audit_criteria && <span><strong>{t("Tiêu chí đánh giá")}:</strong> {item.audit_criteria}</span>}

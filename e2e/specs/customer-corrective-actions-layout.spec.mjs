@@ -214,3 +214,25 @@ test("customer NC/CAP workspace keeps findings and response actions usable at al
   expect(unexpectedWrites).toEqual([]);
   expect(runtime.issues).toEqual([]);
 });
+
+test("CAP revision form preserves customer content across languages", async ({ page }, info) => {
+  const writes = await routePortal(page);
+  await usePortalSession(page);
+  await page.goto("/portal/corrective-actions");
+  await expect(page.getByRole("heading", { name: "Hành động khắc phục" })).toBeVisible();
+  for (const [lang, open, submit, name, field] of [
+    ["en", "Open corrective actions", "Submit revised CAP", "CAP response", "Root cause"],
+    ["zh-CN", "打开纠正措施", "提交新版纠正措施计划", "纠正措施计划回复", "根本原因"],
+  ]) {
+    await page.evaluate(value => localStorage.setItem("cmp.ui.language", value), lang);
+    await page.reload();
+    await page.getByRole("button", { name: open }).first().click();
+    await page.locator(".ant-collapse-header").first().click();
+    await page.getByRole("button", { name: submit }).click();
+    const dialog = page.getByRole("dialog", { name: new RegExp(name) });
+    await expect(dialog.getByLabel(field)).toHaveValue(correctiveActions[0].root_cause);
+    await expectNoHorizontalOverflow(page);
+    await page.screenshot({ path: info.outputPath("revision-" + lang + ".png"), animations: "disabled" });
+  }
+  expect(writes).toEqual([]);
+});

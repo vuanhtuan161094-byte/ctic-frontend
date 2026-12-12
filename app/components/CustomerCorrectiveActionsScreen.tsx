@@ -71,10 +71,10 @@ function formatDate(value?: string | null) {
   return parsed.isValid() ? parsed.format("DD/MM/YYYY") : "—";
 }
 
-function customerSafeError(error: unknown) {
+function customerSafeError(error: unknown, denied: string) {
   const status = (error as { response?: { status?: number } })?.response?.status;
   if (status === 403) {
-    return "Bạn không có quyền truy cập không gian khắc phục này.";
+    return denied;
   }
   return getErrorMessage(error);
 }
@@ -127,7 +127,7 @@ export function CustomerCorrectiveActionsScreen({ roles, onOpenPath }: CustomerC
         <div className="table-primary-cell">
           <strong>{workspace.project.project_code}</strong>
           <small>{workspace.customer.company_name}</small>
-          <small>{workspace.project.standard_name ?? "Chưa xác định tiêu chuẩn"}</small>
+          <small>{workspace.project.standard_name ?? t("Chưa xác định tiêu chuẩn")}</small>
         </div>
       ),
     },
@@ -136,7 +136,7 @@ export function CustomerCorrectiveActionsScreen({ roles, onOpenPath }: CustomerC
       key: "plan",
       render: (_, workspace) => (
         <div className="table-primary-cell">
-          <strong>{workspace.plan.plan_code ?? "Chưa cấp mã"}</strong>
+          <strong>{workspace.plan.plan_code ?? t("Chưa cấp mã")}</strong>
           <small>{auditTypeLabel(workspace.plan.audit_type)} · {formatDate(workspace.plan.planned_start_date)}</small>
         </div>
       ),
@@ -181,8 +181,8 @@ export function CustomerCorrectiveActionsScreen({ roles, onOpenPath }: CustomerC
       <Card>
         <Alert
           action={<Button icon={<ReloadOutlined />} onClick={() => void workspacesQuery.refetch()}>{t("Thử lại")}</Button>}
-          description={customerSafeError(workspacesQuery.error)}
-          title="Không tải được hồ sơ khắc phục"
+          description={customerSafeError(workspacesQuery.error, t("Bạn không có quyền truy cập không gian khắc phục này."))}
+          title={t("Không tải được hồ sơ khắc phục")}
           showIcon
           type="error"
         />
@@ -203,7 +203,7 @@ export function CustomerCorrectiveActionsScreen({ roles, onOpenPath }: CustomerC
         <Button icon={<ReloadOutlined />} loading={workspacesQuery.isFetching} onClick={() => void workspacesQuery.refetch()}>{t("Làm mới")}</Button>
       </div>
 
-      <section className="project-summary-grid" aria-label="Tổng hợp hành động khắc phục">
+      <section className="project-summary-grid" aria-label={t("Tổng hợp hành động khắc phục")}>
         <Card><Statistic prefix={<FolderOpenOutlined />} title={t("Kế hoạch đánh giá")} value={workspaces.length} /></Card>
         <Card><Statistic prefix={<CheckCircleOutlined />} title={t("Tổng NC")} value={totals.findings} /></Card>
         <Card><Statistic prefix={<ClockCircleOutlined />} title={t("Đang xử lý")} value={totals.open} /></Card>
@@ -228,19 +228,19 @@ export function CustomerCorrectiveActionsScreen({ roles, onOpenPath }: CustomerC
         ) : workspaces.length ? (
           useCompactPortalList ? (
             <>
-              <div aria-label="Các kế hoạch có hành động khắc phục" className="portal-mobile-list">
+              <div aria-label={t("Các kế hoạch có hành động khắc phục")} className="portal-mobile-list">
                 {visibleWorkspaces.map((workspace) => (
                   <article className="portal-mobile-card" key={workspace.plan.id}>
                     <div className="portal-mobile-card__heading">
                       <div className="portal-mobile-card__identity">
                         <strong>{workspace.project.project_code}</strong>
-                        <small>{workspace.project.standard_name ?? "Chưa xác định tiêu chuẩn"}</small>
+                        <small>{workspace.project.standard_name ?? t("Chưa xác định tiêu chuẩn")}</small>
                       </div>
                       <Tag color={workspace.finding_summary.open > 0 ? "orange" : "green"}>{t("{count} đang xử lý", workspace.finding_summary.open)}</Tag>
                     </div>
                     <div className="portal-mobile-card__meta">
                       <span>{workspace.customer.company_name}</span>
-                      <span><strong>{t("Kế hoạch")}:</strong> {workspace.plan.plan_code ?? "Chưa cấp mã"} · {auditTypeLabel(workspace.plan.audit_type)}</span>
+                      <span><strong>{t("Kế hoạch")}:</strong> {workspace.plan.plan_code ?? t("Chưa cấp mã")} · {auditTypeLabel(workspace.plan.audit_type)}</span>
                       <span><strong>{t("Thời gian")}:</strong> {formatDate(workspace.plan.planned_start_date)} – {formatDate(workspace.plan.planned_end_date)}</span>
                       <span><strong>{t("Tổng NC")}:</strong> {workspace.finding_summary.total}</span>
                       {workspace.finding_summary.overdue > 0 ? <span><strong>{t("Quá hạn")}:</strong> {workspace.finding_summary.overdue}</span> : null}
@@ -270,7 +270,7 @@ export function CustomerCorrectiveActionsScreen({ roles, onOpenPath }: CustomerC
             />
           )
         ) : (
-          <Empty description="Chưa có kế hoạch đánh giá được gán cho tài khoản này" />
+          <Empty description={t("Chưa có kế hoạch đánh giá được gán cho tài khoản này")} />
         )}
       </Card>
 

@@ -114,7 +114,7 @@ function formatSize(bytes: number) {
 }
 
 export function CustomerDocumentsScreen() {
-  const { t } = useLanguage();
+  const { t, displayLabel } = useLanguage();
   const breakpoints = Grid.useBreakpoint();
   const useCompactPortalList = !breakpoints.lg;
   const { message } = App.useApp();
@@ -159,9 +159,9 @@ export function CustomerDocumentsScreen() {
 
   const uploadApplicationMutation = useMutation({
     mutationFn: async () => {
-      if (!applicationModal) throw new Error("Chưa chọn đơn đăng ký.");
+      if (!applicationModal) throw new Error(t("Chưa chọn đơn đăng ký."));
       const file = applicationFiles[0]?.originFileObj;
-      if (!file) throw new Error("Chọn tệp cần tải lên.");
+      if (!file) throw new Error(t("Chọn tệp cần tải lên."));
       const body = new FormData();
       body.append("file", file);
       body.append("category", applicationCategory);
@@ -170,7 +170,7 @@ export function CustomerDocumentsScreen() {
       })).data;
     },
     onSuccess: async () => {
-      message.success("Đã tải tài liệu đơn đăng ký.");
+      message.success(t("Đã tải tài liệu đơn đăng ký."));
       setApplicationModal(null);
       setApplicationFiles([]);
       await refresh();
@@ -180,9 +180,9 @@ export function CustomerDocumentsScreen() {
 
   const submitResponseMutation = useMutation({
     mutationFn: async () => {
-      if (!requestModal) throw new Error("Chưa chọn yêu cầu tài liệu.");
+      if (!requestModal) throw new Error(t("Chưa chọn yêu cầu tài liệu."));
       const file = requestFiles[0]?.originFileObj;
-      if (!file) throw new Error("Chọn tài liệu phản hồi.");
+      if (!file) throw new Error(t("Chọn tài liệu phản hồi."));
       const body = new FormData();
       body.append("file", file);
       if (responseNote.trim()) body.append("note", responseNote.trim());
@@ -194,7 +194,7 @@ export function CustomerDocumentsScreen() {
       })).data;
     },
     onSuccess: async () => {
-      message.success("Đã gửi tài liệu phản hồi tới điều phối viên.");
+      message.success(t("Đã gửi tài liệu phản hồi tới điều phối viên."));
       setRequestModal(null);
       setRequestFiles([]);
       setResponseNote("");
@@ -227,47 +227,47 @@ export function CustomerDocumentsScreen() {
 
   const renderRequestDetails = (item: PortalRequest) => (
     <Space orientation="vertical" style={{ width: "100%" }}>
-      {item.description ? <Alert description={item.description} title="Nội dung yêu cầu" showIcon type="info" /> : null}
-      {item.review_comment ? <Alert description={item.review_comment} title="Ý kiến xem xét gần nhất" showIcon type={item.status === "REVISION_REQUIRED" ? "warning" : "success"} /> : null}
+      {item.description ? <Alert description={item.description} title={t("Nội dung yêu cầu")} showIcon type="info" /> : null}
+      {item.review_comment ? <Alert description={item.review_comment} title={t("Ý kiến xem xét gần nhất")} showIcon type={item.status === "REVISION_REQUIRED" ? "warning" : "success"} /> : null}
       {item.documents.length ? (
         <Space className="portal-mobile-card__documents" orientation="vertical" style={{ width: "100%" }}>
           {item.documents.map((file) => (
             <Button key={file.id} loading={openingFileId === file.id} onClick={() => void openFile(file)} size="small">
-              {file.original_name} · v{file.version_no} · {formatSize(file.file_size)}
+              {file.original_name} {t("· v")}{file.version_no} · {formatSize(file.file_size)}
             </Button>
           ))}
         </Space>
-      ) : <Text type="secondary">Chưa có tài liệu phản hồi.</Text>}
+      ) : <Text type="secondary">{t("Chưa có tài liệu phản hồi.")}</Text>}
     </Space>
   );
 
   const requestColumns: TableColumnsType<PortalRequest> = [
     {
-      title: "Yêu cầu",
+      title: t("Yêu cầu"),
       key: "request",
       render: (_, item) => (
         <div style={{ display: "grid", rowGap: 2 }}>
           <Space size={8} wrap>
             <Text strong>{item.request_code}</Text>
-            <Text type="secondary">{item.application.application_code} · {categoryLabels[item.category]}</Text>
+            <Text type="secondary">{item.application.application_code} · {displayLabel(categoryLabels[item.category])}</Text>
           </Space>
           <Text>{item.title}</Text>
         </div>
       ),
     },
-    { title: "Hạn", dataIndex: "due_date", key: "due_date", width: 120, render: formatDate },
+    { title: t("Hạn"), dataIndex: "due_date", key: "due_date", width: 120, render: formatDate },
     {
-      title: "Trạng thái",
+      title: t("Trạng thái"),
       dataIndex: "status",
       key: "status",
       width: 190,
-      render: (value: RequestStatus) => <Tag color={statusMeta[value].color}>{statusMeta[value].label}</Tag>,
+      render: (value: RequestStatus) => <Tag color={statusMeta[value].color}>{displayLabel(statusMeta[value].label)}</Tag>,
     },
     {
-      title: "Tài liệu",
+      title: t("Tài liệu"),
       key: "documents",
       width: 130,
-      render: (_, item) => `${item.documents.length} phiên bản`,
+      render: (_, item) => `${item.documents.length} ${t("phiên bản")}`,
     },
     {
       title: "",
@@ -285,8 +285,7 @@ export function CustomerDocumentsScreen() {
           size="small"
           type={item.status === "REVISION_REQUIRED" ? "primary" : "default"}
         >
-          Gửi tài liệu
-        </Button>
+          {t("Gửi tài liệu")}</Button>
       ),
     },
   ];
@@ -295,32 +294,32 @@ export function CustomerDocumentsScreen() {
     <div className="projects-screen customer-portal-screen">
       <div className="module-page-heading">
         <div>
-          <span className="eyebrow">Cổng khách hàng</span>
-          <Title level={2}>Tài liệu & yêu cầu bổ sung</Title>
-          <Text type="secondary">Tài liệu kèm đơn đăng ký, yêu cầu bổ sung từ tổ chức chứng nhận và lịch sử phiên bản có kiểm soát.</Text>
+          <span className="eyebrow">{t("Cổng khách hàng")}</span>
+          <Title level={2}>{t("Tài liệu & yêu cầu bổ sung")}</Title>
+          <Text type="secondary">{t("Tài liệu kèm đơn đăng ký, yêu cầu bổ sung từ tổ chức chứng nhận và lịch sử phiên bản có kiểm soát.")}</Text>
         </div>
       </div>
 
       {query.isLoading ? (
-        <Card><Alert showIcon title="Đang tải tài liệu Portal..." type="info" /></Card>
+        <Card><Alert showIcon title={t("Đang tải tài liệu Portal...")} type="info" /></Card>
       ) : query.isError ? (
         <Alert
-          action={<Button onClick={() => void query.refetch()}>Thử lại</Button>}
+          action={<Button onClick={() => void query.refetch()}>{t("Thử lại")}</Button>}
           description={getErrorMessage(query.error)}
           showIcon
-          title="Không tải được tài liệu Portal"
+          title={t("Không tải được tài liệu Portal")}
           type="error"
         />
       ) : (
       <>
-      <Card style={{ marginBottom: 16 }} title={<Space><FileSearchOutlined />Yêu cầu bổ sung tài liệu</Space>}>
+      <Card style={{ marginBottom: 16 }} title={<Space><FileSearchOutlined />{t("Yêu cầu bổ sung tài liệu")}</Space>}>
         {query.data?.requests.length ? (
           <div className="customer-records-toolbar">
-            <Input allowClear aria-label="Tìm yêu cầu tài liệu" placeholder="Mã đơn, yêu cầu, tên tệp…"
+            <Input allowClear aria-label={t("Tìm yêu cầu tài liệu")} placeholder={t("Mã đơn, yêu cầu, tên tệp…")}
               value={keyword} onChange={(event) => { setKeyword(event.target.value); setRequestPage(1); }} />
-            <Select aria-label="Trạng thái yêu cầu" value={requestStatus}
+            <Select aria-label={t("Trạng thái yêu cầu")} value={requestStatus}
               onChange={(value) => { setRequestStatus(value); setRequestPage(1); }}
-              options={[{ value: "all", label: t("Tất cả trạng thái") }, ...Object.entries(statusMeta).map(([value, { label }]) => ({ value, label }))]} />
+              options={[{ value: "all", label: t("Tất cả trạng thái") }, ...Object.entries(statusMeta).map(([value, { label }]) => ({ value, label: displayLabel(label) }))]} />
             <span role="status">{t("{count} kết quả", requests.length)}</span>
           </div>
         ) : null}
@@ -331,7 +330,7 @@ export function CustomerDocumentsScreen() {
         ) : useCompactPortalList ? (
           requests.length ? (
             <>
-              <div aria-label="Danh sách yêu cầu bổ sung tài liệu" className="portal-mobile-list">
+              <div aria-label={t("Danh sách yêu cầu bổ sung tài liệu")} className="portal-mobile-list">
                 {visibleRequests.map((item) => {
                   const isExpanded = expandedRequestIds.has(item.id);
                   return (
@@ -341,12 +340,12 @@ export function CustomerDocumentsScreen() {
                           <strong>{item.request_code}</strong>
                           <small>{item.title}</small>
                         </div>
-                        <Tag color={statusMeta[item.status].color}>{statusMeta[item.status].label}</Tag>
+                        <Tag color={statusMeta[item.status].color}>{displayLabel(statusMeta[item.status].label)}</Tag>
                       </div>
                       <div className="portal-mobile-card__meta">
-                        <span><strong>Hồ sơ:</strong> {item.application.application_code} · {categoryLabels[item.category]}</span>
-                        <span><strong>Hạn cung cấp:</strong> {formatDate(item.due_date)}</span>
-                        <span><strong>Tài liệu:</strong> {item.documents.length} phiên bản</span>
+                        <span><strong>{t("Hồ sơ:")}</strong> {item.application.application_code} · {displayLabel(categoryLabels[item.category])}</span>
+                        <span><strong>{t("Hạn cung cấp:")}</strong> {formatDate(item.due_date)}</span>
+                        <span><strong>{t("Tài liệu:")}</strong> {item.documents.length} {t("phiên bản")}</span>
                       </div>
                       {isExpanded ? (
                         <div className="portal-mobile-card__details" id={`request-details-${item.id}`}>
@@ -366,7 +365,7 @@ export function CustomerDocumentsScreen() {
                           })}
                           size="small"
                         >
-                          {isExpanded ? "Ẩn chi tiết" : "Chi tiết & tệp"}
+                          {isExpanded ? t("Ẩn chi tiết") : t("Chi tiết & tệp")}
                         </Button>
                         <Button
                           disabled={item.status !== "REQUESTED" && item.status !== "REVISION_REQUIRED"}
@@ -375,8 +374,7 @@ export function CustomerDocumentsScreen() {
                           size="small"
                           type={item.status === "REVISION_REQUIRED" ? "primary" : "default"}
                         >
-                          Gửi tài liệu
-                        </Button>
+                          {t("Gửi tài liệu")}</Button>
                       </Space>
                     </article>
                   );
@@ -390,18 +388,18 @@ export function CustomerDocumentsScreen() {
                   pageSize={10}
                   responsive
                   showSizeChanger={false}
-                  showTotal={(total) => `${total} yêu cầu`}
+                  showTotal={(total) => `${total} ${t("yêu cầu")}`}
                   total={requests.length}
                 />
               ) : null}
             </>
-          ) : <Empty description="Không có yêu cầu bổ sung tài liệu" />
+          ) : <Empty description={t("Không có yêu cầu bổ sung tài liệu")} />
         ) : (
           <Table<PortalRequest>
             columns={requestColumns}
             dataSource={requests}
             loading={query.isLoading}
-            locale={{ emptyText: <Empty description="Không có yêu cầu bổ sung tài liệu" /> }}
+            locale={{ emptyText: <Empty description={t("Không có yêu cầu bổ sung tài liệu")} /> }}
             pagination={{ current: visibleRequestPage, onChange: setRequestPage, pageSize: 10, showSizeChanger: false }}
             rowKey="id"
             size="small"
@@ -410,7 +408,7 @@ export function CustomerDocumentsScreen() {
         )}
       </Card>
 
-      <Card title={<Space><FileDoneOutlined />Tài liệu kèm đơn đăng ký</Space>}>
+      <Card title={<Space><FileDoneOutlined />{t("Tài liệu kèm đơn đăng ký")}</Space>}>
         {applications.length ? (
           <Collapse
             items={applications.map((application) => ({
@@ -427,42 +425,41 @@ export function CustomerDocumentsScreen() {
                   }}
                   size="small"
                 >
-                  Tải tài liệu
-                </Button>
+                  {t("Tải tài liệu")}</Button>
               ),
               children: application.documents.length ? (
                 <Space orientation="vertical" style={{ width: "100%" }}>
                   {application.documents.map((file) => (
                     <Button key={file.id} loading={openingFileId === file.id} onClick={() => void openFile(file)}>
-                      {categoryLabels[file.category ?? "OTHER"]} · {file.original_name} · v{file.version_no}{file.is_current ? " · hiện hành" : ""}
+                      {displayLabel(categoryLabels[file.category ?? "OTHER"])} · {file.original_name} {t("· v")}{file.version_no}{file.is_current ? " " + t("· hiện hành") : ""}
                     </Button>
                   ))}
                 </Space>
-              ) : <Empty description="Chưa có tài liệu kèm đơn" image={Empty.PRESENTED_IMAGE_SIMPLE} />,
+              ) : <Empty description={t("Chưa có tài liệu kèm đơn")} image={Empty.PRESENTED_IMAGE_SIMPLE} />,
             }))}
           />
-        ) : <Empty description="Chưa có đơn đăng ký" />}
+        ) : <Empty description={t("Chưa có đơn đăng ký")} />}
       </Card>
       </>
       )}
 
       <Modal
         okButtonProps={{ disabled: applicationFiles.length === 0, loading: uploadApplicationMutation.isPending }}
-        okText="Tải lên"
+        okText={t("Tải lên")}
         onCancel={() => setApplicationModal(null)}
         onOk={() => uploadApplicationMutation.mutate()}
         open={Boolean(applicationModal)}
-        title={applicationModal ? `Tải tài liệu · ${applicationModal.application_code}` : "Tải tài liệu"}
+        title={applicationModal ? `${t("Tải tài liệu")} · ${applicationModal.application_code}` : t("Tải tài liệu")}
       >
         <Form layout="vertical">
-          <Form.Item label="Nhóm tài liệu">
+          <Form.Item label={t("Nhóm tài liệu")}>
             <Select<Category>
               onChange={setApplicationCategory}
-              options={Object.entries(categoryLabels).map(([value, label]) => ({ value: value as Category, label }))}
+              options={Object.entries(categoryLabels).map(([value, label]) => ({ value: value as Category, label: displayLabel(label) }))}
               value={applicationCategory}
             />
           </Form.Item>
-          <Form.Item label="Tệp">
+          <Form.Item label={t("Tệp")}>
             <Upload
               accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
               beforeUpload={() => false}
@@ -470,7 +467,7 @@ export function CustomerDocumentsScreen() {
               maxCount={1}
               onChange={({ fileList }) => setApplicationFiles(fileList.slice(-1))}
             >
-              <Button icon={<CloudUploadOutlined />}>Chọn PDF, Word, JPG hoặc PNG</Button>
+              <Button icon={<CloudUploadOutlined />}>{t("Chọn PDF, Word, JPG hoặc PNG")}</Button>
             </Upload>
           </Form.Item>
         </Form>
@@ -478,25 +475,25 @@ export function CustomerDocumentsScreen() {
 
       <Modal
         okButtonProps={{ disabled: requestFiles.length === 0, loading: submitResponseMutation.isPending }}
-        okText="Tải và gửi phản hồi"
+        okText={t("Tải và gửi phản hồi")}
         onCancel={() => setRequestModal(null)}
         onOk={() => submitResponseMutation.mutate()}
         open={Boolean(requestModal)}
-        title={requestModal ? `${requestModal.request_code} · Gửi tài liệu phản hồi` : "Gửi tài liệu phản hồi"}
+        title={requestModal ? `${requestModal.request_code} · ${t("Gửi tài liệu phản hồi")}` : t("Gửi tài liệu phản hồi")}
       >
-        {requestModal?.review_comment ? <Alert description={requestModal.review_comment} title="Ý kiến cần xử lý" showIcon style={{ marginBottom: 16 }} type="warning" /> : null}
+        {requestModal?.review_comment ? <Alert description={requestModal.review_comment} title={t("Ý kiến cần xử lý")} showIcon style={{ marginBottom: 16 }} type="warning" /> : null}
         <Form layout="vertical">
-          <Form.Item label="Tài liệu phản hồi" required>
+          <Form.Item label={t("Tài liệu phản hồi")} required>
             <Upload
               beforeUpload={() => false}
               fileList={requestFiles}
               maxCount={1}
               onChange={({ fileList }) => setRequestFiles(fileList.slice(-1))}
             >
-              <Button icon={<CloudUploadOutlined />}>Chọn tệp</Button>
+              <Button icon={<CloudUploadOutlined />}>{t("Chọn tệp")}</Button>
             </Upload>
           </Form.Item>
-          <Form.Item label="Ghi chú phản hồi">
+          <Form.Item label={t("Ghi chú phản hồi")}>
             <TextArea maxLength={4000} onChange={(event) => setResponseNote(event.target.value)} rows={4} showCount value={responseNote} />
           </Form.Item>
         </Form>

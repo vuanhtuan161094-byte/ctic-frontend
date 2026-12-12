@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "../lib/ui-language";
 import {
   CheckCircleOutlined,
   DownloadOutlined,
@@ -216,11 +217,12 @@ function isNc(finding: AuditFindingDetail) {
 }
 
 function ResponseContainer({ page, ...props }: Omit<ModalProps, "onCancel"> & { page: boolean; onCancel?: () => void }) {
+  const { t } = useLanguage();
   if (!page) return <Modal {...props} />;
   if (!props.open) return null;
-  return <section className="cmp-cap-response" aria-label="Soạn phản hồi HĐKP">
+  return <section className="cmp-cap-response" aria-label={t("Soạn phản hồi HĐKP")}>
     <Title level={4}>{props.title}</Title>{props.children}
-    <Space wrap><Button onClick={props.onCancel}>Hủy</Button><Button type="primary" loading={props.okButtonProps?.loading} onClick={props.onOk}>Lưu và gửi phản hồi</Button></Space>
+    <Space wrap><Button onClick={props.onCancel}>{t("Hủy")}</Button><Button type="primary" loading={props.okButtonProps?.loading} onClick={props.onOk}>{t("Lưu và gửi phản hồi")}</Button></Space>
   </section>;
 }
 
@@ -234,6 +236,7 @@ export default function CorrectiveActionWorkspaceModal({
   onOpenFinding,
   page,
 }: CorrectiveActionWorkspaceModalProps) {
+  const { t, displayLabel } = useLanguage();
   const { message } = App.useApp();
   const breakpoints = Grid.useBreakpoint();
   const [responseForm] = Form.useForm<CorrectiveActionFormValues>();
@@ -269,7 +272,7 @@ export default function CorrectiveActionWorkspaceModal({
     enabled: legacyOpen && Boolean(planId) && isCustomer,
     queryKey: ["corrective-action-workspace", "customer", planId],
     queryFn: async () => {
-      if (!planId) throw new Error("Chưa chọn kế hoạch đánh giá");
+      if (!planId) throw new Error(t("Chưa chọn kế hoạch đánh giá"));
       return (
         await api.get<CustomerCorrectiveActionWorkspace>(
           `/audit-findings/customer/plan/${planId}`,
@@ -282,7 +285,7 @@ export default function CorrectiveActionWorkspaceModal({
     enabled: legacyOpen && Boolean(planId) && !isCustomer,
     queryKey: ["corrective-action-workspace", "plan", planId],
     queryFn: async () => {
-      if (!planId) throw new Error("Chưa chọn kế hoạch đánh giá");
+      if (!planId) throw new Error(t("Chưa chọn kế hoạch đánh giá"));
       return (await api.get<AuditPlanSummary>(`/audit-plans/${planId}`)).data;
     },
   });
@@ -291,7 +294,7 @@ export default function CorrectiveActionWorkspaceModal({
     enabled: legacyOpen && Boolean(planId) && !isCustomer,
     queryKey: ["corrective-action-workspace", "findings", planId],
     queryFn: async () => {
-      if (!planId) throw new Error("Chưa chọn kế hoạch đánh giá");
+      if (!planId) throw new Error(t("Chưa chọn kế hoạch đánh giá"));
       return (await api.get<AuditFindingDetail[]>(`/audit-findings/plan/${planId}`)).data;
     },
   });
@@ -300,7 +303,7 @@ export default function CorrectiveActionWorkspaceModal({
     enabled: legacyOpen && Boolean(planId) && !isCustomer,
     queryKey: ["corrective-action-workspace", "documents", planId],
     queryFn: async () => {
-      if (!planId) throw new Error("Chưa chọn kế hoạch đánh giá");
+      if (!planId) throw new Error(t("Chưa chọn kế hoạch đánh giá"));
       return (await api.get<AuditDocumentPreview>(`/audit-documents/plan/${planId}`)).data;
     },
   });
@@ -403,8 +406,8 @@ export default function CorrectiveActionWorkspaceModal({
 
   const createResponseMutation = useMutation({
     mutationFn: async (values: CorrectiveActionFormValues) => {
-      if (page && !page.data.allowed_actions.respond) throw new Error("Thao tác không còn khả dụng. Vui lòng tải lại.");
-      if (!responseFinding) throw new Error("Chưa chọn điểm không phù hợp");
+      if (page && !page.data.allowed_actions.respond) throw new Error(t("Thao tác không còn khả dụng. Vui lòng tải lại."));
+      if (!responseFinding) throw new Error(t("Chưa chọn điểm không phù hợp"));
       const customerRole = normalizedRoles.includes("customer");
       const endpoint = customerRole
         ? `/audit-findings/${responseFinding.id}/corrective-actions`
@@ -423,7 +426,7 @@ export default function CorrectiveActionWorkspaceModal({
       ).data;
     },
     onSuccess: async (action) => {
-      message.success(`Đã lưu phản hồi CAP phiên bản ${action.version_no}.`);
+      message.success(`${t("Đã lưu phản hồi CAP phiên bản")} ${action.version_no}.`);
       setResponseFinding(null);
       responseForm.resetFields();
       await refresh();
@@ -433,9 +436,9 @@ export default function CorrectiveActionWorkspaceModal({
 
   const uploadEvidenceMutation = useMutation({
     mutationFn: async () => {
-      if (page && !page.data.allowed_actions.upload_evidence) throw new Error("Không có quyền tải bằng chứng.");
+      if (page && !page.data.allowed_actions.upload_evidence) throw new Error(t("Không có quyền tải bằng chứng."));
       const rawFile = evidenceFiles[0]?.originFileObj;
-      if (!evidenceTarget || !rawFile) throw new Error("Chưa chọn tệp bằng chứng");
+      if (!evidenceTarget || !rawFile) throw new Error(t("Chưa chọn tệp bằng chứng"));
       const formData = new FormData();
       formData.append("file", rawFile);
       formData.append(
@@ -462,7 +465,7 @@ export default function CorrectiveActionWorkspaceModal({
       ).data;
     },
     onSuccess: async () => {
-      message.success("Đã tải bằng chứng hành động khắc phục.");
+      message.success(t("Đã tải bằng chứng hành động khắc phục."));
       setEvidenceTarget(null);
       setEvidenceFiles([]);
       await refresh();
@@ -472,8 +475,8 @@ export default function CorrectiveActionWorkspaceModal({
 
   const reviewMutation = useMutation({
     mutationFn: async (values: ReviewFormValues) => {
-      if (page && !page.data.allowed_actions.review) throw new Error("Không có quyền thẩm xét CAP.");
-      if (!reviewTarget) throw new Error("Chưa chọn phản hồi để xem xét");
+      if (page && !page.data.allowed_actions.review) throw new Error(t("Không có quyền thẩm xét CAP."));
+      if (!reviewTarget) throw new Error(t("Chưa chọn phản hồi để xem xét"));
       return (
         await api.patch(
           `/audit-findings/${reviewTarget.finding.id}/corrective-actions/${reviewTarget.action.id}/review`,
@@ -485,7 +488,7 @@ export default function CorrectiveActionWorkspaceModal({
       ).data;
     },
     onSuccess: async () => {
-      message.success("Đã ghi nhận kết quả xem xét CAP.");
+      message.success(t("Đã ghi nhận kết quả xem xét CAP."));
       setReviewTarget(null);
       reviewForm.resetFields();
       await refresh();
@@ -495,8 +498,8 @@ export default function CorrectiveActionWorkspaceModal({
 
   const closeMutation = useMutation({
     mutationFn: async (values: CloseFormValues) => {
-      if (page && !page.data.allowed_actions.close) throw new Error("Không có quyền đóng NC.");
-      if (!closeFinding) throw new Error("Chưa chọn NC cần đóng");
+      if (page && !page.data.allowed_actions.close) throw new Error(t("Không có quyền đóng NC."));
+      if (!closeFinding) throw new Error(t("Chưa chọn NC cần đóng"));
       return (
         await api.patch(`/audit-findings/${closeFinding.id}/close`, {
           close_comment: values.close_comment?.trim() || undefined,
@@ -504,7 +507,7 @@ export default function CorrectiveActionWorkspaceModal({
       ).data;
     },
     onSuccess: async () => {
-      message.success("Đã đóng điểm không phù hợp.");
+      message.success(t("Đã đóng điểm không phù hợp."));
       setCloseFinding(null);
       closeForm.resetFields();
       await refresh();
@@ -520,7 +523,7 @@ export default function CorrectiveActionWorkspaceModal({
       findingId: string;
       format: "docx" | "pdf";
     }) => {
-      if (!planId) throw new Error("Chưa chọn kế hoạch đánh giá");
+      if (!planId) throw new Error(t("Chưa chọn kế hoạch đánh giá"));
       return (
         await api.post<GeneratedDocumentResponse>(
           `/audit-documents/plan/${planId}/generate`,
@@ -537,7 +540,7 @@ export default function CorrectiveActionWorkspaceModal({
       ).data;
     },
     onSuccess: async (result) => {
-      message.success(`Đã sinh ${result.form_code} ${result.format === "pdf" ? "PDF" : "Word"}.`);
+      message.success(`${t("Đã sinh")} ${result.form_code} ${result.format === "pdf" ? "PDF" : "Word"}.`);
       await refresh();
       await downloadFile(result.document);
     },
@@ -572,7 +575,7 @@ export default function CorrectiveActionWorkspaceModal({
 
   const openReview = (finding: AuditFindingDetail, action: CorrectiveActionVersion) => {
     reviewForm.setFieldsValue({
-      review_result: "accepted",
+      review_result: undefined,
       review_comment: action.review_comment ?? "",
     });
     setReviewTarget({ finding, action });
@@ -582,7 +585,7 @@ export default function CorrectiveActionWorkspaceModal({
     const actions = [...finding.corrective_actions].sort((left, right) => left.version_no - right.version_no);
     const latestActionId = finding.corrective_actions[0]?.id;
     if (!actions.length) {
-      return <Empty description="Khách hàng chưa gửi phản hồi hành động khắc phục" image={Empty.PRESENTED_IMAGE_SIMPLE} />;
+      return <Empty description={t("Khách hàng chưa gửi phản hồi hành động khắc phục")} image={Empty.PRESENTED_IMAGE_SIMPLE} />;
     }
     return (
       <Timeline
@@ -593,24 +596,24 @@ export default function CorrectiveActionWorkspaceModal({
               size="small"
               title={(
                 <Space wrap>
-                  <strong>CAP phiên bản {action.version_no}</strong>
-                  <Tag color={statusColor(action.status)}>{statusLabel(action.status)}</Tag>
+                  <strong>{t("CAP phiên bản")}{action.version_no}</strong>
+                  <Tag color={statusColor(action.status)}>{displayLabel(statusLabel(action.status))}</Tag>
                 </Space>
               )}
             >
               <Descriptions column={1} size="small">
-                <Descriptions.Item label="Nguyên nhân gốc rễ">{action.root_cause}</Descriptions.Item>
-                <Descriptions.Item label="Sửa chữa tức thời">{action.correction}</Descriptions.Item>
-                <Descriptions.Item label="Hành động khắc phục">{action.corrective_action_plan}</Descriptions.Item>
-                <Descriptions.Item label="Người phụ trách">{action.responsible_person || "—"}</Descriptions.Item>
-                <Descriptions.Item label="Ngày dự kiến hoàn thành">{formatDate(action.target_date)}</Descriptions.Item>
-                <Descriptions.Item label="Người gửi">{displayUser(action.submitted_by_user)}</Descriptions.Item>
-                <Descriptions.Item label="Thời điểm gửi">{formatDate(action.submitted_at, true)}</Descriptions.Item>
+                <Descriptions.Item label={t("Nguyên nhân gốc rễ")}>{action.root_cause}</Descriptions.Item>
+                <Descriptions.Item label={t("Sửa chữa tức thời")}>{action.correction}</Descriptions.Item>
+                <Descriptions.Item label={t("Hành động khắc phục")}>{action.corrective_action_plan}</Descriptions.Item>
+                <Descriptions.Item label={t("Người phụ trách")}>{action.responsible_person || "—"}</Descriptions.Item>
+                <Descriptions.Item label={t("Ngày dự kiến hoàn thành")}>{formatDate(action.target_date)}</Descriptions.Item>
+                <Descriptions.Item label={t("Người gửi")}>{displayUser(action.submitted_by_user)}</Descriptions.Item>
+                <Descriptions.Item label={t("Thời điểm gửi")}>{formatDate(action.submitted_at, true)}</Descriptions.Item>
                 {action.reviewed_at ? (
-                  <Descriptions.Item label="Kết quả xem xét">
+                  <Descriptions.Item label={t("Kết quả xem xét")}>
                     <Space wrap>
-                      <Tag color={statusColor(action.status)}>{statusLabel(action.status)}</Tag>
-                      <span>{action.review_comment || "Không có nhận xét"}</span>
+                      <Tag color={statusColor(action.status)}>{displayLabel(statusLabel(action.status))}</Tag>
+                      <span>{action.review_comment || t("Không có nhận xét")}</span>
                       <Text type="secondary">· {displayUser(action.reviewed_by_user)} · {formatDate(action.reviewed_at, true)}</Text>
                     </Space>
                   </Descriptions.Item>
@@ -618,28 +621,28 @@ export default function CorrectiveActionWorkspaceModal({
               </Descriptions>
 
               <div style={{ marginTop: 12 }}>
-                <Text strong>Bằng chứng thực hiện</Text>
+                <Text strong>{t("Bằng chứng thực hiện")}</Text>
                 {action.evidence_files?.length ? (
                   <div className="cmp-cap-evidence-list">
                     {action.evidence_files.map((file) => (
                       <div className="cmp-cap-evidence-row" key={file.id}>
                         <div className="cmp-cap-evidence-copy">
                           <Text strong>{file.original_name}</Text>
-                          <Text type="secondary">Phiên bản {file.version_no ?? 1} · {formatDate(file.created_at, true)}</Text>
+                          <Text type="secondary">{t("Phiên bản")}{file.version_no ?? 1} · {formatDate(file.created_at, true)}</Text>
                         </div>
                         <Button
-                          aria-label={`Tải xuống ${file.original_name}`}
+                          aria-label={`${t("Tải xuống")} ${file.original_name}`}
                           icon={<DownloadOutlined />}
                           onClick={() => void downloadFile(file)}
                           size="small"
-                          title="Tải xuống"
+                          title={t("Tải xuống")}
                           type="text"
                         />
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <Alert title="Chưa có tệp bằng chứng" showIcon type="warning" />
+                  <Alert title={t("Chưa có tệp bằng chứng")} showIcon type="warning" />
                 )}
               </div>
 
@@ -659,18 +662,16 @@ export default function CorrectiveActionWorkspaceModal({
                     }}
                     size="small"
                   >
-                    Tải bằng chứng
-                  </Button>
+                    {t("Tải bằng chứng")}</Button>
                 ) : null}
-                {canReview && normalize(finding.status) !== "closed" && normalize(action.status) === "submitted" ? (
+                {canReview && normalize(finding.status) === "response_submitted" && actions.at(-1)?.id === action.id && normalize(action.status) === "submitted" ? (
                   <Button
                     icon={<SafetyCertificateOutlined />}
                     onClick={() => openReview(finding, action)}
                     size="small"
                     type="primary"
                   >
-                    Xem xét CAP
-                  </Button>
+                    {t("Xem xét CAP")}</Button>
                 ) : null}
               </Space>
             </Card>
@@ -684,48 +685,48 @@ export default function CorrectiveActionWorkspaceModal({
     <Skeleton active paragraph={{ rows: 14 }} />
   ) : workspaceError ? (
     <Alert
-      action={<Button icon={<ReloadOutlined />} onClick={() => void refresh()}>Thử lại</Button>}
+      action={<Button icon={<ReloadOutlined />} onClick={() => void refresh()}>{t("Thử lại")}</Button>}
       description={getErrorMessage(workspaceError)}
       showIcon
-      title="Không tải được không gian NC/CAP"
+      title={t("Không tải được không gian NC/CAP")}
       type="error"
     />
   ) : !allNc.length ? (
-    <Empty description="Cuộc đánh giá không có NC nhẹ hoặc NC nặng">
+    <Empty description={t("Cuộc đánh giá không có NC nhẹ hoặc NC nặng")}>
       <Alert
-        description="Điểm phù hợp, quan sát và OFI không yêu cầu hành động khắc phục nên không hiển thị tại đây."
+        description={t("Điểm phù hợp, quan sát và OFI không yêu cầu hành động khắc phục nên không hiển thị tại đây.")}
         showIcon
-        title="Không áp dụng F.10"
+        title={t("Không áp dụng F.10")}
         type="success"
       />
     </Empty>
   ) : (
     <Space orientation="vertical" size={16} style={{ width: "100%" }}>
       <div className="cmp-cap-summary-grid">
-        <Card size="small"><Statistic title="Tổng NC" value={summary.total} /></Card>
-        <Card size="small"><Statistic title="Đang xử lý" value={summary.open} /></Card>
-        <Card size="small"><Statistic title="Chờ xem xét" value={summary.waitingReview} /></Card>
-        <Card size="small"><Statistic title="Quá hạn" value={summary.overdue} styles={{ content: summary.overdue ? { color: "#cf1322" } : undefined }} /></Card>
-        <Card size="small"><Statistic title="Đã đóng" value={summary.closed} /></Card>
+        <Card size="small"><Statistic title={t("Tổng NC")} value={summary.total} /></Card>
+        <Card size="small"><Statistic title={t("Đang xử lý")} value={summary.open} /></Card>
+        <Card size="small"><Statistic title={t("Chờ xem xét")} value={summary.waitingReview} /></Card>
+        <Card size="small"><Statistic title={t("Quá hạn")} value={summary.overdue} styles={{ content: summary.overdue ? { color: "#cf1322" } : undefined }} /></Card>
+        <Card size="small"><Statistic title={t("Đã đóng")} value={summary.closed} /></Card>
       </div>
 
       <Card size="small">
         <Space orientation="vertical" size={8} style={{ width: "100%" }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
             <div>
-              <Title level={5} style={{ margin: 0 }}>Tiến độ xử lý NC/CAP</Title>
+              <Title level={5} style={{ margin: 0 }}>{t("Tiến độ xử lý NC/CAP")}</Title>
               <Text type="secondary">
                 {isCustomer
-                  ? "Khách hàng nhập CAP và tải bằng chứng cho từng NC. Việc xem xét/đóng NC do đoàn đánh giá thực hiện."
-                  : "Chỉ chuyển thẩm xét kỹ thuật khi báo cáo đã nộp và toàn bộ NC bắt buộc đã đóng."}
+                  ? t("Khách hàng nhập CAP và tải bằng chứng cho từng NC. Việc xem xét/đóng NC do đoàn đánh giá thực hiện.")
+                  : t("Chỉ chuyển thẩm xét kỹ thuật khi báo cáo đã nộp và toàn bộ NC bắt buộc đã đóng.")}
               </Text>
             </div>
             <Segmented<FilterKey>
               onChange={setFilter}
               options={[
-                { label: `Đang xử lý (${summary.open})`, value: "open" },
-                { label: `Đã đóng (${summary.closed})`, value: "closed" },
-                { label: `Tất cả (${summary.total})`, value: "all" },
+                { label: `${t("Đang xử lý")} (${summary.open})`, value: "open" },
+                { label: `${t("Đã đóng")} (${summary.closed})`, value: "closed" },
+                { label: `${t("Tất cả")} (${summary.total})`, value: "all" },
               ]}
               value={filter}
             />
@@ -754,27 +755,27 @@ export default function CorrectiveActionWorkspaceModal({
               <div className="cmp-cap-finding-heading">
                 <Space wrap>
                   <strong>{finding.finding_code}</strong>
-                  {finding.id === initialFindingId ? <Tag color="blue">Công việc đang mở</Tag> : null}
+                  {finding.id === initialFindingId ? <Tag color="blue">{t("Công việc đang mở")}</Tag> : null}
                   <Tag color={normalize(finding.finding_type) === "major_nc" ? "red" : "orange"}>
-                    {ncTypeLabels[normalize(finding.finding_type)] ?? finding.finding_type}
+                    {displayLabel(ncTypeLabels[normalize(finding.finding_type)] ?? finding.finding_type)}
                   </Tag>
-                  <Tag color={statusColor(finding.status)}>{statusLabel(finding.status)}</Tag>
+                  <Tag color={statusColor(finding.status)}>{displayLabel(statusLabel(finding.status))}</Tag>
                   {finding.is_overdue && normalize(finding.status) !== "closed" ? (
-                    <Tag color="red" icon={<WarningOutlined />}>Quá hạn</Tag>
+                    <Tag color="red" icon={<WarningOutlined />}>{t("Quá hạn")}</Tag>
                   ) : null}
                 </Space>
-                <Text className="cmp-cap-finding-due" type="secondary">Hạn: {formatDate(finding.due_date)}</Text>
+                <Text className="cmp-cap-finding-due" type="secondary">{t("Hạn:")}{formatDate(finding.due_date)}</Text>
               </div>
             ),
             children: (
               <Space orientation="vertical" size={16} style={{ width: "100%" }}>
-                <Card size="small" title="Nội dung điểm không phù hợp">
+                <Card size="small" title={t("Nội dung điểm không phù hợp")}>
                   <Descriptions column={breakpoints.sm ? 2 : 1} size="small">
-                    <Descriptions.Item label="Điều khoản">{finding.clause || "—"}</Descriptions.Item>
-                    <Descriptions.Item label="Ngày phát hiện">{formatDate(finding.detected_date)}</Descriptions.Item>
-                    <Descriptions.Item label="Yêu cầu" span={breakpoints.sm ? 2 : 1}>{finding.requirement || "—"}</Descriptions.Item>
-                    <Descriptions.Item label="Mô tả NC" span={breakpoints.sm ? 2 : 1}>{finding.description}</Descriptions.Item>
-                    <Descriptions.Item label="Bằng chứng khách quan" span={breakpoints.sm ? 2 : 1}>{finding.objective_evidence}</Descriptions.Item>
+                    <Descriptions.Item label={t("Điều khoản")}>{finding.clause || "—"}</Descriptions.Item>
+                    <Descriptions.Item label={t("Ngày phát hiện")}>{formatDate(finding.detected_date)}</Descriptions.Item>
+                    <Descriptions.Item label={t("Yêu cầu")} span={breakpoints.sm ? 2 : 1}>{finding.requirement || "—"}</Descriptions.Item>
+                    <Descriptions.Item label={t("Mô tả NC")} span={breakpoints.sm ? 2 : 1}>{finding.description}</Descriptions.Item>
+                    <Descriptions.Item label={t("Bằng chứng khách quan")} span={breakpoints.sm ? 2 : 1}>{finding.objective_evidence}</Descriptions.Item>
                   </Descriptions>
                 </Card>
 
@@ -782,14 +783,13 @@ export default function CorrectiveActionWorkspaceModal({
                   <Space wrap>
                     {canSubmitResponse ? (
                       <Button icon={<FormOutlined />} onClick={() => openResponse(finding)} type="primary">
-                        {latest ? "Gửi phiên bản CAP mới" : "Nhập phản hồi khắc phục"}
+                        {latest ? t("Gửi phiên bản CAP mới") : t("Nhập phản hồi khắc phục")}
                       </Button>
                     ) : null}
-                    {onOpenFinding ? <Button onClick={() => onOpenFinding(finding.id)}>Mở trang HĐKP</Button> : null}
+                    {onOpenFinding ? <Button onClick={() => onOpenFinding(finding.id)}>{t("Mở trang HĐKP")}</Button> : null}
                     {canClose ? (
                       <Button icon={<CheckCircleOutlined />} onClick={() => setCloseFinding(finding)}>
-                        Đóng NC
-                      </Button>
+                        {t("Đóng NC")}</Button>
                     ) : null}
                   </Space>
                   {!isCustomer ? (
@@ -801,8 +801,7 @@ export default function CorrectiveActionWorkspaceModal({
                           && generateF10Mutation.variables?.format === "docx"}
                         onClick={() => generateF10Mutation.mutate({ findingId: finding.id, format: "docx" })}
                       >
-                        Xuất F.10 Word
-                      </Button>
+                        {t("Xuất F.10 Word")}</Button>
                       <Button
                         icon={<FilePdfOutlined />}
                         loading={generateF10Mutation.isPending
@@ -810,8 +809,7 @@ export default function CorrectiveActionWorkspaceModal({
                           && generateF10Mutation.variables?.format === "pdf"}
                         onClick={() => generateF10Mutation.mutate({ findingId: finding.id, format: "pdf" })}
                       >
-                        Xuất PDF
-                      </Button>
+                        {t("Xuất PDF")}</Button>
                     </Space>
                   ) : null}
                 </div>
@@ -828,12 +826,12 @@ export default function CorrectiveActionWorkspaceModal({
                       </Space>
                     )}
                     showIcon
-                    title={`F.10 hiện hành · ${currentF10.length} định dạng`}
+                    title={`${t("F.10 hiện hành")} · ${currentF10.length} ${t("định dạng")}`}
                     type="success"
                   />
                 ) : null}
 
-                <Card extra={<Tag>{finding.corrective_actions.length} phiên bản</Tag>} size="small" title={<Space><HistoryOutlined /> Lịch sử CAP và bằng chứng</Space>}>
+                <Card extra={<Tag>{finding.corrective_actions.length} {t("phiên bản")}</Tag>} size="small" title={<Space><HistoryOutlined /> {t("Lịch sử CAP và bằng chứng")}</Space>}>
                   {renderActionTimeline(finding)}
                 </Card>
               </Space>
@@ -868,8 +866,8 @@ export default function CorrectiveActionWorkspaceModal({
         open={open}
         title={(
           <div>
-            <span style={{ color: "#667085", display: "block", fontSize: 12, fontWeight: 500 }}>KHÔNG GIAN NC & HÀNH ĐỘNG KHẮC PHỤC</span>
-            <strong>{planData?.plan_code || "Đang tải kế hoạch..."}</strong>
+            <span style={{ color: "#667085", display: "block", fontSize: 12, fontWeight: 500 }}>{t("KHÔNG GIAN NC & HÀNH ĐỘNG KHẮC PHỤC")}</span>
+            <strong>{planData?.plan_code || t("Đang tải kế hoạch...")}</strong>
             {planData?.certification_projects?.certification_applications?.customers?.company_name ? (
               <Text style={{ display: "block" }} type="secondary">
                 {planData.certification_projects.certification_applications.customers.company_name}
@@ -885,18 +883,18 @@ export default function CorrectiveActionWorkspaceModal({
       <ResponseContainer
         page={Boolean(page)}
         className="cmp-cap-response-modal"
-        cancelText="Hủy"
+        cancelText={t("Hủy")}
         destroyOnHidden
         mask={{ closable: false }}
         okButtonProps={{ loading: createResponseMutation.isPending }}
-        okText="Lưu và gửi phản hồi"
+        okText={t("Lưu và gửi phản hồi")}
         onCancel={() => {
           setResponseFinding(null);
           responseForm.resetFields();
         }}
         onOk={() => responseForm.submit()}
         open={Boolean(responseFinding) && (!page || (page.section === "response" && !page.versionId))}
-        title={`Phản hồi CAP · ${responseFinding?.finding_code ?? ""}`}
+        title={`${t("Phản hồi CAP")} · ${responseFinding?.finding_code ?? ""}`}
         width={820}
       >
         <Form<CorrectiveActionFormValues>
@@ -905,48 +903,48 @@ export default function CorrectiveActionWorkspaceModal({
           onFinish={(values) => createResponseMutation.mutate(values)}
         >
           <Alert
-            description="Mỗi lần gửi tạo một phiên bản mới. Phiên bản cũ được giữ nguyên để truy xuất."
+            description={t("Mỗi lần gửi tạo một phiên bản mới. Phiên bản cũ được giữ nguyên để truy xuất.")}
             showIcon
             style={{ marginBottom: 16 }}
-            title="Phân tích nguyên nhân và hành động khắc phục"
+            title={t("Phân tích nguyên nhân và hành động khắc phục")}
             type="info"
           />
-          <Form.Item name="root_cause" label="Nguyên nhân gốc rễ" rules={[{ required: true, message: "Nhập nguyên nhân gốc rễ" }]}>
+          <Form.Item name="root_cause" label={t("Nguyên nhân gốc rễ")} rules={[{ required: true, message: t("Nhập nguyên nhân gốc rễ") }]}>
             <Input.TextArea rows={4} />
           </Form.Item>
-          <Form.Item name="correction" label="Hành động sửa chữa tức thời" rules={[{ required: true, message: "Nhập hành động sửa chữa tức thời" }]}>
+          <Form.Item name="correction" label={t("Hành động sửa chữa tức thời")} rules={[{ required: true, message: t("Nhập hành động sửa chữa tức thời") }]}>
             <Input.TextArea rows={3} />
           </Form.Item>
-          <Form.Item name="corrective_action_plan" label="Kế hoạch hành động khắc phục" rules={[{ required: true, message: "Nhập kế hoạch hành động khắc phục" }]}>
+          <Form.Item name="corrective_action_plan" label={t("Kế hoạch hành động khắc phục")} rules={[{ required: true, message: t("Nhập kế hoạch hành động khắc phục") }]}>
             <Input.TextArea rows={4} />
           </Form.Item>
           <div className="cmp-cap-response-grid">
-            <Form.Item name="responsible_person" label="Người phụ trách">
+            <Form.Item name="responsible_person" label={t("Người phụ trách")}>
               <Input />
             </Form.Item>
-            <Form.Item name="target_date" label="Ngày dự kiến hoàn thành">
+            <Form.Item name="target_date" label={t("Ngày dự kiến hoàn thành")}>
               <DatePicker format="DD/MM/YYYY" style={{ width: "100%" }} />
             </Form.Item>
           </div>
-          <Form.Item name="customer_comment" label="Ghi chú của khách hàng/người nhập">
+          <Form.Item name="customer_comment" label={t("Ghi chú của khách hàng/người nhập")}>
             <Input.TextArea rows={2} />
           </Form.Item>
         </Form>
       </ResponseContainer>
 
       <Modal
-        cancelText="Hủy"
+        cancelText={t("Hủy")}
         destroyOnHidden
         mask={{ closable: false }}
         okButtonProps={{ loading: uploadEvidenceMutation.isPending }}
-        okText="Tải bằng chứng"
+        okText={t("Tải bằng chứng")}
         onCancel={() => {
           setEvidenceTarget(null);
           setEvidenceFiles([]);
         }}
         onOk={() => uploadEvidenceMutation.mutate()}
         open={Boolean(evidenceTarget)}
-        title={`Bằng chứng CAP · ${evidenceTarget?.finding.finding_code ?? ""}`}
+        title={`${t("Bằng chứng CAP")} · ${evidenceTarget?.finding.finding_code ?? ""}`}
       >
         <Upload.Dragger
           accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
@@ -956,24 +954,24 @@ export default function CorrectiveActionWorkspaceModal({
           onChange={({ fileList }) => setEvidenceFiles(fileList.slice(-1))}
         >
           <p className="ant-upload-drag-icon"><InboxOutlined /></p>
-          <p className="ant-upload-text">Chọn hoặc kéo tệp bằng chứng vào đây</p>
-          <p className="ant-upload-hint">PDF, Word, JPG hoặc PNG; tối đa 20 MB.</p>
+          <p className="ant-upload-text">{t("Chọn hoặc kéo tệp bằng chứng vào đây")}</p>
+          <p className="ant-upload-hint">{t("PDF, Word, JPG hoặc PNG; tối đa 20 MB.")}</p>
         </Upload.Dragger>
       </Modal>
 
       <Modal
-        cancelText="Hủy"
+        cancelText={t("Hủy")}
         destroyOnHidden
         mask={{ closable: false }}
         okButtonProps={{ loading: reviewMutation.isPending }}
-        okText="Ghi nhận kết quả"
+        okText={t("Ghi nhận kết quả")}
         onCancel={() => {
           setReviewTarget(null);
           reviewForm.resetFields();
         }}
         onOk={() => reviewForm.submit()}
         open={Boolean(reviewTarget)}
-        title={`Xem xét CAP · ${reviewTarget?.finding.finding_code ?? ""}`}
+        title={`${t("Xem xét CAP")} · ${reviewTarget?.finding.finding_code ?? ""}`}
         width={680}
       >
         <Form<ReviewFormValues>
@@ -983,50 +981,50 @@ export default function CorrectiveActionWorkspaceModal({
         >
           {!reviewTarget?.action.evidence_files?.length ? (
             <Alert
-              description="Backend sẽ không cho chấp nhận CAP khi chưa có bằng chứng thực hiện."
+              description={t("Backend sẽ không cho chấp nhận CAP khi chưa có bằng chứng thực hiện.")}
               showIcon
               style={{ marginBottom: 16 }}
-              title="Chưa có bằng chứng"
+              title={t("Chưa có bằng chứng")}
               type="warning"
             />
           ) : null}
-          <Form.Item name="review_result" label="Kết quả xem xét" rules={[{ required: true }]}>
+          <Form.Item name="review_result" label={t("Kết quả xem xét")} rules={[{ required: true, message: t("Chọn kết quả xem xét") }]}>
             <Select
               options={[
-                { label: "Chấp nhận hành động khắc phục", value: "accepted" },
-                { label: "Yêu cầu bổ sung/chỉnh sửa", value: "revision_required" },
+                { label: t("Chấp nhận hành động khắc phục"), value: "accepted", disabled: !reviewTarget?.action.evidence_files?.length },
+                { label: t("Yêu cầu bổ sung/chỉnh sửa"), value: "revision_required" },
               ]}
             />
           </Form.Item>
-          <Form.Item name="review_comment" label="Nhận xét xem xét" rules={[{ required: true, message: "Nhập nhận xét xem xét" }]}>
+          <Form.Item name="review_comment" label={t("Nhận xét xem xét")} rules={[{ required: true, message: t("Nhập nhận xét xem xét") }]}>
             <Input.TextArea rows={4} />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
-        cancelText="Hủy"
+        cancelText={t("Hủy")}
         destroyOnHidden
         mask={{ closable: false }}
         okButtonProps={{ loading: closeMutation.isPending }}
-        okText="Đóng NC"
+        okText={t("Đóng NC")}
         onCancel={() => {
           setCloseFinding(null);
           closeForm.resetFields();
         }}
         onOk={() => closeForm.submit()}
         open={Boolean(closeFinding)}
-        title={`Đóng điểm không phù hợp · ${closeFinding?.finding_code ?? ""}`}
+        title={`${t("Đóng điểm không phù hợp")} · ${closeFinding?.finding_code ?? ""}`}
       >
         <Alert
-          description="Sau khi đóng, NC được khóa. Khi toàn bộ NC đã đóng và báo cáo đã nộp, hồ sơ sẽ chuyển sang trạng thái sẵn sàng thẩm xét."
+          description={t("Sau khi đóng, NC được khóa. Khi toàn bộ NC đã đóng và báo cáo đã nộp, hồ sơ sẽ chuyển sang trạng thái sẵn sàng thẩm xét.")}
           showIcon
           style={{ marginBottom: 16 }}
-          title="Xác nhận đóng NC"
+          title={t("Xác nhận đóng NC")}
           type="success"
         />
         <Form<CloseFormValues> form={closeForm} layout="vertical" onFinish={(values) => closeMutation.mutate(values)}>
-          <Form.Item name="close_comment" label="Nhận xét khi đóng NC">
+          <Form.Item name="close_comment" label={t("Nhận xét khi đóng NC")}>
             <Input.TextArea rows={4} />
           </Form.Item>
         </Form>
