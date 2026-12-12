@@ -50,7 +50,7 @@ import type { Dayjs } from "dayjs";
 import dayjs from "dayjs";
 import { useLanguage } from "../lib/ui-language";
 import { businessDate } from "./ApplicationRecord";
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useRef, useState } from "react";
 
 import { api, getErrorMessage } from "../lib/api";
 import { documentRequestFromFile, openDocumentFile } from "../lib/document-file-client";
@@ -687,16 +687,16 @@ function formatDateRange(start?: string | null, end?: string | null) {
   return `${formatDate(start)} – ${formatDate(end)}`;
 }
 
-function profileStatusTag(value?: string | null) {
+function profileStatusTag(value?: string | null,translate=(s:string)=>s) {
   const key = normalize(value || "DRAFT");
-  return <Tag color={approvalColors[key] ?? "default"}>{approvalLabels[key] ?? key}</Tag>;
+  return <Tag color={approvalColors[key] ?? "default"}>{translate(approvalLabels[key] ?? key)}</Tag>;
 }
 
-function activityStatusTag(value?: string | null) {
+function activityStatusTag(value?: string | null,translate=(s:string)=>s) {
   const active = (value ?? "active").toLowerCase() === "active";
   return (
     <Tag color={active ? "green" : "default"} icon={active ? <CheckCircleOutlined /> : <StopOutlined />}>
-      {active ? "Đang hoạt động" : "Ngừng hoạt động"}
+      {translate(active ? "Đang hoạt động" : "Ngừng hoạt động")}
     </Tag>
   );
 }
@@ -1236,7 +1236,13 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
   const [activeExpertTab, setActiveExpertTab] = useState("profile");
   const [competencyCardPagination, setCompetencyCardPagination] = useState<{ expertId: string | null; page: number }>({ expertId: null, page: 1 });
   const [detailCardPagination, setDetailCardPagination] = useState<{ expertId: string | null; tab: string; page: number }>({ expertId: null, tab: "", page: 1 });
+  const returnFocus = useRef<HTMLElement|null>(null);
+  const [nameOrder,setNameOrder]=useState<"ascend"|"descend"|null>(null);
   const openExpertProfile = (expertId: string | null) => {
+    if (expertId && document.activeElement instanceof HTMLElement && document.activeElement.closest(".expert-list-card")) {
+      returnFocus.current=document.activeElement;
+    }
+    if (!expertId) requestAnimationFrame(()=>returnFocus.current?.focus());
     setSelectedExpertId(expertId);
     setP08Open(false);
     setActiveExpertTab("profile");
@@ -1748,9 +1754,9 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
     setCertificateModalOpen(true);
   };
 
-  const expertColumns = useMemo<TableColumnsType<ExpertListItem>>(() => [
+  const expertColumns: TableColumnsType<ExpertListItem> = [
     {
-      title: "Chuyên gia & tài khoản",
+      title: t("Chuyên gia & tài khoản"), sorter:true,sortOrder:nameOrder,
       key: "expert",
       render: (_, record) => (
         <button className="expert-name-button" onClick={() => openExpertProfile(record.id)} type="button">
@@ -1759,31 +1765,31 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
             <strong>{record.full_name}</strong>
             <small>
               {record.employee_code ? `${record.employee_code} · ` : ""}
-              {record.user_account?.username || "Chưa liên kết tài khoản"}
+              {record.user_account?.username || t("Chưa liên kết tài khoản")}
             </small>
-            <small>{record.email || record.phone || "Chưa có thông tin liên hệ"}</small>
+            <small>{record.email || record.phone || t("Chưa có thông tin liên hệ")}</small>
           </span>
         </button>
       ),
     },
     {
-      title: "Phê duyệt hồ sơ",
+      title: t("Phê duyệt hồ sơ"),
       key: "profile_status",
       width: 160,
       render: (_, record) => (
         <Space direction="vertical" size={4}>
-          {profileStatusTag(record.profile_status)}
-          {activityStatusTag(record.status)}
+          {profileStatusTag(record.profile_status,label)}
+          {activityStatusTag(record.status,label)}
         </Space>
       ),
     },
     {
-      title: "Chương trình & mã lĩnh vực",
+      title: t("Chương trình & mã lĩnh vực"),
       key: "competencies",
       width: 310,
       render: (_, record) => (
         <div className="expert-summary-cell">
-          <strong>{record.competency_summary?.programs ?? 0} chương trình · {record.competency_summary?.approved ?? 0} phạm vi đã duyệt</strong>
+          <strong>{record.competency_summary?.programs ?? 0} {t("chương trình")} · {record.competency_summary?.approved ?? 0} {t("phạm vi đã duyệt")}</strong>
           <Space size={[4, 4]} wrap>
             {(record.competency_summary?.industry_codes ?? []).slice(0, 4).map((code) => <Tag key={code}>{code}</Tag>)}
             {(record.competency_summary?.industry_codes?.length ?? 0) > 4 ? <Tag>+{(record.competency_summary?.industry_codes?.length ?? 0) - 4}</Tag> : null}
@@ -1792,13 +1798,13 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
       ),
     },
     {
-      title: "Hồ sơ hoạt động",
+      title: t("Hồ sơ hoạt động"),
       key: "history",
       width: 190,
       render: (_, record) => (
         <div className="expert-summary-cell">
-          <strong>{record.audit_summary?.total ?? 0} cuộc đánh giá</strong>
-          <small>{record.certificate_summary?.total ?? 0} chứng chỉ · Gần nhất {formatDate(record.audit_summary?.last_audit_date)}</small>
+          <strong>{record.audit_summary?.total ?? 0} {t("cuộc đánh giá")}</strong>
+          <small>{record.certificate_summary?.total ?? 0} {t("chứng chỉ")} · {t("Gần nhất")} {businessDate(record.audit_summary?.last_audit_date,language)}</small>
         </div>
       ),
     },
@@ -1806,9 +1812,9 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
       title: "",
       key: "action",
       width: 80,
-      render: (_, record) => <Button onClick={() => openExpertProfile(record.id)}>Mở</Button>,
+      render: (_, record) => <Button onClick={() => openExpertProfile(record.id)}>{t("Mở")}</Button>,
     },
-  ], []);
+  ];
 
   const competencyActionNode = (record: ExpertCompetency) => (
     <Space wrap>
@@ -2405,6 +2411,8 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
     ].filter(Boolean).join(" ").toLocaleLowerCase("vi");
     return matchesStatus && (!normalizedExpertSearch || searchable.includes(normalizedExpertSearch));
   });
+  if (nameOrder) filteredExperts.sort((a,b)=>
+    a.full_name.localeCompare(b.full_name,language,{numeric:true}) * (nameOrder==="ascend"?1:-1));
   const expertPageCount = Math.max(1, Math.ceil(filteredExperts.length / 10));
   const visibleExpertPage = Math.min(expertPage, expertPageCount);
   const visibleExperts = filteredExperts.slice((visibleExpertPage - 1) * 10, visibleExpertPage * 10);
@@ -2418,56 +2426,54 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
 
   return (
     <div className="experts-screen">
+      <div className="expert-directory" hidden={!!selectedExpertId}>
       <div className="screen-heading-row">
         <div>
-          <Title level={3}>Chuyên gia & năng lực</Title>
-          <Text type="secondary">
-            Hồ sơ, phạm vi IAF và bằng chứng năng lực chuyên gia.
-          </Text>
+          <Title level={3}>{t("Chuyên gia & năng lực")}</Title>
         </div>
         <Space wrap>
-          <Button icon={<ReloadOutlined />} onClick={() => void refreshAll()}>Làm mới</Button>
+          <Button icon={<ReloadOutlined />} onClick={() => void refreshAll()}>{label("Làm mới")}</Button>
           {roles.some(role=>["ADMIN","COORDINATOR"].includes(role.toUpperCase())) ? <Button onClick={()=>setF11Open(true)}>Danh sách F.11</Button> : null}
           {canManage ? <><P08PlanFormsModal/><Button onClick={()=>setF04Open(true)}>Danh sách F.04</Button></> : null}
           {canCompare ? <Button icon={<TeamOutlined />} onClick={() => setRecommendationModalOpen(true)}>{t("Đối chiếu chuyên gia")}</Button> : null}
-          {canManage ? <Button icon={<UserAddOutlined />} onClick={openCreateProfile} type="primary">Thêm chuyên gia</Button> : null}
+          {canManage ? <Button icon={<UserAddOutlined />} onClick={openCreateProfile} type="primary">{label("Thêm chuyên gia")}</Button> : null}
         </Space>
       </div>
 
       <F11RegisterModal open={f11Open} onClose={()=>setF11Open(false)} />
       {canManage ? <F04DraftModal open={f04Open} onClose={()=>setF04Open(false)} /> : null}
       <div className="expert-kpi-grid">
-        <Card><Statistic prefix={<TeamOutlined />} title="Tổng chuyên gia" value={overviewQuery.data?.experts.total ?? 0} /></Card>
-        <Card><Statistic prefix={<SafetyCertificateOutlined />} title="Năng lực đã duyệt" value={overviewQuery.data?.competencies.approved ?? 0} /></Card>
-        <Card><Statistic prefix={<WarningOutlined />} title="Sắp hết hiệu lực" value={overviewQuery.data?.competencies.expiring_90_days ?? 0} /></Card>
-        <Card><Statistic prefix={<WarningOutlined />} title="Đánh giá năng lực quá hạn" value={overviewQuery.data?.competencies.review_overdue ?? 0} /></Card>
+        <Card><Statistic prefix={<TeamOutlined />} title={label("Tổng chuyên gia")} value={overviewQuery.data?.experts.total ?? 0} /></Card>
+        <Card><Statistic prefix={<SafetyCertificateOutlined />} title={label("Năng lực đã duyệt")} value={overviewQuery.data?.competencies.approved ?? 0} /></Card>
+        <Card><Statistic prefix={<WarningOutlined />} title={label("Sắp hết hiệu lực")} value={overviewQuery.data?.competencies.expiring_90_days ?? 0} /></Card>
+        <Card><Statistic prefix={<WarningOutlined />} title={label("Đánh giá năng lực quá hạn")} value={overviewQuery.data?.competencies.review_overdue ?? 0} /></Card>
       </div>
 
-      <Card className="expert-list-card" title="Danh sách chuyên gia">
-        <details><summary>Chỉ báo quản trị bổ sung</summary><Space wrap>
+      <Card className="expert-list-card" title={label("Danh sách chuyên gia")}>
+        <details><summary>{label("Chỉ báo quản trị bổ sung")}</summary><Space wrap>
           <Text>Năng lực đã hết hiệu lực: {overviewQuery.data?.competencies.expired ?? 0}</Text>
           <Text>Thiếu bằng chứng năng lực: {overviewQuery.data?.competencies.evidence_gaps ?? 0}</Text>
         </Space></details>
         <div className="expert-filter-bar">
-          <Input allowClear onChange={(event) => { setSearch(event.target.value); setExpertPage(1); }} placeholder="Tìm tên, mã chuyên gia, tài khoản, đơn vị..." prefix={<SearchOutlined />} value={search} />
+          <Input allowClear onChange={(event) => { setSearch(event.target.value); setExpertPage(1); }} placeholder={label("Tìm tên, mã chuyên gia, tài khoản, đơn vị...")} prefix={<SearchOutlined />} value={search} />
           <Select onChange={(value) => { setStatus(value); setExpertPage(1); }} options={[
-            { value: "all", label: "Tất cả trạng thái" },
-            { value: "active", label: "Đang hoạt động" },
-            { value: "inactive", label: "Ngừng hoạt động" },
+            { value: "all", label: label("Tất cả trạng thái") },
+            { value: "active", label: label("Đang hoạt động") },
+            { value: "inactive", label: label("Ngừng hoạt động") },
           ]} value={status} />
         </div>
         {useCompactExpertList ? (
           <>
             {expertsQuery.isLoading ? <Skeleton active paragraph={{ rows: 6 }} /> : visibleExperts.length ? (
-              <div aria-label="Danh sách chuyên gia" className="expert-mobile-list">
+              <div aria-label={label("Danh sách chuyên gia")} className="expert-mobile-list">
                 {visibleExperts.map((expert) => (
                   <article className="expert-mobile-card" key={expert.id}>
                     <div className="expert-mobile-card__heading">
                       <Avatar icon={<UserOutlined />} />
                       <div className="expert-mobile-card__identity">
                         <strong>{expert.full_name}</strong>
-                        <small>{expert.employee_code ? `${expert.employee_code} · ` : ""}{expert.user_account?.username || "Chưa liên kết tài khoản"}</small>
-                        <small>{expert.email || expert.phone || "Chưa có thông tin liên hệ"}</small>
+                        <small>{expert.employee_code ? `${expert.employee_code} · ` : ""}{expert.user_account?.username || label("Chưa liên kết tài khoản")}</small>
+                        <small>{expert.email || expert.phone || label("Chưa có thông tin liên hệ")}</small>
                       </div>
                     </div>
                     <div className="expert-mobile-card__status">
@@ -2511,110 +2517,121 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
             dataSource={filteredExperts}
             loading={expertsQuery.isLoading}
             locale={{ emptyText: <Empty description={expertEmptyDescription} /> }}
-            pagination={{ pageSize: 10, showTotal: (total) => `${total} chuyên gia` }}
+            onChange={(_,__,sorter,extra)=>{
+              if(extra.action==="sort"){
+                setNameOrder((Array.isArray(sorter)?sorter[0]:sorter)?.order??null);
+                setExpertPage(1);
+              }
+            }}
+            onRow={row=>({className:"clickable-project-row",onClick:event=>{
+              if(!(event.target as Element).closest("button,a,input")) openExpertProfile(row.id);
+            }})}
+            pagination={{ current:visibleExpertPage,onChange:setExpertPage,pageSize:10,showSizeChanger:false,showTotal:total=>String(total) }}
             rowKey="id"
             scroll={{ x: 990 }}
           />
         )}
       </Card>
 
-      <Drawer
-        destroyOnHidden
-        onClose={() => openExpertProfile(null)}
-        open={Boolean(selectedExpertId)}
-        title={selectedExpert ? (
-          <div className="expert-drawer-title">
-            <Avatar icon={<UserOutlined />} size={44} />
-            <span>
-              <strong>{selectedExpert.full_name}</strong>
-              <small>{selectedExpert.employee_code || "Chưa có mã chuyên gia"} · {selectedExpert.account?.username || "Chưa liên kết tài khoản"}</small>
-            </span>
+      </div>
+      {selectedExpertId && <section className="expert-record" aria-label={t("Hồ sơ chuyên gia")}
+        onKeyDown={e=>{
+          if(e.key==="Escape" && !e.defaultPrevented &&
+            !(e.target as Element).closest(".ant-select,.ant-popover,.ant-drawer,.ant-modal")) openExpertProfile(null);
+        }}>
+        <header>
+          <Button autoFocus aria-label={t("Trở về danh sách")} onClick={()=>openExpertProfile(null)}>←</Button>
+          <div className="expert-record-name">
+            <h2>{selectedExpert?.full_name || t("Hồ sơ chuyên gia")}</h2>
+            {selectedExpert && <span>{selectedExpert.employee_code || t("Chưa có mã chuyên gia")} · {selectedExpert.account?.username || t("Chưa gắn tài khoản")}</span>}
           </div>
-        ) : "Hồ sơ chuyên gia"}
-        width="min(1280px, 94vw)"
-      >
-        {detailQuery.isLoading ? <Skeleton active paragraph={{ rows: 12 }} /> : null}
-        {selectedExpert ? (
-          <div className="expert-detail-stack">
-            <div className="expert-detail-kpis">
-              <Card size="small"><Statistic title="Chương trình/phạm vi đã duyệt" value={selectedExpert.summary.approved_competencies} /></Card>
-              <Card size="small"><Statistic title="Cuộc đánh giá đã tham gia" value={selectedExpert.summary.audit_count} /></Card>
-              <Card size="small"><Statistic title="Chứng chỉ chuyên gia" value={selectedExpert.summary.certificate_count} /></Card>
+          {selectedExpert && <>
+            <div className="expert-status">
+              {profileStatusTag(selectedExpert.profile_status,label)}
+              {activityStatusTag(selectedExpert.status,label)}
+              {!selectedExpert.account && <Tag color="orange">{t("Chưa gắn tài khoản")}</Tag>}
             </div>
-
-            <Card size="small">
-              <div className="expert-profile-status-row">
-                <Space wrap>
-                  {profileStatusTag(selectedExpert.profile_status)}
-                  {activityStatusTag(selectedExpert.status)}
-                  {selectedExpert.account ? <Tag color="blue" icon={<LinkOutlined />}>Đã gắn tài khoản</Tag> : <Tag color="red">Chưa gắn tài khoản</Tag>}
-                </Space>
                 {canManage ? (
                   <Space>
-                    <Button icon={<EditOutlined />} onClick={openEditProfile}>Sửa hồ sơ</Button>
+                    <Button icon={<EditOutlined />} onClick={openEditProfile}>{label("Sửa hồ sơ")}</Button>
                     {normalize(selectedExpert.profile_status) !== "APPROVED" ? (
-                      <Popconfirm title="Phê duyệt hồ sơ chuyên gia này?" onConfirm={() => approveProfileMutation.mutate(selectedExpert.id)}>
-                        <Button type="primary">Phê duyệt chuyên gia</Button>
+                      <Popconfirm title={label("Phê duyệt hồ sơ chuyên gia này?")} onConfirm={() => approveProfileMutation.mutate(selectedExpert.id)}>
+                        <Button type="primary">{label("Phê duyệt chuyên gia")}</Button>
                       </Popconfirm>
                     ) : (
-                      <Popconfirm title="Tạm đình chỉ hồ sơ chuyên gia này?" onConfirm={() => suspendProfileMutation.mutate(selectedExpert.id)}>
-                        <Button danger>Đình chỉ</Button>
+                      <Popconfirm title={label("Tạm đình chỉ hồ sơ chuyên gia này?")} onConfirm={() => suspendProfileMutation.mutate(selectedExpert.id)}>
+                        <Button danger>{label("Đình chỉ")}</Button>
                       </Popconfirm>
                     )}
                   </Space>
                 ) : null}
-              </div>
-            </Card>
 
+          </>}
+        </header>
+        {detailQuery.isLoading && <Skeleton active paragraph={{rows:8}}/>}
+        {detailQuery.isError && <Alert type="error" message={getErrorMessage(detailQuery.error)}
+          action={<Button onClick={()=>detailQuery.refetch()}>{t("Thử lại")}</Button>}/>}
+        {selectedExpert && !detailQuery.isError && <div className="expert-detail-stack">
+            {selectedExpert.suspension_reason && <Alert type="warning" showIcon message={selectedExpert.suspension_reason}/>}
+            <div className="expert-facts">
+              {([
+                ["competencies",t("Phạm vi đã duyệt"),selectedExpert.summary.approved_competencies],
+                ["history",t("Nhật ký đánh giá"),selectedExpert.summary.audit_count],
+                ["certificates",label("Chứng chỉ"),selectedExpert.summary.certificate_count],
+              ] as const).map(([key,title,count])=>
+                <button key={key} type="button" aria-pressed={activeExpertTab===key} onClick={()=>setActiveExpertTab(key)}>
+                  {title} <b>{count}</b>
+                </button>)}
+            </div>
             <Select
-              aria-label="Mục hồ sơ chuyên gia"
+              aria-label={label("Mục hồ sơ chuyên gia")}
               className="expert-detail-mobile-select"
               virtual={false}
               showSearch={false}
               onChange={setActiveExpertTab}
               options={[
-                { value: "profile", label: "Hồ sơ cá nhân" },
-                { value: "competencies", label: `Chương trình & lĩnh vực (${selectedExpert.competencies.length})` },
-                { value: "work", label: `Kinh nghiệm công việc (${selectedExpert.work_experiences.length})` },
-                { value: "certificates", label: `Chứng chỉ (${selectedExpert.certificates.length})` },
-                { value: "development", label: "Đào tạo & giám sát" },
-                { value: "resource-governance", label: "Nguồn lực & độc lập" },
-                { value: "history", label: `Nhật ký đánh giá (${selectedExpert.audit_team_members.length})` },
+                { value: "profile", label: label("Hồ sơ cá nhân") },
+                { value: "competencies", label: `${label("Chương trình & lĩnh vực")} (${selectedExpert.competencies.length})` },
+                { value: "work", label: `${label("Kinh nghiệm công việc")} (${selectedExpert.work_experiences.length})` },
+                { value: "certificates", label: `${label("Chứng chỉ")} (${selectedExpert.certificates.length})` },
+                { value: "development", label: label("Đào tạo & giám sát") },
+                { value: "resource-governance", label: label("Nguồn lực & độc lập") },
+                { value: "history", label: `${label("Nhật ký đánh giá")} (${selectedExpert.audit_team_members.length})` },
               ]}
               value={activeExpertTab}
             />
             <Tabs activeKey={activeExpertTab} className="expert-detail-tabs" onChange={setActiveExpertTab} items={[
               {
                 key: "profile",
-                label: <span><IdcardOutlined /> Hồ sơ cá nhân</span>,
+                label: <span><IdcardOutlined /> {label("Hồ sơ cá nhân")}</span>,
                 children: (
                   <div className="expert-profile-grid">
-                    <Card title="Tài khoản và thông tin cá nhân">
-                      <Descriptions column={2} size="small">
-                        <Descriptions.Item label="Tài khoản">{selectedExpert.account?.username || "Chưa liên kết"}</Descriptions.Item>
-                        <Descriptions.Item label="Vai trò tài khoản">{selectedExpert.account?.roles?.join(", ") || "—"}</Descriptions.Item>
+                    <Card title={label("Tài khoản và thông tin cá nhân")}>
+                      <Descriptions column={breakpoints.md ? 2 : 1} size="small">
+                        <Descriptions.Item label={label("Tài khoản")}>{selectedExpert.account?.username || label("Chưa liên kết")}</Descriptions.Item>
+                        <Descriptions.Item label={label("Vai trò tài khoản")}>{selectedExpert.account?.roles?.map(role=>label(roleLabels[normalize(role)]??role)).join(", ") || "—"}</Descriptions.Item>
                         <Descriptions.Item label="Email">{selectedExpert.email || "—"}</Descriptions.Item>
-                        <Descriptions.Item label="Điện thoại">{selectedExpert.phone || "—"}</Descriptions.Item>
-                        <Descriptions.Item label="Ngày sinh">{formatDate(selectedExpert.date_of_birth)}</Descriptions.Item>
-                        <Descriptions.Item label="Giới tính">{selectedExpert.gender || "—"}</Descriptions.Item>
-                        <Descriptions.Item label="Địa chỉ" span={2}>{selectedExpert.address || "—"}</Descriptions.Item>
-                        <Descriptions.Item label="Loại nhân sự">{selectedExpert.employment_type === "internal" ? "Nội bộ" : selectedExpert.employment_type === "external" ? "Bên ngoài" : "—"}</Descriptions.Item>
-                        <Descriptions.Item label="Đơn vị công tác">{selectedExpert.organization || "—"}</Descriptions.Item>
-                        <Descriptions.Item label="Chức danh">{selectedExpert.job_title || "—"}</Descriptions.Item>
-                        <Descriptions.Item label="Trình độ">{selectedExpert.education_level || "—"}</Descriptions.Item>
-                        <Descriptions.Item label="Chuyên ngành" span={2}>{selectedExpert.specialization || "—"}</Descriptions.Item>
+                        <Descriptions.Item label={label("Điện thoại")}>{selectedExpert.phone || "—"}</Descriptions.Item>
+                        <Descriptions.Item label={label("Ngày sinh")}>{businessDate(selectedExpert.date_of_birth,language)}</Descriptions.Item>
+                        <Descriptions.Item label={label("Giới tính")}>{selectedExpert.gender || "—"}</Descriptions.Item>
+                        <Descriptions.Item label={label("Địa chỉ")} span={2}>{selectedExpert.address || "—"}</Descriptions.Item>
+                        <Descriptions.Item label={label("Loại nhân sự")}>{selectedExpert.employment_type === "internal" ? label("Nội bộ") : selectedExpert.employment_type === "external" ? label("Bên ngoài") : "—"}</Descriptions.Item>
+                        <Descriptions.Item label={label("Đơn vị công tác")}>{selectedExpert.organization || "—"}</Descriptions.Item>
+                        <Descriptions.Item label={label("Chức danh")}>{selectedExpert.job_title || "—"}</Descriptions.Item>
+                        <Descriptions.Item label={label("Trình độ")}>{selectedExpert.education_level || "—"}</Descriptions.Item>
+                        <Descriptions.Item label={label("Chuyên ngành")} span={2}>{selectedExpert.specialization || "—"}</Descriptions.Item>
                       </Descriptions>
                     </Card>
-                    <Card title="Tóm tắt hồ sơ chuyên môn">
+                    <Card title={label("Tóm tắt hồ sơ chuyên môn")}>
                       <Descriptions column={1} size="small">
-                        <Descriptions.Item label="Bằng cấp và đào tạo">{selectedExpert.education_summary || "—"}</Descriptions.Item>
-                        <Descriptions.Item label="Kinh nghiệm chuyên môn">{selectedExpert.experience_summary || "—"}</Descriptions.Item>
-                        <Descriptions.Item label="Ngày phê duyệt">{formatDate(selectedExpert.approved_at)}</Descriptions.Item>
-                        {selectedExpert.suspension_reason ? <Descriptions.Item label="Lý do đình chỉ">{selectedExpert.suspension_reason}</Descriptions.Item> : null}
+                        <Descriptions.Item label={label("Bằng cấp và đào tạo")}>{selectedExpert.education_summary || "—"}</Descriptions.Item>
+                        <Descriptions.Item label={label("Kinh nghiệm chuyên môn")}>{selectedExpert.experience_summary || "—"}</Descriptions.Item>
+                        <Descriptions.Item label={label("Ngày phê duyệt")}>{businessDate(selectedExpert.approved_at,language)}</Descriptions.Item>
+                        {selectedExpert.suspension_reason ? <Descriptions.Item label={label("Lý do đình chỉ")}>{selectedExpert.suspension_reason}</Descriptions.Item> : null}
                       </Descriptions>
                     </Card>
                     {canManage ? <F02CommitmentPanel key={selectedExpert.id} expertId={selectedExpert.id} subjectId={selectedExpert.account?.id} actorId={currentUserId} /> : null}
-                    {canManage ? <Card size="small" title="Quản lý nhân sự P.08"><Typography.Paragraph>Ma trận năng lực, phân công, đánh giá định kỳ và đối chiếu trước phê duyệt.</Typography.Paragraph>
+                    {canManage ? <Card size="small" title={label("Quản lý nhân sự P.08")}>
                       <Button onClick={()=>setP08Open(true)}>F.01 / F.06 / F.07 / F.10</Button>
                       {p08Open?<P08PersonnelGovernanceModal key={selectedExpert.id} expertId={selectedExpert.id} jobTitle={selectedExpert.job_title} scopes={selectedExpert.competencies} open={p08Open} onClose={()=>setP08Open(false)}/>:null}</Card>:null}
                   </div>
@@ -2622,7 +2639,7 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
               },
               {
                 key: "competencies",
-                label: <span><SafetyCertificateOutlined /> Chương trình & lĩnh vực ({selectedExpert.competencies.length})</span>,
+                label: <span><SafetyCertificateOutlined /> {label("Chương trình & lĩnh vực")} ({selectedExpert.competencies.length})</span>,
                 children: (
                   <Card
                     className="expert-competency-tab-card"
@@ -2663,7 +2680,7 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
               },
               {
                 key: "work",
-                label: <span><TeamOutlined /> Kinh nghiệm công việc ({selectedExpert.work_experiences.length})</span>,
+                label: <span><TeamOutlined /> {label("Kinh nghiệm công việc")} ({selectedExpert.work_experiences.length})</span>,
                 children: (
                   <Card className="expert-competency-tab-card" extra={canManage ? <Button icon={<PlusOutlined />} onClick={() => openWorkModal()} type="primary">Thêm kinh nghiệm</Button> : null} title="Lịch sử công việc và kinh nghiệm ngành">
                     <div className="expert-detail-responsive">
@@ -2675,7 +2692,7 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
               },
               {
                 key: "certificates",
-                label: <span><SafetyCertificateOutlined /> Chứng chỉ ({selectedExpert.certificates.length})</span>,
+                label: <span><SafetyCertificateOutlined /> {label("Chứng chỉ")} ({selectedExpert.certificates.length})</span>,
                 children: (
                   <Card className="expert-competency-tab-card" extra={canManage ? <Button icon={<PlusOutlined />} onClick={() => openCertificateModal()} type="primary">Thêm chứng chỉ</Button> : null} title="Bằng cấp, chứng chỉ đánh giá viên và chứng chỉ chuyên môn">
                     <div className="expert-detail-responsive">
@@ -2687,21 +2704,21 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
               },
               {
                 key: "development",
-                label: <span><AuditOutlined /> Đào tạo & giám sát</span>,
+                label: <span><AuditOutlined /> {label("Đào tạo & giám sát")}</span>,
                 children: (
                   <ExpertDevelopmentPanel expertId={selectedExpert.id} canManage={canManage} />
                 ),
               },
               {
                 key: "resource-governance",
-                label: <span><CalendarOutlined /> Nguồn lực & độc lập</span>,
+                label: <span><CalendarOutlined /> {label("Nguồn lực & độc lập")}</span>,
                 children: (
                   <ExpertResourceGovernancePanel expertId={selectedExpert.id} canManage={canManage} />
                 ),
               },
               {
                 key: "history",
-                label: <span><AuditOutlined /> Nhật ký đánh giá ({selectedExpert.audit_team_members.length})</span>,
+                label: <span><AuditOutlined /> {label("Nhật ký đánh giá")} ({selectedExpert.audit_team_members.length})</span>,
                 children: (
                   <Card className="expert-competency-tab-card" title="Các cuộc đánh giá chuyên gia đã tham gia">
                     <div className="expert-detail-responsive">
@@ -2712,9 +2729,8 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
                 ),
               },
             ]} />
-          </div>
-        ) : null}
-      </Drawer>
+        </div>}
+      </section>}
 
       <Drawer
         destroyOnHidden
@@ -2920,7 +2936,7 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
         ) : null}
       </Drawer>
 
-      <Modal
+      <Modal className="record-editor"
         confirmLoading={saveProfileMutation.isPending}
         okText={profileMode === "edit" ? "Lưu hồ sơ" : "Tạo hồ sơ"}
         onCancel={() => setProfileModalOpen(false)}
@@ -2985,7 +3001,7 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
         </Form>
       </Modal>
 
-      <Modal
+      <Modal className="record-editor"
         confirmLoading={addCompetencyEvidenceMutation.isPending}
         okText="Lưu bằng chứng"
         onCancel={() => {
@@ -3007,7 +3023,7 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
         </Form>
       </Modal>
 
-      <Modal
+      <Modal className="record-editor"
         confirmLoading={voidCompetencyEvidenceMutation.isPending}
         okButtonProps={{ danger: true }}
         okText="Vô hiệu bằng chứng"
@@ -3030,7 +3046,7 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
         </Form>
       </Modal>
 
-      <Modal
+      <Modal className="record-editor"
         confirmLoading={suspendCompetencyMutation.isPending}
         okButtonProps={{ danger: true }}
         okText="Đình chỉ năng lực"
@@ -3053,7 +3069,7 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
         </Form>
       </Modal>
 
-      <Modal
+      <Modal className="record-editor"
         confirmLoading={addCompetencyReviewMutation.isPending}
         okText="Lưu kết quả đánh giá"
         onCancel={() => {
@@ -3089,7 +3105,7 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
         </Form>
       </Modal>
 
-      <Modal
+      <Modal className="record-editor"
         confirmLoading={renewCompetencyMutation.isPending}
         okText="Gia hạn năng lực"
         onCancel={() => {
@@ -3117,7 +3133,7 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
         </Form>
       </Modal>
 
-      <Modal
+      <Modal className="record-editor"
         confirmLoading={reactivateCompetencyMutation.isPending}
         okText="Khôi phục năng lực"
         onCancel={() => {
@@ -3141,7 +3157,7 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
         </Form>
       </Modal>
 
-      <Modal
+      <Modal className="record-editor"
         confirmLoading={saveWorkMutation.isPending}
         okText={editingWorkId ? "Lưu thay đổi" : "Thêm kinh nghiệm"}
         onCancel={() => setWorkModalOpen(false)}
@@ -3163,7 +3179,7 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
         </Form>
       </Modal>
 
-      <Modal
+      <Modal className="record-editor"
         confirmLoading={saveCertificateMutation.isPending}
         okText={editingCertificateId ? "Lưu thay đổi" : "Thêm chứng chỉ"}
         onCancel={() => setCertificateModalOpen(false)}

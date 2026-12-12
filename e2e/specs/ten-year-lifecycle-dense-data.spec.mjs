@@ -247,3 +247,37 @@ test("global search opens the exact application outside the first page, read-onl
   await captureVisualBaseline(page, testInfo, "application-from-search", { fullPage: false });
   expect(api.writes).toEqual([]);
 });
+
+test("case cycle switch requests matching authority and resets activity", async ({page},info)=>{
+  const {DEV_CERTIFICATION_CASE_WORKSPACE: base} = await import("../../app/components/certification-case/dev-certification-case-fixture.ts");
+  const fixture = generateCmpDemo10YearFixture("full-10y");
+  const api = await installTenYearReadOnlyApi(page,fixture,session);
+  const id=fixture.projects[0].id;
+  const other={...base.cycles[0],key:"gs1",type:"surveillance1",label:"Giám sát lần 1",sequence_no:2,plan_ids:["plan-gs1"]};
+  const requests=[];
+  await page.route("**/certification-cases/*/workspace*",route=>{
+    const url=new URL(route.request().url());
+    requests.push(url.searchParams.get("cycle"));
+    const changed=url.searchParams.get("cycle")==="gs1";
+    const cycle=changed?other:base.cycles[0];
+    return route.fulfill({json:{
+      ...base,identity:{...base.identity,id,case_reference:fixture.projects[0].project_code},
+      cycles:[base.cycles[0],other],current_cycle:{key:cycle.key,label:cycle.label},
+      responsibility:{label:changed?"Điều phối GS1":"Điều phối ban đầu"},
+      next_action:changed?null:base.next_action,
+      recent_activity:{...base.recent_activity,items:changed?[]:base.recent_activity.items},
+    }});
+  });
+  await page.goto('/certifications/'+id);
+  await expect(page.locator('.cmp-case-operational-grid')).toContainText("Điều phối ban đầu");
+  await page.getByRole("button",{name:"Giám sát lần 1",exact:true}).click();
+  await expect(page.locator('.cmp-case-operational-grid')).toContainText("Điều phối GS1");
+  await expect(page.locator(".cmp-next-action-bar")).toHaveCount(0);
+  await expect(page).toHaveURL(/cycle=gs1/);
+  await page.getByRole('button',{name:"Hoạt động",exact:true}).click();
+  await expect(page.locator('[data-case-area=activity]')).toContainText("Chưa có hoạt động");
+  expect(requests).toContain("gs1");
+  expect(api.writes).toEqual([]);
+  await expectNoHorizontalOverflow(page);
+  await page.screenshot({path:info.outputPath("cycle-gs1.png"),animations:"disabled"});
+});

@@ -471,3 +471,20 @@
   .cmp-case-page p,
   .cmp-case-page dd { overflow-wrap: anywhere; }
 }
+
+/* Context, next action and drill-downs form one reading order. */
+.cmp-case-page .cmp-case-operational-context { padding: 14px 18px; gap: 12px; }
+.cmp-case-hero .cmp-next-action-bar { padding: 10px 16px; box-shadow: none; }
+.cmp-case-workspace .cmp-case-section { padding: 16px; }
+.cmp-case-workspace details > summary { cursor: pointer; color: #10597e; font-weight: 600; }
+.cmp-case-workspace .cmp-case-secondary-nav { position: sticky; top: 0; z-index: 4; background: white; }
+.case-progress-line { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.case-progress-line .ant-progress { flex: 1; min-width: 140px; }
+.case-task-cell { display: grid; gap: 4px; overflow-wrap: anywhere; }
+.case-task-cell button { border: 0; padding: 0; font: inherit; background: none; text-align: start; color: #115b8c; cursor: pointer; }
+.case-task-cell button:hover { text-decoration: underline; }
+.cmp-case-document-group .ant-list-item { flex-wrap: wrap; gap: 8px; overflow-wrap: anywhere; }
+@media(max-width:768px) {
+  .cmp-case-workspace .cmp-case-section,.cmp-case-page .cmp-case-operational-context { padding: 12px; }
+  .cmp-case-document-group .ant-list-item-action { margin: 0; }
+}

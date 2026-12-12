@@ -1,3 +1,5 @@
+import { useLanguage } from "../../lib/ui-language";
+import { certificationLabel } from "../ApplicationRecord";
 import { ArrowRightOutlined } from "@ant-design/icons";
 import { Button, Progress, Typography } from "antd";
 
@@ -12,6 +14,7 @@ export interface CertificationCaseOverviewProps {
 }
 
 export function CertificationCaseOverview({ data, cycle, onNavigateArea }: CertificationCaseOverviewProps) {
+  const {displayLabel:l}=useLanguage();
   const customer = caseCustomer(data);
   const sites = data.standards_scope.sites;
   const reviewActions = data.recent_activity.items.slice(0, 3);
@@ -22,96 +25,87 @@ export function CertificationCaseOverview({ data, cycle, onNavigateArea }: Certi
 
   return (
     <div className="cmp-case-area cmp-case-overview" data-case-area="overview">
-      <section className="cmp-case-section">
-        <SectionHeader title="Vị trí hiện tại" description="Tóm tắt chu kỳ và mức độ hoàn thiện từ dữ liệu nghiệp vụ hiện có; không suy diễn quyền thực hiện." />
-        <div className="cmp-case-overview-grid">
-          <div className="cmp-case-metric">
-            <span>Chu kỳ</span>
-            <strong>{cycle ? cycleLabel(cycle) : "Chưa có dữ liệu"}</strong>
-            <small>{cycle?.description ?? "Chưa có mô tả chu kỳ"}</small>
-          </div>
-          <div className="cmp-case-metric">
-            <span>Mức hoàn thiện nguồn hồ sơ</span>
-            <Progress aria-label="Mức hoàn thiện nguồn hồ sơ" percent={cycle?.summary.completion_percentage ?? 0} size="small" strokeColor="var(--cmp-brand-primary)" />
-            <small>{cycle ? `${cycle.summary.completed_items ?? 0}/${cycle.summary.total_items ?? 0} thành phần đã hoàn tất` : "Chưa có thành phần"}</small>
-          </div>
-          <div className="cmp-case-metric">
-            <span>Điểm cần chú ý</span>
-            <strong>{data.blockers.length}</strong>
-            <small>{data.blockers.filter((item) => item.severity === "CRITICAL").length} nghiêm trọng · {data.blockers.filter((item) => item.severity === "WARNING").length} cảnh báo</small>
-          </div>
-        </div>
-      </section>
+      {cycle && <div className="case-progress-line">
+        <strong>{cycleLabel(cycle)}</strong>
+        <Progress aria-label={l("Tiến trình")} percent={cycle.summary.completion_percentage ?? 0} size="small"/>
+        {cycle.summary.total_items ? <span>{cycle.summary.completed_items ?? 0}/{cycle.summary.total_items} {l("Đã hoàn tất")}</span> : null}
+      </div>}
 
       {data.blockers.length ? (
-        <section className="cmp-case-blocker-section" aria-label="Điểm cần chú ý">
-          <ReadinessBlockerPanel title="Điểm cần chú ý và điều kiện sẵn sàng" blockers={projectionBlockers(data)} />
+        <section className="cmp-case-blocker-section" aria-label={l("Điểm cần chú ý")}>
+          <ReadinessBlockerPanel title={l("Điều kiện sẵn sàng")} blockers={projectionBlockers(data)} />
         </section>
       ) : null}
 
       <section className="cmp-case-section">
-        <SectionHeader title="Nhận diện chứng nhận" description="Thông tin gốc đã được xác nhận trên hồ sơ và đơn đăng ký liên kết." />
+        <SectionHeader title={l("Nhận diện chứng nhận")} />
         <div className="cmp-case-identity-grid">
           <div className="cmp-case-identity-block">
-            <h3>Khách hàng & phạm vi</h3>
+            <h3>{l("Khách hàng & phạm vi")}</h3>
             <dl>
-              <div><dt>Khách hàng</dt><dd>{customer?.name ?? "Chưa xác định"}</dd></div>
-              <div><dt>Mã khách hàng</dt><dd>{customer?.code ?? "Chưa có"}</dd></div>
-              <div><dt>Phạm vi</dt><dd>{caseScope(data)}</dd></div>
-              <div><dt>Số địa điểm</dt><dd>{sites.length || "Chưa ghi nhận"}</dd></div>
+              <div><dt>{l("Khách hàng")}</dt><dd>{customer?.name ?? "Chưa xác định"}</dd></div>
+              <div><dt>{l("Mã khách hàng")}</dt><dd>{customer?.code ?? "Chưa có"}</dd></div>
+              <div><dt>{l("Phạm vi")}</dt><dd>{caseScope(data)}</dd></div>
+              <div><dt>{l("Số địa điểm")}</dt><dd>{sites.length || "Chưa ghi nhận"}</dd></div>
             </dl>
           </div>
           <div className="cmp-case-identity-block">
-            <h3>Tiêu chuẩn & chương trình</h3>
+            <h3>{l("Tiêu chuẩn & chương trình")}</h3>
             <dl>
-              <div><dt>Tiêu chuẩn / phiên bản</dt><dd>{data.standards_scope.display_name}</dd></div>
-              <div><dt>Loại chứng nhận</dt><dd>{data.standards_scope.certification_type ?? "Chưa ghi nhận"}</dd></div>
-              <div><dt>Mã đơn đăng ký</dt><dd>{data.identity.application_reference}</dd></div>
-              <div><dt>Phiên bản contract</dt><dd>{data.contract_version}</dd></div>
+              <div><dt>{l("Tiêu chuẩn / phiên bản")}</dt><dd>{data.standards_scope.display_name}</dd></div>
+              <div><dt>{l("Loại chứng nhận")}</dt><dd>{certificationLabel(data.standards_scope.certification_type,l)}</dd></div>
+              <div><dt>{l("Mã đơn đăng ký")}</dt><dd>{data.identity.application_reference}</dd></div>
+
             </dl>
           </div>
         </div>
       </section>
 
+      {sites.length>0 && <details className="cmp-case-section">
+        <summary>{l("Địa điểm chứng nhận")} · {sites.length}</summary>
+        {sites.map(site=><div className="record-site" key={site.id??site.site_no}>
+          <strong>{site.site_name || site.address}</strong>{site.site_name && site.address} {site.activities}
+          {site.employee_count!=null && <span>{l("Nhân sự")} · {site.employee_count}</span>}
+        </div>)}
+      </details>}
       <section className="cmp-case-section">
         <SectionHeader
-          title="Chu kỳ đang xem"
-          description="Các mốc kế hoạch được lấy trực tiếp từ kế hoạch đánh giá thuộc chu kỳ."
-          actions={<Button type="link" icon={<ArrowRightOutlined />} onClick={() => onNavigateArea("progress")}>Xem toàn bộ tiến trình</Button>}
+          title={l("Thông tin chu kỳ")}
+          actions={<Button type="link" icon={<ArrowRightOutlined />} onClick={() => onNavigateArea("progress")}>{l("Xem toàn bộ tiến trình")}</Button>}
         />
         <div className="cmp-case-plan-strip">
-          <div><span>Bắt đầu dự kiến</span><strong>{formatCaseDate(cycle?.planned_start_date)}</strong></div>
-          <div><span>Kết thúc dự kiến</span><strong>{formatCaseDate(cycle?.planned_end_date)}</strong></div>
-          <div><span>Kế hoạch liên quan</span><strong>{cycle?.plan_ids.length || 0}</strong></div>
-          <div><span>Ngày công dự kiến</span><strong>{cycle?.planned_mandays ?? "Chưa ghi nhận"}</strong></div>
+          <div><span>{l("Bắt đầu dự kiến")}</span><strong>{formatCaseDate(cycle?.planned_start_date)}</strong></div>
+          <div><span>{l("Kết thúc dự kiến")}</span><strong>{formatCaseDate(cycle?.planned_end_date)}</strong></div>
+          <div><span>{l("Kế hoạch liên quan")}</span><strong>{cycle?.plan_ids.length || 0}</strong></div>
+          <div><span>{l("Ngày công dự kiến")}</span><strong>{cycle?.planned_mandays ?? "Chưa ghi nhận"}</strong></div>
         </div>
       </section>
 
       <div className="cmp-case-preview-grid">
         <section className="cmp-case-section">
           <SectionHeader
-            title="Hoạt động gần đây"
-            actions={<Button type="link" onClick={() => onNavigateArea("activity")}>Xem hoạt động</Button>}
+            title={l("Hoạt động gần đây")}
+            actions={<Button type="link" onClick={() => onNavigateArea("activity")}>{l("Xem hoạt động")}</Button>}
           />
           {reviewActions.length ? reviewActions.map((action) => (
             <div className="cmp-case-preview-row" key={action.id}>
               <strong>{action.title}</strong>
               <span>{action.actor?.display_name ?? "Hệ thống nghiệp vụ"} · {formatCaseDate(action.occurred_at)}</span>
             </div>
-          )) : <Typography.Text type="secondary">Chưa có hoạt động nghiệp vụ có cấu trúc để hiển thị.</Typography.Text>}
+          )) : <Typography.Text type="secondary">{l("Chưa có hoạt động")}</Typography.Text>}
         </section>
 
         <section className="cmp-case-section">
           <SectionHeader
-            title="Tài liệu mới nhất"
-            actions={<Button type="link" onClick={() => onNavigateArea("documents")}>Xem tài liệu</Button>}
+            title={l("Tài liệu mới nhất")}
+            actions={<Button type="link" onClick={() => onNavigateArea("documents")}>{l("Xem tài liệu")}</Button>}
           />
           {recentFiles.length ? recentFiles.map((file) => (
             <div className="cmp-case-preview-row" key={file.id}>
               <strong>{file.original_name}</strong>
               <span>Phiên bản {file.version_no} · {formatCaseDate(file.uploaded_at)}</span>
             </div>
-          )) : <Typography.Text type="secondary">Chưa có tệp được liên kết với hồ sơ.</Typography.Text>}
+          )) : <Typography.Text type="secondary">{l("Chưa có tệp được liên kết với hồ sơ.")}</Typography.Text>}
         </section>
       </div>
     </div>

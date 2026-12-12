@@ -10549,3 +10549,46 @@ input { font: inherit; }
   .review-decision-note { align-items: stretch; flex-direction: column; }
   .review-readback { align-items: flex-start; flex-direction: column; }
 }
+
+/* Personnel identity stays visible while browsing evidence and actions. */
+.expert-directory:not([hidden]) { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
+.expert-directory > .screen-heading-row {
+  margin: 0; display: flex; align-items: center; gap: 8px; justify-content: space-between; flex-wrap: wrap;
+}
+.expert-directory > .screen-heading-row h3 { margin: 0; }
+.expert-record { background: #fff; border: 1px solid #dce5ed; border-radius: 12px; min-width: 0; }
+.expert-record > header {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
+  background: white; border-radius: 12px 12px 0 0; padding: 16px 20px; border-bottom: 1px solid #dce5ed;
+  position: sticky; top: 0; z-index: 6;
+}
+.expert-record-name { overflow-wrap: anywhere; flex: 1 1 180px; font-size: 13px; color: #52667e; }
+.expert-record-name h2 { margin: 0 0 2px; font-size: 19px; color: #122d49; }
+.expert-status { display: flex; flex-wrap: wrap; gap: 4px; }
+.expert-record .expert-detail-stack { padding: 16px 20px; gap: 12px; }
+.expert-record :is(.ant-tabs,.ant-tabs-content-holder,.ant-tabs-tabpane,.ant-card,.ant-space) { min-width: 0; max-width: 100%; }
+.expert-record .ant-descriptions-item-content { overflow-wrap: anywhere; }
+.expert-facts {
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 1px; background: #dee8ef; border-radius: 8px; overflow: hidden;
+}
+.expert-facts button {
+  border: none; padding: 8px 16px; background: #f3f7fb; cursor: pointer;
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  text-align: start; color: #324d69; font: inherit; font-size: 13px;
+}
+.expert-facts button:hover,.expert-facts button[aria-pressed=true] { background: #e0f1ef; color: #006660; }
+.expert-facts button:focus-visible { outline-offset: -2px; }
+.expert-facts b { font-size: 18px; }
+.expert-record .expert-profile-grid { gap: 12px; }
+.expert-record .ant-card-head { padding-inline: 16px; min-height: 44px; }
+.expert-record .ant-card-head-title { white-space: normal; font-size: 15px; }
+.expert-record .ant-card-body { padding: 16px; }
+@media(max-width: 768px) {
+  .expert-record > header { position: static; padding: 12px; }
+  .expert-record .expert-detail-stack,.expert-record .ant-card-body { padding: 10px; }
+  .expert-facts button { flex-direction: column-reverse; font-size: 12px; padding: 8px; gap: 4px; text-align: center; }
+  .expert-record .expert-detail-mobile-select { margin-bottom: 0; }
+  .expert-record .expert-profile-grid .ant-descriptions-item-label { white-space: normal; }
+  .expert-record .ant-card-head { flex-wrap: wrap; padding-inline: 10px; }
+}

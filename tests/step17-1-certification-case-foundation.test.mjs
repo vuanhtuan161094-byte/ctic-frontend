@@ -51,20 +51,20 @@ test("legacy case destinations remain compatibility-only", () => {
 });
 
 test("registry uses canonical case terminology and useful source fields", () => {
-  assert.match(registry, /title="Hồ sơ chứng nhận"/);
+  assert.match(registry, /title=\{l\("Hồ sơ chứng nhận"\)\}/);
   assert.match(registry, /Mã hồ sơ/);
   assert.match(registry, /Khách hàng/);
   assert.match(registry, /Tiêu chuẩn \/ phiên bản/);
-  assert.match(registry, /Chu kỳ & bước hiện tại/);
-  assert.match(registry, /Trách nhiệm \/ thời hạn/);
+  assert.match(registry, /certification_applications\?\.application_code/);
+  assert.match(registry, /task.assignee[\s\S]*task.due_at/);
   assert.doesNotMatch(registry, /title=["'](?:Projects|Dossier|Dự án)/);
 });
 
 test("registry avoids list N+1 and discloses bounded projection gaps", () => {
   assert.match(registry, /api\.get<CertificationCaseRecord\[]>\("\/certification-projects"\)/);
   assert.doesNotMatch(registry, /records\.map[\s\S]{0,500}api\.get/);
-  assert.match(registry, /Xác nhận theo bước trong hồ sơ/);
-  assert.match(registry, /được xác nhận khi mở từng hồ sơ/);
+  assert.doesNotMatch(registry, /Xác nhận theo bước trong hồ sơ/);
+  assert.match(registry, /task.can_execute && task.destination_path && onTask/);
 });
 
 test("registry has URL-capable search filters and responsive table cards", () => {
@@ -114,7 +114,7 @@ test("team documents and activity keep truthful read-first composition", () => {
   assert.match(documents, /DOCUMENT_GROUP_LABELS/);
   assert.match(documents, /<EvidenceList/);
   assert.match(activity, /<ActivityTimeline/);
-  assert.match(activity, /nhật ký bảo mật thô/);
+  assert.doesNotMatch(activity, /audit_logs|internal_note|raw_log/);
 });
 
 test("forbidden state is non-disclosing before case identity renders", () => {

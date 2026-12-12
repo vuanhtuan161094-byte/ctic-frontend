@@ -81,6 +81,9 @@ export function NotificationCenter({ customerMode = false, onEntity, onOpenPath,
           ? "/customer-portal/me/notifications?limit=8"
           : "/notifications/me?status=all&limit=8",
       );
+      if (!Array.isArray(response.data?.items) || !response.data.summary) {
+        throw new Error(t("Không tải được thông báo"));
+      }
       return response.data;
     },
     refetchInterval: 60_000,
@@ -123,7 +126,7 @@ export function NotificationCenter({ customerMode = false, onEntity, onOpenPath,
         </Button>
       </div>
 
-      {notificationQuery.isLoading ? (
+      {notificationQuery.isError ? <div role="alert">{t("Không tải được thông báo")} <Button onClick={()=>void notificationQuery.refetch()}>{t("Thử lại")}</Button></div> : notificationQuery.isLoading ? (
         <Skeleton active paragraph={{ rows: 4 }} title={false} />
       ) : items.length ? (
         <div className="notification-popover-list">

@@ -525,3 +525,25 @@ test('expert recommendation fails closed for a plan without approved scopes', as
   await expect(dialog.getByRole('button', {name:'Mở phân công'})).toBeEnabled();
   await page.screenshot({path:info.outputPath('scope-block.png'),animations:'disabled'});
 });
+
+test('expert record preserves search and leads to competence and audit evidence', async ({page}, info)=>{
+  const h = await fixture(page,{withDetails:true});
+  await page.setViewportSize({width:1366,height:768});
+  await page.goto('/resources/experts');
+  const search = page.locator('.expert-filter-bar input.ant-input').first();
+  await search.fill('CG-001');
+  await page.locator('.expert-list-card').getByRole('button',{name:'Mở',exact:true}).click();
+  await expect(page.locator('.expert-detail-stack')).toBeVisible();
+  for(const [width,height] of [[1440,900],[1366,768],[820,1180],[390,844]]){
+    await page.setViewportSize({width,height});
+    await page.evaluate(()=>document.fonts.ready);
+    await page.screenshot({path:info.outputPath('profile-'+width+'.png'),animations:'disabled'});
+  }
+  await page.setViewportSize({width:1366,height:768});
+  await page.getByRole('tab',{name:/Nhật ký đánh giá/}).click();
+  await expect(page.getByRole('tabpanel',{name:/Nhật ký đánh giá/})).toContainText('PLAN-001');
+  await page.screenshot({path:info.outputPath('history.png'),animations:'disabled'});
+  await page.keyboard.press('Escape');
+  await expect(search).toHaveValue('CG-001');
+  expect(h.errors).toEqual([]);
+});

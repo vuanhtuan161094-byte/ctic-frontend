@@ -319,6 +319,7 @@ export function DashboardShell({ session, onLogout }: DashboardShellProps) {
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [selectedProjectDossierKey, setSelectedProjectDossierKey] = useState<string | null>(null);
   const [selectedCertificateId, setSelectedCertificateId] = useState<string | null>(null);
+  const [registryState,rememberRegistry]=useState<import("./certification-case/CertificationCaseRegistryPage").RegistryState>();
   const [selectedAuditPlanId, setSelectedAuditPlanId] = useState<string | null>(null);
   const [selectedProjectWorkspacePath, setSelectedProjectWorkspacePath] = useState<string | null>(null);
   const [selectedProjectArea, setSelectedProjectArea] = useState<CertificationCaseArea>("overview");
@@ -1353,6 +1354,8 @@ export function DashboardShell({ session, onLogout }: DashboardShellProps) {
               <CustomerCorrectiveActionsScreen roles={session.user.roles} onOpenPath={openWorkspacePath} />
             ) : (
               <CertificationCaseRegistryPage
+                previous={registryState} onRemember={rememberRegistry}
+                tasks={workspaceQuery.data?.priority_work_items} onTask={openWorkspacePath}
                 authorized={canReadCertificationCases}
                 accessPending={accessQuery.isLoading}
                 onExit={() => setActiveView("dashboard")}

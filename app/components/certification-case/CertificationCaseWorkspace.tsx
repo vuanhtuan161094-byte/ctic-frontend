@@ -1,3 +1,4 @@
+import { useLanguage } from "../../lib/ui-language";
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
@@ -6,11 +7,10 @@ import { message } from "antd";
 import { useEffect, useState } from "react";
 
 import { api, getErrorMessage } from "../../lib/api";
-import { isPdfDocument, openDocumentFile, previewDocumentFile } from "../../lib/document-file-client";
 import { CycleSelector, EmptyState, ErrorState, ForbiddenState, LoadingSkeleton } from "../design-system";
 import "./certification-case.css";
 import { CertificationCaseActivity } from "./CertificationCaseActivity";
-import { CertificationCaseDocuments } from "./CertificationCaseDocuments";
+import { CertificationCaseDocuments, openCaseFile } from "./CertificationCaseDocuments";
 import { CertificationCaseHeader } from "./CertificationCaseHeader";
 import { CertificationCaseOverview } from "./CertificationCaseOverview";
 import { CertificationCaseProgress } from "./CertificationCaseProgress";
@@ -19,11 +19,7 @@ import { cycleLabel, orderedCycles, selectedCycle } from "./case-model";
 import type { CertificationCaseActivityPage, CertificationCaseArea, CertificationCaseProjectedFile, CertificationCaseWorkspaceProjection } from "./types";
 
 const areaLabels: Record<CertificationCaseArea, string> = {
-  overview: "Tổng quan",
-  progress: "Tiến trình",
-  team: "Nhóm & nguồn lực",
-  documents: "Tài liệu",
-  activity: "Hoạt động",
+  overview: "Tổng quan", progress: "Tiến trình", team: "Nhóm & nguồn lực", documents: "Tài liệu", activity: "Hoạt động",
 };
 
 const areas = Object.keys(areaLabels) as CertificationCaseArea[];
@@ -38,13 +34,14 @@ export interface CertificationCaseWorkspaceViewProps {
   onCycleChange: (cycleKey: string) => void;
   onOpenCompatibility: (path: string) => void;
   onOpenAudit: (auditId: string) => void;
-  onOpenFile: (file: CertificationCaseProjectedFile) => void;
+  onOpenFile: (file: CertificationCaseProjectedFile, download?:boolean) => void;
   activity?: CertificationCaseActivityPage;
   activityLoading?: boolean;
   onLoadMoreActivity?: () => void;
 }
 
 export function CertificationCaseWorkspaceView({ data, area, selectedCycleKey, refreshing = false, onBack, onRefresh, onNavigateArea, onCycleChange, onOpenCompatibility, onOpenAudit, onOpenFile, activity = data.recent_activity, activityLoading = false, onLoadMoreActivity }: CertificationCaseWorkspaceViewProps) {
+  const {displayLabel:l}=useLanguage();
   const cycles = orderedCycles(data);
   const cycle = selectedCycle(data, selectedCycleKey);
 
@@ -76,14 +73,14 @@ export function CertificationCaseWorkspaceView({ data, area, selectedCycleKey, r
       <nav className="cmp-case-secondary-nav" aria-label="Khu vực hồ sơ chứng nhận">
         {areas.map((item) => (
           <button key={item} type="button" aria-current={area === item ? "page" : undefined} onClick={() => onNavigateArea(item)}>
-            {areaLabels[item]}
+            {l(areaLabels[item])}
           </button>
         ))}
       </nav>
 
       {cycles.length ? (
         <div className="cmp-case-cycle-bar">
-          <span>Chu kỳ đang xem</span>
+          <span>{l("Chu kỳ đang xem")}</span>
           <CycleSelector
             cycles={cycles.map((item) => ({ key: item.key, label: cycleLabel(item), sourceIds: item.plan_ids }))}
             value={cycle?.key}
@@ -108,11 +105,16 @@ export interface CertificationCaseWorkspaceProps {
   onOpenAudit: (auditId: string) => void;
 }
 
-export function CertificationCaseWorkspace({ caseId, area, selectedCycleKey, onBack, onNavigateArea, onCycleChange, onOpenCompatibility, onOpenAudit }: CertificationCaseWorkspaceProps) {
+export function CertificationCaseWorkspace(props:CertificationCaseWorkspaceProps) {
+  // Never append a late activity page from a different case or cycle.
+  return <CycleWorkspace key={JSON.stringify([props.caseId,props.selectedCycleKey])} {...props}/>;
+}
+
+function CycleWorkspace({ caseId, area, selectedCycleKey, onBack, onNavigateArea, onCycleChange, onOpenCompatibility, onOpenAudit }: CertificationCaseWorkspaceProps) {
   const workspaceQuery = useQuery({
-    queryKey: ["certification-case", caseId, "workspace-v2"],
+    queryKey: ["certification-case", caseId, "workspace-v2", selectedCycleKey],
     queryFn: async (): Promise<CertificationCaseWorkspaceProjection> => {
-      const response = await api.get<CertificationCaseWorkspaceProjection>(`/certification-cases/${caseId}/workspace`);
+      const response = await api.get<CertificationCaseWorkspaceProjection>(`/certification-cases/${caseId}/workspace`, {params: selectedCycleKey ? {cycle:selectedCycleKey} : undefined});
       return response.data;
     },
     retry: false,
@@ -121,6 +123,9 @@ export function CertificationCaseWorkspace({ caseId, area, selectedCycleKey, onB
   const [activityLoading, setActivityLoading] = useState(false);
 
   if (workspaceQuery.isLoading) return <LoadingSkeleton variant="detail" rows={12} />;
+  if (selectedCycleKey && isAxiosError(workspaceQuery.error) && workspaceQuery.error.response?.status === 400) {
+    return <ErrorState description={getErrorMessage(workspaceQuery.error)} retry={{label:"Mở chu kỳ hiện tại",onAction:()=>onCycleChange("")}}/>;
+  }
   if (isAxiosError(workspaceQuery.error) && workspaceQuery.error.response?.status === 403) {
     return <ForbiddenState exit={{ label: "Về danh sách hồ sơ", onAction: onBack }} />;
   }
@@ -131,23 +136,14 @@ export function CertificationCaseWorkspace({ caseId, area, selectedCycleKey, onB
     return <ErrorState description={getErrorMessage(workspaceQuery.error)} retry={{ label: "Thử lại", onAction: () => void workspaceQuery.refetch() }} />;
   }
 
-  const openFile = async (file: CertificationCaseProjectedFile) => {
-    try {
-      const request = { url: `/document-files/${file.id}/download`, filename: file.original_name };
-      if (isPdfDocument(file.original_name)) await previewDocumentFile({ ...request, title: file.original_name });
-      else await openDocumentFile(request);
-    } catch (error) {
-      message.error(getErrorMessage(error));
-    }
-  };
-
   const loadMoreActivity = async () => {
     const current = activity ?? workspaceQuery.data.recent_activity;
     if (!current.page.next_cursor || activityLoading) return;
     setActivityLoading(true);
     try {
       const query = new URLSearchParams({ cursor: current.page.next_cursor, limit: String(current.page.limit) });
-      if (selectedCycleKey) query.set("cycle", selectedCycleKey);
+      const cycle=workspaceQuery.data.current_cycle?.key;
+      if (cycle) query.set("cycle",cycle);
       const response = await api.get<CertificationCaseActivityPage>(`/certification-cases/${caseId}/activity?${query.toString()}`);
       setActivity({ ...response.data, items: [...current.items, ...response.data.items] });
     } catch (error) {
@@ -169,7 +165,7 @@ export function CertificationCaseWorkspace({ caseId, area, selectedCycleKey, onB
       onCycleChange={onCycleChange}
       onOpenCompatibility={onOpenCompatibility}
       onOpenAudit={onOpenAudit}
-      onOpenFile={(file) => void openFile(file)}
+      onOpenFile={(file,download) => void openCaseFile(file,download)}
       activity={activity ?? workspaceQuery.data.recent_activity}
       activityLoading={activityLoading}
       onLoadMoreActivity={() => void loadMoreActivity()}

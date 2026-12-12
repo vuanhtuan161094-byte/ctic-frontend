@@ -14,7 +14,7 @@ const navigation = source("../app/lib/app-navigation.ts");
 const styles = source("../app/components/certification-case/certification-case.css");
 
 test("workspace uses one bounded v2 projection instead of the former three-request composition", () => {
-  assert.match(workspace, /api\.get<CertificationCaseWorkspaceProjection>\(`\/certification-cases\/\$\{caseId\}\/workspace`\)/);
+  assert.match(workspace, /api\.get<CertificationCaseWorkspaceProjection>\(`\/certification-cases\/\$\{caseId\}\/workspace`, \{params: selectedCycleKey \? \{cycle:selectedCycleKey\}/);
   assert.doesNotMatch(workspace, /\/certification-projects\/\$\{caseId\}\/dossier|\/certification-projects\/\$\{caseId\}\/alerts/);
   assert.match(types, /contract_version: "2\.0"/);
   assert.match(types, /projection_meta: \{ generated_at: string; bounded: true; mutation_capable: false \}/);
@@ -47,7 +47,7 @@ test("Team is source-backed and keeps competence and independence server-derived
 test("Documents uses bounded business groups and existing authorized downloads", () => {
   for (const group of ["customer_evidence", "audit", "cap", "technical_review", "decision_result", "certificate", "other"]) assert.match(types, new RegExp(group));
   assert.match(documents, /data\.document_summary\.groups/);
-  assert.match(workspace, /`\/document-files\/\$\{file\.id\}\/download`/);
+  assert.match(documents, /`\/document-files\/\$\{file\.id\}\/download`/);
   assert.doesNotMatch(documents, /file_url|stored_name|sha256/);
 });
 
@@ -56,7 +56,7 @@ test("Activity uses cursor paging and renders only the safe event projection", (
   assert.match(workspace, /current\.page\.next_cursor/);
   assert.match(activity, /activity\.items\.map/);
   assert.match(activity, /Tải thêm hoạt động/);
-  assert.match(activity, /nhật ký bảo mật thô/);
+  assert.doesNotMatch(activity, /nhật ký bảo mật thô/);
   assert.doesNotMatch(activity, /audit_logs|comment|internal_note/);
 });
 
