@@ -300,6 +300,18 @@ test('mobile expert recommendation shows eligibility and scope in cards', async 
   expect(h.errors).toEqual([]);
 });
 
+test('effective reviewer role removes stale admin comparison and profile actions', async ({ page }) => {
+  const h = await fixture(page, { withRecommendations: true });
+  await page.route('**/auth/me', route => route.fulfill({ json: {
+    user: { id: 'actor', roles: ['TECHNICAL_REVIEWER'], permissions: ['experts.read'] },
+  } }));
+  await page.goto('/resources/experts');
+  await expect(page.getByRole('heading', { name: 'Chuyên gia & năng lực' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Đối chiếu chuyên gia|Thêm chuyên gia/ })).toHaveCount(0);
+  expect(h.requests.some(request => request.path === '/experts/recommendations')).toBe(false);
+  expect(h.errors).toEqual([]);
+});
+
 test('coordinator retries a plan comparison and changes role without stale results', async ({ page }, info) => {
   const h = await fixture(page, { withRecommendations: true, role: 'COORDINATOR' });
   let unavailable = true;

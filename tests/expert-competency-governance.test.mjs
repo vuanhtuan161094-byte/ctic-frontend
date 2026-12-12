@@ -29,7 +29,7 @@ test('self-service reuses the experts route from the account menu', () => {
   assert.match(navigation, /\/resources\/experts\?view=me/);
 });
 
-test('admin sidebar exposes the existing expert workspace next to scheduling', () => {
+test('admin and coordinator navigation uses effective expert access next to scheduling', () => {
   const shell = read('app/components/DashboardShell.tsx');
   const navigation = read('app/lib/app-navigation.ts');
   const entry = 'if (hasRole("ADMIN", "COORDINATOR") && hasPermission("experts.read")) operations.push({ key: "experts", icon: <TeamOutlined />, label: "Chuyên gia & năng lực" });';
@@ -38,7 +38,7 @@ test('admin sidebar exposes the existing expert workspace next to scheduling', (
   assert.ok(shell.indexOf(entry) < shell.indexOf('operations.push({ key: "documents"'));
   assert.equal(shell.split('operations.push({ key: "experts"').length - 1, 1);
   assert.match(navigation, /experts: "\/resources\/experts"/);
-  assert.match(shell, /<ExpertsScreen roles=\{session.user.roles\} currentUserId=\{session.user.id\}/);
+  assert.match(shell, /<ExpertsScreen roles=\{effectiveAccess.roles\} currentUserId=\{session.user.id\}/);
 });
 
 test('expert competency screen exposes governance detail with evidence review and decision history', () => {
