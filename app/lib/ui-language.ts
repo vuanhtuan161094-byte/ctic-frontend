@@ -1110,6 +1110,10 @@ const messages = {
   "Ghi rõ căn cứ đã đối chiếu chữ ký": ["Describe how the signature was checked", "请说明核对签名的依据"],
   "Xác minh độc lập F.02": ["Verify F.02 independently", "独立核实 F.02"],
   "Không xác minh được bản ký": ["Could not verify signed copy", "无法核实签署件"],
+  "Bằng chứng hiện hành": ["Current evidence", "当前证据"],
+  "Bản cũ": ["Previous version", "历史版本"],
+  "Cần tải bằng chứng thực hiện trước khi chấp nhận CAP.": ["Upload implementation evidence before accepting the CAP.", "接受纠正措施计划前须上传实施证据。"],
+  "CAP hoặc tệp đã thay đổi. Hãy mở lại và kiểm tra bằng chứng hiện hành.": ["The CAP or file has changed. Reopen it and check the current evidence.", "纠正措施计划或文件已变更。请重新打开并核对当前证据。"],
 } satisfies Record<string, [string, string]>;
 
 export function useLanguage() {

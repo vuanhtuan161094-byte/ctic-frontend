@@ -1,5 +1,6 @@
 "use client";
 
+import { isAxiosError } from "axios";
 import { useLanguage } from "../lib/ui-language";
 import {
   CheckCircleOutlined,
@@ -248,6 +249,7 @@ export default function CorrectiveActionWorkspaceModal({
     finding: AuditFindingDetail;
     action: CorrectiveActionVersion;
   } | null>(null);
+  const reviewEvidence = reviewTarget?.action.evidence_files?.find(file => file.is_current && file.file_kind === "attachment");
   const [closeFinding, setCloseFinding] = useState<AuditFindingDetail | null>(null);
   const [evidenceTarget, setEvidenceTarget] = useState<{
     finding: AuditFindingDetail;
@@ -482,6 +484,7 @@ export default function CorrectiveActionWorkspaceModal({
           `/audit-findings/${reviewTarget.finding.id}/corrective-actions/${reviewTarget.action.id}/review`,
           {
             review_result: values.review_result,
+            expected_evidence_id: reviewEvidence?.id,
             review_comment: values.review_comment?.trim() || undefined,
           },
         )
@@ -493,7 +496,16 @@ export default function CorrectiveActionWorkspaceModal({
       reviewForm.resetFields();
       await refresh();
     },
-    onError: (error) => message.error(getErrorMessage(error)),
+    onError: async (error) => {
+      if (isAxiosError(error) && error.response?.status === 409) {
+        setReviewTarget(null);
+        reviewForm.resetFields();
+        message.warning(t("CAP hoặc tệp đã thay đổi. Hãy mở lại và kiểm tra bằng chứng hiện hành."));
+        await refresh();
+        return;
+      }
+      message.error(getErrorMessage(error));
+    },
   });
 
   const closeMutation = useMutation({
@@ -628,7 +640,7 @@ export default function CorrectiveActionWorkspaceModal({
                       <div className="cmp-cap-evidence-row" key={file.id}>
                         <div className="cmp-cap-evidence-copy">
                           <Text strong>{file.original_name}</Text>
-                          <Text type="secondary">{t("Phiên bản")}{file.version_no ?? 1} · {formatDate(file.created_at, true)}</Text>
+                          <Text type="secondary">{t(file.is_current ? "Bằng chứng hiện hành" : "Bản cũ")} · {t("Phiên bản")} {file.version_no ?? 1} · {formatDate(file.created_at, true)}</Text>
                         </div>
                         <Button
                           aria-label={`${t("Tải xuống")} ${file.original_name}`}
@@ -979,19 +991,26 @@ export default function CorrectiveActionWorkspaceModal({
           layout="vertical"
           onFinish={(values) => reviewMutation.mutate(values)}
         >
-          {!reviewTarget?.action.evidence_files?.length ? (
+          {reviewEvidence ? (
+            <Alert type="info" showIcon style={{ marginBottom: 16 }}
+              title={t("Bằng chứng hiện hành") + " · " + t("Phiên bản") + " " + reviewEvidence.version_no}
+              description={<span style={{overflowWrap:"anywhere"}}>{reviewEvidence.original_name}</span>}
+              action={<Button icon={<DownloadOutlined />} onClick={() => void downloadFile(reviewEvidence)}>{t("Tải xuống")}</Button>}
+            />
+          ) : (
+
             <Alert
-              description={t("Backend sẽ không cho chấp nhận CAP khi chưa có bằng chứng thực hiện.")}
+              description={t("Cần tải bằng chứng thực hiện trước khi chấp nhận CAP.")}
               showIcon
               style={{ marginBottom: 16 }}
               title={t("Chưa có bằng chứng")}
               type="warning"
             />
-          ) : null}
+          )}
           <Form.Item name="review_result" label={t("Kết quả xem xét")} rules={[{ required: true, message: t("Chọn kết quả xem xét") }]}>
             <Select
               options={[
-                { label: t("Chấp nhận hành động khắc phục"), value: "accepted", disabled: !reviewTarget?.action.evidence_files?.length },
+                { label: t("Chấp nhận hành động khắc phục"), value: "accepted", disabled: !reviewEvidence },
                 { label: t("Yêu cầu bổ sung/chỉnh sửa"), value: "revision_required" },
               ]}
             />
