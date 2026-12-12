@@ -476,3 +476,20 @@ test('desktop expert resources keep availability and independence tables', async
   await expect(overview.locator('.cmp-responsive-card-list').first()).toBeHidden();
   expect(h.errors).toEqual([]);
 });
+
+test('training completion stays separate from evaluation and uses the selected expert', async ({ page }, info) => {
+  const h = await fixture(page, { withDevelopment: true });
+  await openAdmin(page);
+  await page.getByRole('tab', { name: /Đào tạo & giám sát/ }).click();
+  const panel = page.locator('.expert-development-stack');
+  await panel.getByRole('button', { name: 'Ghi nhận hoàn thành' }).click();
+  await page.getByRole('dialog').filter({ hasText: 'Xác nhận đã hoàn thành khóa học?' })
+    .getByRole('button', { name: 'Ghi nhận hoàn thành' }).last().click();
+  await expect.poll(() => h.requests.filter(r => r.path === '/experts/e1/trainings/training-1/complete' && r.method === 'POST').length).toBe(1);
+  expect(h.requests.filter(r => r.path.endsWith('/evaluate'))).toHaveLength(0);
+  await panel.getByRole('button', { name: 'Đánh giá hiệu quả' }).click();
+  const evaluation = page.locator('.ant-modal:visible').last();
+  await expect(evaluation).toContainText('F.05-P.08');
+  await expect(evaluation.getByText('Đạt', { exact: true })).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('evaluate-training.png'), animations: 'disabled' });
+});

@@ -10458,3 +10458,20 @@ input { font: inherit; }
   }
   .delegation-screen .cmp-responsive-card__field { overflow-wrap: anywhere; }
 }
+
+.r1-record-tools {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(195px, 290px) auto auto;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.r1-record-tools [role="status"] { color: #48617a; font-variant-numeric: tabular-nums; }
+.r1-case .ant-descriptions { margin-block: 16px; }
+.r1-case .ant-descriptions-item-label { width: 32%; }
+.r1-case .ant-descriptions-item-content, .r1-case .ant-card-head-title { white-space: pre-wrap; overflow-wrap: anywhere; }
+.r1-case .ant-card + .ant-card { margin-top: 10px; }
+@media (max-width: 820px) {
+  .r1-record-tools { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .r1-record-tools > :is(.ant-input-affix-wrapper, .ant-select) { grid-column: 1 / -1; }
+}

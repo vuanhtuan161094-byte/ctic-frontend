@@ -160,6 +160,9 @@ test("portal notifications, persisted locale and scoped keyboard search", async 
   await expect(screen.locator(".notification-list-item")).toHaveCount(10);
   await expect(screen.locator(".notification-list-item").first().getByText("Mở nội dung")).toHaveCount(0);
   await screen.getByRole("textbox").fill("thu nghiem SYN-23");
+  const draft = page.waitForEvent("download");
+  await screen.getByRole("button", { name: "Email nháp" }).click();
+  await (await draft).saveAs(testInfo.outputPath("draft.eml"));
   await expect(screen.locator(".notification-list-item")).toHaveCount(1);
   await screen.getByText("Đánh dấu tất cả đã đọc").click();
   await page.getByRole("button", { name: "Hủy", exact: true }).click();
@@ -210,6 +213,7 @@ test("portal search opens exact case history and certificate version", async ({ 
   await history.getByRole("button").click();
   await expect(page).toHaveURL(/portal\/certificates\/certificate-12/);
   await expect(page.locator(".customer-records-toolbar")).toContainText("1 chứng chỉ");
+  await expect(page.getByRole("link", { name: /Tải mã QR CERT-2026-0012/ })).toHaveAttribute("href", /VERIFY-12\/qr$/);
   await expect(page.getByText("CERT-2026-0012", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Tất cả chứng chỉ" }).click();
   await expect(page.locator(".customer-records-toolbar")).toContainText("12 chứng chỉ");

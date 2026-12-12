@@ -103,12 +103,15 @@ export function CustomerCertificatesScreen({ selectedId, onShowAll }: { selected
       render: (_, item) => (
         <Space wrap>
           <Button
-            icon={<QrcodeOutlined />}
+            icon={<SearchOutlined />}
             onClick={() => window.open(buildPublicApiUrl(item.public_verification_path), "_blank", "noopener,noreferrer")}
             size="small"
           >
             {t("Tra cứu")}
           </Button>
+          {item.verification_code && <Button size="small" icon={<QrcodeOutlined />}
+            href={buildPublicApiUrl(`/public/certificates/${encodeURIComponent(item.verification_code)}/qr`)}
+            aria-label={t("Tải mã QR") + " " + item.cert_number + " v" + item.version_no}>QR</Button>}
           <Button
             disabled={!item.public_pdf_path}
             icon={<FilePdfOutlined />}
@@ -178,12 +181,15 @@ export function CustomerCertificatesScreen({ selectedId, onShowAll }: { selected
                     </div>
                     <Space className="portal-mobile-card__actions" wrap>
                       <Button
-                        icon={<QrcodeOutlined />}
+                        icon={<SearchOutlined />}
                         onClick={() => window.open(buildPublicApiUrl(item.public_verification_path), "_blank", "noopener,noreferrer")}
                         size="small"
                       >
                         {t("Tra cứu")}
                       </Button>
+                      {item.verification_code && <Button size="small" icon={<QrcodeOutlined />}
+                        href={buildPublicApiUrl(`/public/certificates/${encodeURIComponent(item.verification_code)}/qr`)}
+                        aria-label={t("Tải mã QR") + " " + item.cert_number + " v" + item.version_no}>QR</Button>}
                       <Button
                         disabled={!item.public_pdf_path}
                         icon={<FilePdfOutlined />}

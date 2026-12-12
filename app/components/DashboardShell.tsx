@@ -1327,7 +1327,7 @@ export function DashboardShell({ session, onLogout }: DashboardShellProps) {
           ) : activeView === "customer-documents" && customerPortalMode ? (
             <CustomerDocumentsScreen />
           ) : activeView === "applications" && customerPortalMode ? (
-            <CustomerApplicationsScreen />
+            <CustomerApplicationsScreen onOpenCase={(id) => openWorkspacePath("/portal/certifications/" + encodeURIComponent(id))} />
           ) : activeView === "customer-certifications" && customerPortalMode ? (
             <CustomerCertificationsScreen
               selectedCaseId={selectedProjectId}

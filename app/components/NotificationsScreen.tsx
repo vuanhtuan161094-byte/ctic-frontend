@@ -1,5 +1,6 @@
 "use client";
 
+import { downloadDraft } from "../lib/email-draft";
 import { CheckOutlined, ReloadOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -166,6 +167,7 @@ export function NotificationsScreen({ customerMode = false, onEntity, onOpenPath
             return (
               <List.Item
                 actions={[
+                  customerMode ? <Button key="draft" size="small" onClick={() => downloadDraft(t("Bản nháp chưa gửi"), item.title, item.message)}>{t("Email nháp")}</Button> : null,
                   item.status === "unread" ? (
                     <Button key="read" loading={markOne.isPending && markOne.variables === item.id} onClick={() => markOne.mutate(item.id)} size="small" type="link">{t("Đánh dấu đã đọc")}</Button>
                   ) : null,
