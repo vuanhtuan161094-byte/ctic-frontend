@@ -1,3 +1,4 @@
+import { businessDate } from "../../lib/business-date";
 import { useLanguage } from "../../lib/ui-language";
 import { Button, Descriptions, List, Select, Space, Tag, Typography, Alert } from "antd";
 import { ArrowLeftOutlined, DownloadOutlined, ReloadOutlined } from "@ant-design/icons";
@@ -14,7 +15,7 @@ export interface CapWorkspaceViewProps {
 }
 export function CapWorkspaceView({ data, section, versionId, editing, onSection, onVersion, onOpenPath, onRefresh, onRespond, onReview, onClose, onUpload, onDownload }: CapWorkspaceViewProps) {
   const { t, language, displayLabel } = useLanguage();
-  const date = (value?: string | null) => value ? new Date(value).toLocaleDateString(language) : t("Chưa ghi nhận");
+  const date = (value?: string | null) => value ? businessDate(value, language) : t("Chưa ghi nhận");
   const { finding, context, allowed_actions: actions } = data;
   const { latest, selected, versions } = selectedCapVersion(finding, versionId);
   const historical = Boolean(selected && latest && selected.id !== latest.id);
@@ -63,9 +64,13 @@ export function CapWorkspaceView({ data, section, versionId, editing, onSection,
             { key: "target", label: t("Dự kiến hoàn thành"), children: date(selected.target_date) },
           ]} /> : null}
           {["evidence", "versions"].includes(section) ? <>
-            <Typography.Title level={5}>{t("Bằng chứng · phiên bản")}{selected.version_no}</Typography.Title>
-            {evidence.length ? <List dataSource={evidence} renderItem={(file) => <List.Item><span>{file.original_name}</span><Button icon={<DownloadOutlined />} onClick={() => onDownload(file)}>{t("Tải xuống")}</Button></List.Item>} /> : <EmptyState title={t("Chưa có bằng chứng cho phiên bản này")} />}
-            {!historical && actions.upload_evidence ? <Button onClick={() => onUpload(selected)}>{t("Tải bằng chứng")}</Button> : null}
+            <Typography.Title level={5}>{t("Bằng chứng · phiên bản")} {selected.version_no}</Typography.Title>
+            {evidence.length ? <List dataSource={evidence} renderItem={(file) => <List.Item style={{flexWrap:"wrap",gap:8}}>
+              <Space orientation="vertical" size={2} style={{minWidth:0}}>
+                <Typography.Text strong style={{overflowWrap:"anywhere"}}>{file.original_name}</Typography.Text>
+                <Typography.Text type="secondary">{t("Phiên bản")} {file.version_no ?? "—"} · {date(file.created_at)}</Typography.Text>
+              </Space><Button icon={<DownloadOutlined />} onClick={() => onDownload(file)}>{t("Tải xuống")}</Button></List.Item>} /> : <EmptyState title={t("Chưa có bằng chứng cho phiên bản này")} />}
+            {!historical && actions.upload_evidence && selected.status === "submitted" && finding.status === "response_submitted" ? <Button onClick={() => onUpload(selected)}>{t("Tải bằng chứng")}</Button> : null}
           </> : null}
           {["review", "versions"].includes(section) ? <Descriptions column={1} items={[
             { key: "submitted", label: t("Ngày gửi"), children: date(selected.submitted_at) },

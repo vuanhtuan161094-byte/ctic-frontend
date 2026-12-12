@@ -659,13 +659,9 @@ export default function CorrectiveActionWorkspaceModal({
               </div>
 
               <Space style={{ marginTop: 12 }} wrap>
-                {canUploadEvidence && (
-                  isCustomer
-                    ? action.id === latestActionId
-                      && normalize(action.status) === "submitted"
-                      && normalize(finding.status) === "response_submitted"
-                    : normalize(finding.status) !== "closed"
-                ) ? (
+                {canUploadEvidence && action.id === latestActionId
+                  && normalize(action.status) === "submitted"
+                  && normalize(finding.status) === "response_submitted" ? (
                   <Button
                     icon={<UploadOutlined />}
                     onClick={() => {
@@ -993,9 +989,11 @@ export default function CorrectiveActionWorkspaceModal({
         >
           {reviewEvidence ? (
             <Alert type="info" showIcon style={{ marginBottom: 16 }}
-              title={t("Bằng chứng hiện hành") + " · " + t("Phiên bản") + " " + reviewEvidence.version_no}
-              description={<span style={{overflowWrap:"anywhere"}}>{reviewEvidence.original_name}</span>}
-              action={<Button icon={<DownloadOutlined />} onClick={() => void downloadFile(reviewEvidence)}>{t("Tải xuống")}</Button>}
+              title={t("Bằng chứng hiện hành") + " · v" + (reviewEvidence.version_no ?? "—")}
+              description={<Space wrap>
+                <span style={{overflowWrap:"anywhere"}}>{reviewEvidence.original_name}</span>
+                <Button size="small" icon={<DownloadOutlined />} onClick={() => void downloadFile(reviewEvidence)}>{t("Tải xuống")}</Button>
+              </Space>}
             />
           ) : (
 
