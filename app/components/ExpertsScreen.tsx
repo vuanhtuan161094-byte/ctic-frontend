@@ -48,7 +48,7 @@ import {
 } from "antd";
 import type { Dayjs } from "dayjs";
 import dayjs from "dayjs";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { api, getErrorMessage } from "../lib/api";
 import { documentRequestFromFile, openDocumentFile } from "../lib/document-file-client";
@@ -1267,10 +1267,18 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
   const [editingCertificateId, setEditingCertificateId] = useState<string | null>(null);
   const [recommendationModalOpen, setRecommendationModalOpen] = useState(false);
   const [recommendationPlanId, setRecommendationPlanId] = useState<string>();
-  const [recommendationPlanOpen, setRecommendationPlanOpen] = useState(false);
-  const recommendationSelectionClosed = useRef(false);
   const [recommendationRole, setRecommendationRole] = useState("TEAM_LEADER");
-  const [recommendationCardPagination, setRecommendationCardPagination] = useState<{ planId?: string; role: string; page: number }>({ role: "TEAM_LEADER", page: 1 });
+  const [candidateSearch, setCandidateSearch] = useState("");
+  const [eligibility, setEligibility] = useState("all");
+  const [candidatePage, setCandidatePage] = useState(1);
+  const canCompare = roles.some((role) => ["ADMIN", "COORDINATOR"].includes(role.toUpperCase()));
+
+  function resetCandidateFilters() {
+    setCandidateSearch("");
+    setEligibility("all");
+    setCandidatePage(1);
+  }
+
   const [profileForm] = Form.useForm<ExpertFormValues>();
   const [competencyForm] = Form.useForm<CompetencyFormValues>();
   const [competencyEvidenceForm] = Form.useForm<CompetencyEvidenceFormValues>();
@@ -1322,7 +1330,7 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
   const plansQuery = useQuery({
     queryKey: ["audit-plans", "expert-recommendation"],
     queryFn: async () => (await api.get<AuditPlanOption[]>("/audit-plans")).data,
-    enabled: recommendationModalOpen,
+    enabled: canCompare && recommendationModalOpen,
   });
 
   const recommendationQuery = useQuery({
@@ -1332,7 +1340,7 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
         `/experts/recommendations?plan_id=${encodeURIComponent(recommendationPlanId ?? "")}&team_role=${encodeURIComponent(recommendationRole)}`,
       )
     ).data,
-    enabled: recommendationModalOpen && Boolean(recommendationPlanId && recommendationRole),
+    enabled: canCompare && recommendationModalOpen && Boolean(recommendationPlanId && recommendationRole),
   });
 
   const selectedExpert = detailQuery.data;
@@ -2366,20 +2374,24 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
       render: (_, record) => (
         <div className="expert-summary-cell">
           <Tag color={record.eligible ? "green" : "red"}>{record.eligible ? "Có thể phân công" : "Không thể phân công"}</Tag>
-          <small>{record.workload.assigned_mandays} MD · {record.workload.engagement_count} engagement</small>
+          <small>{record.workload.assigned_mandays} MD · {record.workload.engagement_count} lần phân công</small>
           {record.workload.other_commitments ? <small>{record.workload.other_commitments} cam kết khác</small> : null}
         </div>
       ),
     },
   ], []);
 
-  const recommendationRows = recommendationQuery.data?.recommendations ?? [];
+  const candidates = recommendationQuery.data?.recommendations ?? [];
+  const candidateTerm = candidateSearch.trim().toLocaleLowerCase("vi");
+  const recommendationRows = candidates.filter(({ expert, eligible }) => {
+    if (eligibility !== "all" && eligible !== (eligibility === "eligible")) return false;
+    return [expert.full_name, expert.employee_code, expert.account?.username]
+      .some((value) => value?.toLocaleLowerCase("vi").includes(candidateTerm));
+  });
   const recommendationPageSize = 8;
   const recommendationPageCount = Math.max(1, Math.ceil(recommendationRows.length / recommendationPageSize));
-  const selectedRecommendationPage = recommendationCardPagination.planId === recommendationPlanId && recommendationCardPagination.role === recommendationRole
-    ? recommendationCardPagination.page
-    : 1;
-  const recommendationCardPage = Math.min(selectedRecommendationPage, recommendationPageCount);
+  const recommendationCardPage = Math.min(candidatePage, recommendationPageCount);
+  const candidateEmpty = <Empty description={candidates.length ? "Không có chuyên gia khớp bộ lọc" : "Chưa có chuyên gia đang hoạt động để đối chiếu"} />;
   const recommendationCards: ResponsiveCardItem[] = recommendationRows
     .slice((recommendationCardPage - 1) * recommendationPageSize, recommendationCardPage * recommendationPageSize)
     .map((record) => ({
@@ -2392,7 +2404,7 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
         { key: "reasons", label: "Kết quả", value: record.eligibility_reasons.length ? <Space orientation="vertical" size={4}>{record.eligibility_reasons.map((reason) => <span key={`${reason.code}-${reason.message}`}><Tag color={reason.severity === "BLOCK" ? "red" : "gold"}>{reason.code}</Tag>{reason.message}</span>)}</Space> : record.reasons.join("; ") || "—" },
         { key: "program", label: "Chương trình / vai trò", value: record.competencies.length ? <Space size={[4, 4]} wrap>{record.competencies.map((item) => <Tag key={item.id}>{item.standard_code} · {roleLabels[normalize(item.competency_role)] ?? item.competency_role}</Tag>)}</Space> : "—" },
         { key: "coverage", label: `Phạm vi ${record.coverage.covered}/${record.coverage.total}`, value: record.coverage.scopes.length ? <Space size={[4, 4]} wrap>{record.coverage.scopes.map((scope) => <Tag color={scope.qualified ? "green" : "red"} key={`${scope.iaf_code}-${scope.nace_code}`}>IAF {scope.iaf_code} · NACE {scope.nace_code}</Tag>)}</Space> : "—" },
-        { key: "resource", label: "Nguồn lực", value: <Space orientation="vertical" size={2}><Tag color={record.eligible ? "green" : "red"}>{record.eligible ? "Có thể phân công" : "Không thể phân công"}</Tag><span>{record.workload.assigned_mandays} MD · {record.workload.engagement_count} engagement</span>{record.workload.other_commitments ? <span>{record.workload.other_commitments} cam kết khác</span> : null}</Space> },
+        { key: "resource", label: "Nguồn lực", value: <Space orientation="vertical" size={2}><Tag color={record.eligible ? "green" : "red"}>{record.eligible ? "Có thể phân công" : "Không thể phân công"}</Tag><span>{record.workload.assigned_mandays} MD · {record.workload.engagement_count} lần phân công</span>{record.workload.other_commitments ? <span>{record.workload.other_commitments} cam kết khác</span> : null}</Space> },
       ],
     }));
 
@@ -2438,7 +2450,7 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
           <Button icon={<ReloadOutlined />} onClick={() => void refreshAll()}>Làm mới</Button>
           {roles.some(role=>["ADMIN","COORDINATOR"].includes(role.toUpperCase())) ? <Button onClick={()=>setF11Open(true)}>Danh sách F.11</Button> : null}
           {canManage ? <><P08PlanFormsModal/><Button onClick={()=>setF04Open(true)}>Danh sách F.04</Button></> : null}
-          <Button icon={<TeamOutlined />} onClick={() => setRecommendationModalOpen(true)}>Đối chiếu chuyên gia</Button>
+          {canCompare ? <Button icon={<TeamOutlined />} onClick={() => setRecommendationModalOpen(true)}>Đối chiếu chuyên gia</Button> : null}
           {canManage ? <Button icon={<UserAddOutlined />} onClick={openCreateProfile} type="primary">Thêm chuyên gia</Button> : null}
         </Space>
       </div>
@@ -3196,24 +3208,20 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
 
       <Modal
         footer={null}
-        onCancel={() => { setRecommendationModalOpen(false); setRecommendationPlanOpen(false); recommendationSelectionClosed.current = false; }}
-        open={recommendationModalOpen}
+        onCancel={() => setRecommendationModalOpen(false)}
+        open={canCompare && recommendationModalOpen}
         title="Đối chiếu chuyên gia theo kế hoạch"
         width={1280}
       >
         <div className="recommendation-filter-grid">
           <Select
             aria-label="Kế hoạch đối chiếu chuyên gia"
+            getPopupContainer={(trigger) => trigger.parentElement ?? trigger}
             allowClear
             disabled={plansQuery.isLoading || plansQuery.isError}
             loading={plansQuery.isLoading}
             virtual={false}
-            onMouseDown={() => { recommendationSelectionClosed.current = false; }}
-            onInputKeyDown={() => { if (!recommendationPlanOpen) recommendationSelectionClosed.current = false; }}
-            onChange={(planId) => { setRecommendationPlanId(planId); recommendationSelectionClosed.current = true; setRecommendationPlanOpen(false); }}
-            onSelect={() => { recommendationSelectionClosed.current = true; setRecommendationPlanOpen(false); }}
-            onOpenChange={(open) => { if (!open || !recommendationSelectionClosed.current) setRecommendationPlanOpen(open); }}
-            open={recommendationPlanOpen}
+            onChange={(id) => { setRecommendationPlanId(id); resetCandidateFilters(); }}
             options={(plansQuery.data ?? []).map((plan) => ({
               value: plan.id,
               label: `${plan.plan_code || "Chưa có mã"} · ${plan.certification_projects?.project_code || "—"} · ${plan.certification_projects?.standard_name || "—"}`,
@@ -3223,13 +3231,13 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
             optionFilterProp="label"
             value={recommendationPlanId}
           />
-          <Select aria-label="Vai trò đối chiếu" onChange={setRecommendationRole} options={recommendationRoleOptions} value={recommendationRole} />
+          <Select getPopupContainer={(trigger) => trigger.parentElement ?? trigger} aria-label="Vai trò đối chiếu" onChange={(role) => { setRecommendationRole(role); resetCandidateFilters(); }} options={recommendationRoleOptions} value={recommendationRole} />
         </div>
 
         {plansQuery.isError ? <Alert type="error" showIcon title="Không tải được danh sách kế hoạch" action={<Button onClick={() => void plansQuery.refetch()}>Thử lại</Button>} /> : null}
         {recommendationQuery.isLoading ? <Skeleton active paragraph={{ rows: 8 }} /> : null}
-        {recommendationQuery.isError ? <Empty description={getErrorMessage(recommendationQuery.error)} /> : null}
-        {recommendationQuery.data ? (
+        {recommendationQuery.isError ? <Alert type="error" showIcon title={getErrorMessage(recommendationQuery.error)} action={<Button loading={recommendationQuery.isFetching} onClick={() => void recommendationQuery.refetch()}>Thử lại</Button>} /> : null}
+        {recommendationQuery.data && !recommendationQuery.isError ? (
           <div className="recommendation-result">
             <Card size="small">
               <Descriptions column={breakpoints.md ? 3 : 1} size="small">
@@ -3238,22 +3246,41 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
                 <Descriptions.Item label="Khách hàng">{recommendationQuery.data.plan.customer_name || "—"}</Descriptions.Item>
                 <Descriptions.Item label="Chương trình">{recommendationQuery.data.plan.standard_code || "—"}</Descriptions.Item>
                 <Descriptions.Item label="Thời gian">{formatDateRange(recommendationQuery.data.plan.planned_start_date, recommendationQuery.data.plan.planned_end_date)}</Descriptions.Item>
-                <Descriptions.Item label="Phạm vi yêu cầu">{recommendationQuery.data.required_scopes.length}</Descriptions.Item>
+                <Descriptions.Item label="Phạm vi yêu cầu">
+                  {recommendationQuery.data.required_scopes.length ? recommendationQuery.data.required_scopes.map((scope, index) => (
+                    <div key={index}>IAF {scope.iaf_code} · NACE {scope.nace_code}{scope.scope_description ? ` · ${scope.scope_description}` : ""}</div>
+                  )) : "Chưa có phạm vi"}
+                </Descriptions.Item>
               </Descriptions>
             </Card>
+            <div className="recommendation-toolbar">
+              <Input allowClear prefix={<SearchOutlined />} aria-label="Tìm chuyên gia đối chiếu"
+                placeholder="Tên, mã hoặc tài khoản" value={candidateSearch}
+                onChange={(event) => { setCandidateSearch(event.target.value); setCandidatePage(1); }} />
+              <Select aria-label="Khả năng phân công" value={eligibility}
+                onChange={(value) => { setEligibility(value); setCandidatePage(1); }}
+                options={[
+                  { value: "all", label: "Tất cả chuyên gia" },
+                  { value: "eligible", label: "Có thể phân công" },
+                  { value: "blocked", label: "Không thể phân công" },
+                ]} />
+              <Text role="status">{recommendationRows.length} / {candidates.length} chuyên gia</Text>
+            </div>
             <div className="expert-recommendation-responsive">
-              <div className="cmp-data-table--responsive"><Table columns={recommendationColumns} dataSource={recommendationQuery.data.recommendations} locale={{ emptyText: <Empty description="Chưa có chuyên gia đang hoạt động để đối chiếu" /> }} pagination={false} rowKey={(record) => record.expert.id} scroll={{ x: 1180 }} /></div>
-              <ResponsiveCardList empty={<Empty description="Chưa có chuyên gia đang hoạt động để đối chiếu" />} items={recommendationCards} />
-              {recommendationRows.length > recommendationPageSize ? (
-                <Pagination
-                  className="expert-competency-mobile-pagination"
-                  current={recommendationCardPage}
-                  onChange={(page) => setRecommendationCardPagination({ planId: recommendationPlanId, role: recommendationRole, page })}
-                  pageSize={recommendationPageSize}
-                  showSizeChanger={false}
-                  total={recommendationRows.length}
-                />
-              ) : null}
+              {breakpoints.xl ? (
+                <div className="cmp-data-table--responsive">
+                  <Table columns={recommendationColumns} dataSource={recommendationRows} locale={{ emptyText: candidateEmpty }}
+                    pagination={false} rowKey={(record) => record.expert.id} scroll={{ x: 1180 }} />
+                </div>
+              ) : (
+                <>
+                  <ResponsiveCardList empty={candidateEmpty} items={recommendationCards} />
+                  {recommendationRows.length > recommendationPageSize ? (
+                    <Pagination size="small" current={recommendationCardPage} onChange={setCandidatePage}
+                      pageSize={recommendationPageSize} showSizeChanger={false} total={recommendationRows.length} />
+                  ) : null}
+                </>
+              )}
             </div>
           </div>
         ) : recommendationPlanId ? null : (

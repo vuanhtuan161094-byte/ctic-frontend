@@ -3356,10 +3356,37 @@ input { font: inherit; }
 }
 
 .recommendation-filter-grid {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 260px;
   gap: 12px;
   margin-bottom: 18px;
+}
+
+.recommendation-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px auto;
+  align-items: center;
+  gap: var(--cmp-space-3);
+}
+
+@media (max-width: 1199px) {
+  .expert-recommendation-responsive .cmp-responsive-card-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr));
+    gap: var(--cmp-space-3);
+  }
+  .expert-recommendation-responsive .cmp-responsive-card {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .expert-recommendation-responsive .ant-tag { white-space: normal; }
+  .expert-recommendation-responsive .ant-pagination { margin-top: var(--cmp-space-3); }
+}
+
+@media (max-width: 768px) {
+  .recommendation-toolbar { grid-template-columns: minmax(0, 1fr) auto; gap: var(--cmp-space-2); }
+  .recommendation-toolbar > :first-child { grid-column: 1 / -1; }
 }
 
 .recommendation-result {

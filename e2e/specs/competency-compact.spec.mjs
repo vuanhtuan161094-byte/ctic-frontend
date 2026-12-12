@@ -7,8 +7,8 @@ const competency = (id, status = 'DRAFT') => ({ id, expert_id: 'e1', standard_co
   competency_role: 'AUDITOR', competency_level: 'QUALIFIED', scope_level: 'IAF', iaf_code: '14',
   effective_date: '2026-01-01', approval_status: status, evidence_summary: 'Chứng chỉ và kinh nghiệm', evidence_records: [], action_records: [] });
 
-async function fixture(page, { self = false, subject = 'other', duplicate = false, withDetails = false, withRecommendations = false, withDevelopment = false, withResources = false } = {}) {
-  const session = { access_token: 'controlled-compact-fixture', user: { id: 'actor', username: 'fixture', full_name: 'Tài khoản kiểm thử', roles: [self ? 'AUDITOR' : 'ADMIN'] } };
+async function fixture(page, { self = false, role = 'ADMIN', subject = 'other', duplicate = false, withDetails = false, withRecommendations = false, withDevelopment = false, withResources = false } = {}) {
+  const session = { access_token: 'controlled-compact-fixture', user: { id: 'actor', username: 'fixture', full_name: 'Tài khoản kiểm thử', roles: [self ? 'AUDITOR' : role] } };
   const rows = self ? ['DRAFT', 'RETURNED', 'PENDING_APPROVAL', 'APPROVED', 'SUSPENDED'].map((status, i) => ({ ...competency('c' + i, status), evidence_records: [{ id: 'ev' + i, title: 'Chứng chỉ ' + i, status: 'ACTIVE' }] }))
     : [{ ...competency('pending', 'PENDING_APPROVAL'), action_records: [{ action_type: 'SUBMIT', actor_id: 'actor' }] },
       { ...competency('legacy', 'RETURNED'), scope_level: 'NACE', nace_code: '22.19', nace_revision: 'NACE_REV_2', competency_role: 'TECHNICAL_REVIEWER', competency_level: 'SENIOR' }];
@@ -33,7 +33,7 @@ async function fixture(page, { self = false, subject = 'other', duplicate = fals
     if (path === '/experts/overview') return json({ experts: { total: 2 }, competencies: { approved: 3, expiring_90_days: 1, review_overdue: 1 }, certificates: {} });
     if (path === '/audit-plans') return json(withRecommendations ? [{ id: 'plan-1', plan_code: 'PLAN-001', certification_projects: { project_code: 'PRJ-001', standard_name: 'ISO 9001:2015' } }] : []);
     if (path === '/experts/recommendations') return json({
-      plan: { id: 'plan-1', plan_code: 'PLAN-001', project_code: 'PRJ-001', customer_name: 'Khách hàng An Bình', standard_code: 'ISO 9001:2015' },
+      plan: { id: 'plan-1', plan_code: 'PLAN-001', project_code: 'PRJ-001', customer_name: 'Khách hàng An Bình', standard_code: 'ISO 9001:2015', planned_start_date: '2026-09-01', planned_end_date: '2026-09-03' },
       required_scopes: [{ iaf_code: '14', nace_code: '22.19' }],
       recommendations: withRecommendations ? [
         { expert: { id: 'candidate-1', full_name: 'Nguyễn Minh An', employee_code: 'CG-001', email: 'an@example.test', account: { username: 'expert-an' } }, eligible: true, match_status: 'ELIGIBLE', reasons: [], eligibility_reasons: [], competencies: [competency('match-1')], coverage: { covered: 1, total: 1, scopes: [{ iaf_code: '14', nace_code: '22.19', qualified: true }] }, workload: { assigned_mandays: 2, engagement_count: 1, other_commitments: 0 } },
@@ -265,8 +265,67 @@ test('mobile expert recommendation shows eligibility and scope in cards', async 
   const planField = dialog.getByRole('combobox', { name: 'Kế hoạch đối chiếu chuyên gia' });
   await planField.click();
   await expect(planField).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('option', { name: /PLAN-001/ })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('plan-reopened.png'), animations: 'disabled' });
   await page.keyboard.press('Escape');
   await expect(planField).toHaveAttribute('aria-expanded', 'false');
+  await expect(dialog).toBeVisible();
+  await planField.press('ArrowDown');
+  await expect(planField).toHaveAttribute('aria-expanded', 'true');
+  await planField.press('Enter');
+  await expect(planField).toHaveAttribute('aria-expanded', 'false');
+  await expect(cards).toHaveCount(2);
+  const search = dialog.getByRole('textbox', { name: 'Tìm chuyên gia đối chiếu' });
+  await search.fill('cg-002');
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toContainText('Thiếu phạm vi IAF 14');
+  await search.fill('unknown');
+  await expect(dialog.getByText('Không có chuyên gia khớp bộ lọc')).toBeVisible();
+  await search.clear();
+  await dialog.getByRole('combobox', { name: 'Khả năng phân công' }).click();
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'Không thể phân công' }).click();
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toContainText('CG-002');
+  const clear = dialog.locator('.recommendation-filter-grid .ant-select-clear');
+  await planField.hover();
+  await clear.click();
+  await expect(results).toBeHidden();
+  if (info.project.use.hasTouch) await planField.tap();
+  else await planField.click();
+  await expect(planField).toHaveAttribute('aria-expanded', 'true');
+  await planField.fill('PLAN-001');
+  await planField.press('Enter');
+  await expect(cards).toHaveCount(2);
+  await expect(planField).toHaveAttribute('aria-expanded', 'false');
+  expect(h.errors).toEqual([]);
+});
+
+test('coordinator retries a plan comparison and changes role without stale results', async ({ page }, info) => {
+  const h = await fixture(page, { withRecommendations: true, role: 'COORDINATOR' });
+  let unavailable = true;
+  const roles = [];
+  await page.route('**/experts/recommendations?*', async route => {
+    roles.push(new URL(route.request().url()).searchParams.get('team_role'));
+    if (unavailable) return route.fulfill({ status: 503, json: { message: 'Đối chiếu tạm gián đoạn' } });
+    return route.fallback();
+  });
+  await page.goto('/resources/experts');
+  await expect(page.getByRole('button', { name: 'Thêm chuyên gia' })).toHaveCount(0);
+  await page.getByRole('button', { name: /Đối chiếu chuyên gia/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Đối chiếu chuyên gia theo kế hoạch' });
+  const plan = dialog.getByRole('combobox', { name: 'Kế hoạch đối chiếu chuyên gia' });
+  await plan.press('ArrowDown');
+  await page.getByRole('option', { name: /PLAN-001/ }).click();
+  await expect(dialog.getByText('Đối chiếu tạm gián đoạn')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('comparison-retry.png') });
+  unavailable = false;
+  await dialog.getByRole('button', { name: 'Thử lại' }).click();
+  await expect(dialog.getByText('Nguyễn Minh An')).toBeVisible();
+  await dialog.getByRole('combobox', { name: 'Vai trò đối chiếu' }).click();
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'Chuyên gia kỹ thuật' }).click();
+  await expect.poll(() => roles.at(-1)).toBe('TECHNICAL_EXPERT');
+  expect(roles[0]).toBe('TEAM_LEADER');
+  await expect(dialog.getByText('Nguyễn Minh An')).toBeVisible();
   expect(h.errors).toEqual([]);
 });
 
@@ -286,6 +345,12 @@ test('desktop expert recommendation keeps the comparison table', async ({ page }
     await expect(results.locator('tr[data-row-key="candidate-1"]')).toBeVisible();
     await page.screenshot({ path: info.outputPath(`expert-recommendations-${width}.png`) });
   }
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await expect(results.locator('.cmp-responsive-card')).toHaveCount(2);
+  await expect(results.locator('.cmp-responsive-card').nth(1)).toContainText('Thiếu phạm vi IAF 14');
+  await expect(results.locator('.cmp-data-table--responsive')).toHaveCount(0);
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath('expert-recommendations-820.png') });
   expect(h.errors).toEqual([]);
 });
 
