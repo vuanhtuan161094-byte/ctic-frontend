@@ -1,31 +1,10 @@
-# CMP Frontend Codex Working Instructions
+# CTIC CMP — Frontend agent instructions
 
-This is the CMP frontend repository (React + Vite + Ant Design). These instructions apply to agents working in this checkout.
+**Read [MASTER_HANDOVER_CODEX_CLOUD.md](MASTER_HANDOVER_CODEX_CLOUD.md) in full before starting.** It is the identical bootstrap copy of the [canonical backend directive](https://github.com/vuanhtuan161094-byte/ctic-backend/blob/feature/ux-fix-batch01/MASTER_HANDOVER_CODEX_CLOUD.md), owner-approved D01–D08 (2026-12-12). Use the latest owner instruction and canonical revision if copies differ. Historical DEMO/October Gate A/host references and old branch restrictions are superseded for new development.
 
-## Read before working
-
-- The owner request, current `git status --short --branch` / local diff, and `README.md`.
-- The frontend UX guidance in `docs/ux/`, including the calendar and three-year fixture execution packets.
-- The connected backend's [coordination protocol](https://github.com/vuanhtuan161094-byte/ctic-backend/blob/feature/ux-fix-batch01/docs/coordination/CMP_CODEX_CHATGPT_SYNC_2026-10-24.md), [Issue #1](https://github.com/vuanhtuan161094-byte/ctic-backend/issues/1) (latest comments), backend `AGENTS.md`, `AI_context.md` and relevant handoff when the backend checkout is available.
-
-## Protect local and remote work
-
-- Current authorized branch: `feature/ux-fix-batch01`. Check remote HEAD before commits.
-- Preserve tracked/untracked work; no blind reset, clean, stash, force push, broad staging or main merge.
-- Keep existing architecture, design tokens, white-label and real backend workflow/RBAC/SoD authority. Do not replace working modules with static mock data.
-- Protected credentials, JWT, cookies, unrestricted runtime logs, raw SQL manifests and non-redacted screenshots never enter git or Issue comments.
-
-## Visual acceptance and evidence
-
-- When Windows/browser tools are available, verify *actual* DEMO frontend/API URLs before navigating. Capture real browser screenshots at `1366×768`, `1440×900`, and responsive `390×844` where supported.
-- Test Dashboard, Customers, Application/Dossier, Portal, Tasks/Coordinator, Calendar, Personnel and Roles with permission-appropriate demo personas.
-- Fix evidenced UX defects (spacing, oversized cards, legibility, duplicate dates, navigation, actions) and run focused regression. Include before/after evidence if safe and sanitized.
-- Do not declare browser PASS on tests running only against `e2e/fixtures/cmp-demo-3year.mjs`. Three-year fixtures are not equivalent to live SQL DEMO operational history.
-
-## Mandatory coordination checkpoint
-
-After each meaningful step, attempt a redacted top-level comment in **backend GitHub Issue #1** (one shared thread for both repositories) using existing authenticated GitHub permissions. Include both real HEADs, changed files, verified tests, screenshots or `PENDING`, blockers and the next action. Follow the backend coordination protocol's template.
-
-If unable to comment, produce a sanitized feature-branch checkpoint report if possible; otherwise explicitly state `ISSUE_SYNC_BLOCKED`. Never pretend an update was posted. No background sync service is configured.
-
-**SQL Gate A is already PASS; never rerun it or change SQL/Windows privileges to satisfy visual tests.**
+- Scope P.08/P.09 + necessary shared services. Backend companion: vuanhtuan161094-byte/ctic-backend. Verify both refs and local diffs. Base new task branches and PRs on current feature/ux-fix-batch01, not main. Never merge main, force push, destructive reset/clean, blindly stash or stage unrelated work.
+- Runtime is Vite + React + TypeScript + Ant Design, NOT Next.js. Preserve design system, white-label, backend RBAC/SoD, exact-version workflows and actual data. No mock replacements for working modules. Follow Hybrid enterprise UI/UX and vi/en/zh-CN directive.
+- FULL INFORMATION + FULL FUNCTION + FULL DATASET + FULL VISUAL. Inspect populated real browser screenshots at 1366x768, 1440x900, 390x844 and representative tablet; include role, locale, route and SHA. Route mocks supplement, not replace, live SQL acceptance. No empty-screen or green-build claim of product quality.
+- No production access or deployment, old SQL recovery, real approvals or issuance. Use fresh isolated SQL/storage and verified runtime URLs; never publish credentials, JWT, private originals, real PII/signatures or unredacted screenshots/logs.
+- Read README, docs/ux, backend AGENTS/AI_context, handover and relevant docs/uat. Begin by fixing the known recommendation plan combobox reopening Browser Quality failure in the master directive. Preserve eligibility assertions, verify touch/keyboard/clear/Escape/reopen and do not weaken tests. Implement in meaningful product batches, not report-only loops.
+- Shared checkpoint relay: https://github.com/vuanhtuan161094-byte/ctic-backend/issues/1 . Attempt redacted comment after meaningful checkpoints with both exact SHAs, PRs, real tests and visuals, PASS/FAIL/PENDING, blockers and next step. If unavailable report ISSUE_SYNC_BLOCKED. No background sync claims.

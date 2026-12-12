@@ -1,3 +1,9 @@
+# CTIC CMP — Codex Cloud takeover
+
+**Before development:** read [MASTER_HANDOVER_CODEX_CLOUD.md](MASTER_HANDOVER_CODEX_CLOUD.md) and [AGENTS.md](AGENTS.md). Canonical owner directive: [ctic-backend master handover](https://github.com/vuanhtuan161094-byte/ctic-backend/blob/feature/ux-fix-batch01/MASTER_HANDOVER_CODEX_CLOUD.md). Scope P.08/P.09 only; paired task branches/PRs, no main merge, no production, no old SQL recovery. Use populated runtime evidence and the exact-SHA acceptance gates.
+
+---
+
 # CMP Frontend
 
 Frontend của **Certification Management Platform (CMP)**. Runtime production hiện tại là **Vite + React + TypeScript + Ant Design**.
