@@ -1286,6 +1286,8 @@ export function DashboardShell({ session, onLogout }: DashboardShellProps) {
             />
           ) : activeView === "my-calendar" ? (
             <MyCalendarScreen
+              loading={workspaceQuery.isLoading}
+              error={workspaceQuery.error}
               items={workspaceQuery.data?.calendar_items ?? []}
               onOpenPath={openWorkspacePath}
               onRefresh={() => void workspaceQuery.refetch()}

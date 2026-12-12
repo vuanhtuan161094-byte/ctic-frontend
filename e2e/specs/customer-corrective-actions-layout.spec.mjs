@@ -134,6 +134,12 @@ test("customer NC/CAP workspace keeps findings and response actions usable at al
   await page.goto("/portal/corrective-actions");
   await expect(page.getByRole("heading", { name: "Hành động khắc phục" })).toBeVisible();
 
+  const search = page.getByRole("textbox", { name: "Tìm hành động khắc phục" });
+  await search.fill("AUD-2026-0012 cong nghiep");
+  await expect(page.locator(".customer-records-toolbar")).toContainText("1 kết quả");
+  await search.fill("unknown-plan");
+  await page.getByRole("button", { name: "Xóa bộ lọc" }).click();
+  await expect(page.locator(".customer-records-toolbar")).toContainText("12 kết quả");
   const sizes = testInfo.project.name === "desktop-1440x900"
     ? [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]
     : [{ width: 390, height: 844 }];

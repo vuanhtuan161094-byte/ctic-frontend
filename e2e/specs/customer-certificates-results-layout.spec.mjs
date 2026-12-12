@@ -175,6 +175,7 @@ test("portal notifications, persisted locale and scoped keyboard search", async 
     ? [[1440, 900], [1366, 768], [820, 1180]] : [[390, 844]]) {
     await page.setViewportSize({ width, height });
     await expectNoHorizontalOverflow(page);
+    expect(await screen.locator(".notification-list-item").first().evaluate((row) => row.clientHeight)).toBeLessThan(265);
     await captureVisualBaseline(page, testInfo, "portal-notifications-zh-" + width, { fullPage: false });
   }
   await page.keyboard.press("Control+k");

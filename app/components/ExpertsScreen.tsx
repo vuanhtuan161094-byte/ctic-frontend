@@ -2590,6 +2590,8 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
             <Select
               aria-label="Mục hồ sơ chuyên gia"
               className="expert-detail-mobile-select"
+              virtual={false}
+              showSearch={false}
               onChange={setActiveExpertTab}
               options={[
                 { value: "profile", label: "Hồ sơ cá nhân" },

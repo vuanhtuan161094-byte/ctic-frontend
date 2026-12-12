@@ -23,7 +23,7 @@ const calendarItems = Array.from({ length: 24 }, (_, index) => {
     type,
     title: `${type === "AUDIT" ? "Đánh giá" : "Xử lý nghiệp vụ"} DEMO ${String(index + 1).padStart(2, "0")}`,
     start: `${date}T09:00:00+07:00`,
-    end: `${date}T17:00:00+07:00`,
+    end: index === 0 ? "2026-10-20T17:00:00+07:00" : `${date}T17:00:00+07:00`,
     all_day: false,
     project_id: `demo-case-${String((index % 20) + 1).padStart(3, "0")}`,
     project_code: `DEMO-HS-${String((index % 20) + 1).padStart(3, "0")}`,
@@ -148,7 +148,14 @@ test("personal calendar keeps events readable and navigable at desktop and mobil
     await captureVisualBaseline(page, testInfo, "personal-calendar-month-390", { fullPage: false });
   }
 
-  await expect(page.getByRole("button", { name: /Đánh giá DEMO 01/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Đánh giá DEMO 01/ })).toHaveCount(3);
+  await expect(page.locator(".my-calendar-layout .my-calendar-agenda-copy").first()).toContainText("20/10/2026 17:00");
+  const width = await page.locator(".my-calendar-agenda-copy").first().evaluate((el) => el.clientWidth);
+  expect(width).toBeGreaterThan(160);
+  const filter = page.getByRole("textbox", { name: "Tìm lịch theo hồ sơ hoặc tổ chức" });
+  await filter.fill("danh gia DEMO 01");
+  await expect(page.locator(".my-calendar-layout .my-calendar-agenda-row")).toHaveCount(1);
+  await page.getByRole("button", { name: "Xóa bộ lọc" }).click();
   await expect(page.getByText(/\+2 lịch khác/i)).toBeVisible();
   await expect(page.locator(".my-calendar-layout .my-calendar-agenda-row")).toHaveCount(4);
   await page.locator(".my-calendar-screen > .screen-heading-row .ant-segmented-item").filter({ hasText: "Danh sách" }).click();

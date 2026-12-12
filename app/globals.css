@@ -9289,18 +9289,25 @@ input { font: inherit; }
 
 @media (max-width: 768px) {
   .expert-detail-mobile-select {
-    display: block;
+    display: flex;
     margin-bottom: 12px;
     width: 100%;
   }
 
   .expert-detail-tabs > .ant-tabs-nav { display: none; }
-  .expert-development-mobile-select { display: block; margin-bottom: 12px; width: 100%; }
+  .expert-development-mobile-select { display: flex; margin-bottom: 12px; width: 100%; }
   .expert-development-tabs > .ant-tabs-nav { display: none; }
-  .expert-resource-mobile-select { display: block; margin-bottom: 12px; width: 100%; }
+  .expert-resource-mobile-select { display: flex; margin-bottom: 12px; width: 100%; }
   .expert-resource-tabs > .ant-tabs-nav { display: none; }
-  .expert-detail-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .expert-detail-kpis .ant-card-body { padding: 10px; }
+  .expert-detail-kpis { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .expert-detail-kpis .ant-card-body { padding: 5px 10px; }
+  .expert-detail-kpis .ant-statistic { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .expert-detail-kpis .ant-statistic-title { margin: 0; font-size: 13px; }
+  .expert-detail-kpis .ant-statistic-content { font-size: 18px; }
+  .expert-detail-mobile-select, .expert-development-mobile-select, .expert-resource-mobile-select {
+    align-items: center;
+    min-height: 42px;
+  }
 
   .expert-competency-tab-card > .ant-card-head {
     height: auto;
@@ -10408,3 +10415,21 @@ input { font: inherit; }
   opacity: 1;
 }
 .application-readonly :is(.ant-input, .ant-picker, .ant-select-disabled) { cursor: text; }
+
+.my-calendar-layout .my-calendar-agenda-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.my-calendar-layout .my-calendar-agenda-date { display: none; }
+.my-calendar-layout .my-calendar-agenda-row > .ant-btn { justify-self: start; }
+.my-calendar-agenda-copy { overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .notification-list-card .notification-list-item { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .notification-list-card .notification-list-item .ant-list-item-meta { width: 100%; flex: none; }
+  .notification-screen-filters .ant-segmented-group { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .notification-screen-filters .ant-segmented-item-label { white-space: normal; line-height: 1.4; padding: 8px 4px; }
+  .my-calendar-agenda-row { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  .my-calendar-agenda-row > .ant-btn { grid-column: 2; justify-self: start; min-height: 36px; }
+  .my-calendar-layout .my-calendar-agenda-row > .ant-btn { grid-column: 1; }
+}

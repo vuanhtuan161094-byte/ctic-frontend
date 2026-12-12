@@ -823,6 +823,8 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
       <Select
         aria-label="Mục đào tạo và giám sát"
         className="expert-development-mobile-select"
+        virtual={false}
+        showSearch={false}
         onChange={setActiveDevelopmentTab}
         options={[
           { value: "training", label: `Đào tạo (${developmentQuery.data?.trainings.length ?? 0})` },
