@@ -7,6 +7,13 @@ export const LanguageContext = createContext<{ language: Language; change: (lang
 
 // Only static interface copy. Never translate API values or controlled document text.
 const messages = {
+  "Điều hành": ["Executive", "概览"],
+  "Kinh doanh": ["Commercial", "业务"],
+  "Nguồn lực": ["Resources", "资源"],
+  "Báo giá": ["Quotations", "报价"],
+  "Thanh toán": ["Billing", "结算"],
+  "Thu hồi ủy quyền": ["Revoke delegation", "撤销委托"],
+  "Không tải được danh sách ủy quyền": ["Could not load delegations", "无法加载委托列表"],
   "Cổng khách hàng": ["Customer portal", "客户门户"],
   "Tổng quan": ["Overview", "概览"],
   "Hồ sơ tổ chức": ["Organization profile", "组织资料"],
