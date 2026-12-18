@@ -61,3 +61,8 @@ The Product Owner accepted UX-I2 on 2026-09-16. The accepted frontend production
 **UX-I2: PASS / LOCKED.**
 
 UX-I3 Storybook foundation is explicitly authorized under its own review checkpoint. UX-I4, CFG-2, CFG-3 and Step18B remain unstarted and out of scope.
+
+
+## Commercial art direction candidate — CTIC Assurance (2026-12-18)
+
+Owner rejected previous visual quality despite exact-SHA functional pass. Preserve Hybrid D (Caseflow, Ledger, Executive) and UX-I2 foundation; this is a route-scoped /work candidate only. Light navigation plane, navy brand mark, restrained teal selection, neutral canvas, compact filter tabs, separated queue and editorial record inspector. Use one global Ctrl+K palette, existing role-scoped routes, server SLA, semantic icons, native disclosure for record timestamps. No synthetic metrics, no new workflow actions. Reference principles: Linear design refresh (https://linear.app/now/behind-the-latest-design-refresh), IBM Carbon data table (https://www.carbondesignsystem.com/building-blocks/core/components/data-table/guidelines), SAP flexible column layout (https://developers.sap.com/concepts/flexible-column-layout-app/), Atlassian tooltip (https://atlassian.design/components/tooltip/examples). No external component code copied. Acceptance requires exact-SHA screenshots 1366/1440/mobile and owner review; technical PASS alone is insufficient. No global rollout or production change.

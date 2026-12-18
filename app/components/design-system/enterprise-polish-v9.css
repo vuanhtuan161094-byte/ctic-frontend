@@ -267,105 +267,134 @@
   }
 }
 
-/* Hybrid Enterprise — Intelligent Caseflow workspace. One scoped composition. */
-.application-shell--internal:has(.caseflow-workspace) .desktop-sider,
-.application-shell--internal:has(.caseflow-workspace) .desktop-sider .main-menu,
-.application-shell--internal:has(.caseflow-workspace) .desktop-sider .ant-menu-sub { background:var(--cmp-caseflow-navy); }
-.application-shell--internal:has(.caseflow-workspace) .desktop-sider { box-shadow:none; }
-.application-shell--internal:has(.caseflow-workspace) .main-menu .ant-menu-item-selected { color:#fff; background:#23515e; border-inline-start-color:var(--cmp-caseflow-teal); }
-.application-shell--internal:has(.caseflow-workspace) .side-brand-mark { background:var(--cmp-caseflow-teal); color:#fff; }
-.application-shell--internal:has(.caseflow-workspace) .application-content { background:var(--cmp-caseflow-canvas); padding-top:16px; }
-.application-shell--internal:has(.caseflow-workspace) .cmp-shell-breadcrumb { min-height:20px; margin-bottom:7px; }
-.caseflow-workspace { color:var(--cmp-caseflow-ink); gap:10px; min-width:0; }
-.caseflow-workspace .my-tasks-heading { margin-bottom:0; gap:10px; }
-.caseflow-workspace .my-tasks-heading h1.ant-typography { font-size:28px; font-weight:650; letter-spacing:-.04em; line-height:1.15; color:var(--cmp-caseflow-ink); }
-.caseflow-workspace .my-tasks-heading .ant-typography-secondary { color:var(--cmp-caseflow-muted); }
-.caseflow-heading-actions { display:flex; gap:8px; align-items:center; flex:0 0 auto; }
-.caseflow-heading-actions .ant-btn { border-radius:6px; box-shadow:none; }
-.caseflow-global-command kbd { color:var(--cmp-caseflow-muted); font-size:10px; background:var(--cmp-surface-subtle); border:1px solid var(--cmp-caseflow-line); border-radius:3px; padding:2px 4px; }
-.caseflow-workspace .operator-work-surface { border-color:var(--cmp-caseflow-line); border-radius:10px; box-shadow:none; overflow:hidden; }
-.caseflow-workspace .operator-work-summary { border-bottom-color:var(--cmp-caseflow-line); margin-bottom:0; }
-.caseflow-workspace .operator-work-summary > button { display:flex; justify-content:flex-start; align-items:center; gap:10px; min-height:58px; padding:10px 16px; border-inline-end:1px solid var(--cmp-caseflow-line); border-bottom-width:2px; }
-.caseflow-workspace .operator-work-summary > button:last-child { border-inline-end:0; }
-.caseflow-workspace .operator-work-summary > button[aria-pressed="true"] { color:var(--cmp-caseflow-teal); background:var(--cmp-caseflow-selected); border-bottom-color:var(--cmp-caseflow-teal); }
-.caseflow-workspace .caseflow-metric-icon { flex:0 0 28px; width:28px; height:28px; display:grid; place-items:center; border-radius:6px; background:var(--cmp-surface-subtle); color:var(--cmp-caseflow-muted); font-size:15px; }
-.caseflow-workspace .operator-work-summary > button[aria-pressed="true"] .caseflow-metric-icon { color:var(--cmp-caseflow-teal); background:var(--cmp-surface-raised); }
-.caseflow-workspace .caseflow-metric-copy { display:grid; gap:2px; min-width:0; font-size:12px; line-height:1.25; }
-.caseflow-metric-copy > strong { color:var(--cmp-caseflow-ink); font-size:21px; font-weight:650; line-height:1.15; font-variant-numeric:tabular-nums; }
-.caseflow-metric-copy > .operator-overdue-count { color:var(--cmp-state-critical); }
-.caseflow-command-bar { display:flex; align-items:center; gap:8px; padding:9px 0; min-width:0; }
-.caseflow-command-bar > .ant-input-affix-wrapper { flex:1 1 360px; min-width:0; max-width:480px; height:34px; border-radius:6px; border-color:var(--cmp-caseflow-line); background:var(--cmp-surface-subtle); }
-.caseflow-command-bar .ant-btn { flex:0 0 auto; height:34px; border-radius:6px; box-shadow:none; }
-.caseflow-workspace .caseflow-filter-active { color:var(--cmp-caseflow-teal); border-color:var(--cmp-caseflow-teal); background:var(--cmp-caseflow-selected); }
+/* CTIC Assurance — commercial art direction candidate, My Work only.
+   One light navigation plane, compact queue controls, two independent reading surfaces. */
+.application-shell--assurance .desktop-sider,
+.application-shell--assurance .desktop-sider .main-menu,
+.application-shell--assurance .desktop-sider .ant-menu-sub,
+.assurance-mobile-navigation .main-menu,
+.assurance-mobile-navigation .ant-menu-sub { background:var(--cmp-caseflow-paper); }
+.application-shell--assurance .desktop-sider { border-inline-end:1px solid var(--cmp-caseflow-line); box-shadow:none; }
+:is(.application-shell--assurance,.assurance-mobile-navigation) .side-brand { color:var(--cmp-caseflow-navy); border-bottom:1px solid var(--cmp-caseflow-line); min-height:72px; gap:10px; padding:12px 14px; }
+:is(.application-shell--assurance,.assurance-mobile-navigation) .side-brand-mark { background:var(--cmp-caseflow-navy); color:#fff; width:42px; height:42px; border-radius:8px; letter-spacing:-.03em; }
+:is(.application-shell--assurance,.assurance-mobile-navigation) .side-brand-copy strong { font-size:13px; font-weight:700; }
+:is(.application-shell--assurance,.assurance-mobile-navigation) .side-brand-copy small { color:var(--cmp-caseflow-muted); font-size:11px; }
+:is(.application-shell--assurance,.assurance-mobile-navigation) .main-menu { padding:10px 8px; color:var(--cmp-caseflow-muted); }
+:is(.application-shell--assurance,.assurance-mobile-navigation) .main-menu .ant-menu-item-group-title { color:var(--cmp-caseflow-muted) !important; font-size:10px; letter-spacing:.06em; padding-block:12px 4px !important; }
+:is(.application-shell--assurance,.assurance-mobile-navigation) .main-menu :is(.ant-menu-item,.ant-menu-submenu-title) { color:var(--cmp-caseflow-muted); border-radius:6px; min-height:36px; line-height:36px; font-size:13px; }
+:is(.application-shell--assurance,.assurance-mobile-navigation) .main-menu .ant-menu-item-selected { color:var(--cmp-caseflow-teal); background:var(--cmp-caseflow-selected); font-weight:650; box-shadow:inset 3px 0 0 var(--cmp-caseflow-teal); }
+:is(.application-shell--assurance,.assurance-mobile-navigation) .main-menu :is(.ant-menu-item:not(.ant-menu-item-selected),.ant-menu-submenu-title):hover { color:var(--cmp-caseflow-navy); background:var(--cmp-caseflow-subtle); }
+:is(.application-shell--assurance,.assurance-mobile-navigation) .main-menu :is(.ant-menu-item,.ant-menu-submenu-title):focus-visible { outline:2px solid var(--cmp-focus-ring); outline-offset:-2px; }
+:is(.application-shell--assurance,.assurance-mobile-navigation) .side-module-switcher { border-top:1px solid var(--cmp-caseflow-line); }
+:is(.application-shell--assurance,.assurance-mobile-navigation) .side-module-switcher > span,
+:is(.application-shell--assurance,.assurance-mobile-navigation) .side-module-switcher .ant-select-arrow { color:var(--cmp-caseflow-muted); }
+:is(.application-shell--assurance,.assurance-mobile-navigation) .side-module-switcher .ant-select-selector { background:var(--cmp-caseflow-paper) !important; border-color:var(--cmp-caseflow-line) !important; color:var(--cmp-caseflow-ink) !important; }
+.application-shell--assurance .top-header { box-shadow:none; border-color:var(--cmp-caseflow-line); background:var(--cmp-caseflow-paper); }
+.application-shell--assurance .global-search-trigger { background:var(--cmp-caseflow-subtle); border-color:var(--cmp-caseflow-line); color:var(--cmp-caseflow-muted); max-width:420px; }
+.application-shell--assurance .application-content { background:var(--cmp-caseflow-canvas); padding-top:16px; }
+.application-shell--assurance .cmp-shell-breadcrumb { min-height:20px; margin-bottom:8px; }
+.caseflow-assurance { color:var(--cmp-caseflow-ink); gap:14px; min-width:0; }
+.caseflow-assurance .my-tasks-heading { margin-bottom:0; gap:12px; align-items:flex-end; }
+.caseflow-assurance .my-tasks-heading h1.ant-typography { font-size:32px; font-weight:650; letter-spacing:-.045em; line-height:1.15; color:var(--cmp-caseflow-navy); }
+.caseflow-assurance .my-tasks-heading .ant-typography-secondary { color:var(--cmp-caseflow-muted); font-size:13px; }
+.caseflow-heading-actions { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+.caseflow-sync-time { color:var(--cmp-caseflow-muted); font-size:11px; font-variant-numeric:tabular-nums; }
+.caseflow-heading-actions .ant-btn { border-color:var(--cmp-caseflow-line); border-radius:7px; box-shadow:none; }
+.caseflow-assurance .operator-work-surface { background:transparent; border:0; border-radius:0; box-shadow:none; overflow:visible; }
+.caseflow-assurance .operator-work-surface > .ant-card-body { padding:0; }
+.caseflow-assurance .operator-work-summary { display:grid; gap:6px; grid-template-columns:repeat(4,minmax(0,1fr)); margin:0; border:0; padding:4px; background:#e9edef; border-radius:9px; }
+.caseflow-assurance .operator-work-summary > button { display:flex; justify-content:flex-start; align-items:center; gap:8px; min-height:40px; padding:7px 11px; border:1px solid transparent; border-radius:6px; box-shadow:none; background:transparent; color:var(--cmp-caseflow-muted); }
+.caseflow-assurance .operator-work-summary > button[aria-pressed="true"] { background:var(--cmp-caseflow-paper); border-color:var(--cmp-caseflow-line); box-shadow:var(--cmp-caseflow-shadow); color:var(--cmp-caseflow-teal); }
+.caseflow-assurance .operator-work-summary > button:hover:not([aria-pressed="true"]) { background:rgba(255,255,255,.5); }
+.caseflow-assurance .caseflow-metric-icon { flex:0 0 16px; font-size:15px; color:inherit; }
+.caseflow-assurance .caseflow-metric-copy { display:flex; flex:1; align-items:center; justify-content:space-between; gap:5px; min-width:0; font-size:12px; line-height:1.3; }
+.caseflow-metric-copy > strong { color:var(--cmp-caseflow-ink); background:var(--cmp-caseflow-subtle); border:1px solid var(--cmp-caseflow-line); border-radius:5px; padding:2px 6px; font-size:13px; font-weight:650; line-height:1.2; font-variant-numeric:tabular-nums; }
+.caseflow-metric-copy > .operator-overdue-count { color:var(--cmp-state-critical); background:var(--cmp-state-critical-bg); border-color:var(--cmp-state-critical-border); }
+.caseflow-command-bar { display:flex; align-items:center; gap:8px; padding:12px 0; min-width:0; }
+.caseflow-command-bar > .ant-input-affix-wrapper { flex:1 1 360px; min-width:0; max-width:480px; height:36px; border-radius:7px; border-color:var(--cmp-caseflow-line); background:var(--cmp-caseflow-paper); }
+.caseflow-command-bar .ant-btn { flex:0 0 auto; height:36px; border-radius:7px; border-color:var(--cmp-caseflow-line); box-shadow:none; }
+.caseflow-assurance .caseflow-filter-active { color:var(--cmp-caseflow-teal); border-color:var(--cmp-caseflow-teal); background:var(--cmp-caseflow-selected); }
 .caseflow-result-count { margin-inline-start:auto; white-space:nowrap; font-size:12px; color:var(--cmp-caseflow-muted); }
-.caseflow-workspace .caseflow-advanced-filters { grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; padding-bottom:6px; margin-bottom:5px; }
+.caseflow-assurance .caseflow-advanced-filters { grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; padding-bottom:6px; margin-bottom:5px; }
 .caseflow-advanced-filters > * { min-width:0; }
-.caseflow-desk { display:grid; grid-template-columns:minmax(300px,.86fr) minmax(0,1.14fr); border-top:1px solid var(--cmp-caseflow-line); margin:0 calc(-1 * var(--cmp-space-4)) calc(-1 * var(--cmp-space-3)); min-width:0; height:420px; }
-.caseflow-queue,.caseflow-detail { min-width:0; min-height:0; display:flex; flex-direction:column; }
-.caseflow-queue { border-inline-end:1px solid var(--cmp-caseflow-line); background:var(--cmp-surface-subtle); }
-.caseflow-pane-heading,.caseflow-inspector-bar { flex:0 0 auto; min-height:42px; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 14px; border-bottom:1px solid var(--cmp-caseflow-line); background:var(--cmp-surface-raised); }
+.caseflow-desk { display:grid; grid-template-columns:minmax(300px,.86fr) minmax(0,1.14fr); gap:12px; min-width:0; height:420px; margin:0; }
+.caseflow-queue,.caseflow-detail { min-width:0; min-height:0; display:flex; flex-direction:column; border:1px solid var(--cmp-caseflow-line); border-radius:10px; overflow:hidden; background:var(--cmp-caseflow-paper); box-shadow:var(--cmp-caseflow-shadow); }
+.caseflow-pane-heading,.caseflow-inspector-bar { flex:0 0 auto; min-height:44px; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 14px; border-bottom:1px solid var(--cmp-caseflow-line); background:var(--cmp-caseflow-paper); }
 .caseflow-pane-heading h3,.caseflow-detail h3 { margin:0; font-size:13px; font-weight:650; color:var(--cmp-caseflow-ink); }
 .caseflow-pane-heading > span,.caseflow-inspector-nav > small { font-size:11px; color:var(--cmp-caseflow-muted); font-variant-numeric:tabular-nums; }
 .caseflow-inspector-bar > span { display:flex; align-items:center; gap:8px; color:var(--cmp-caseflow-muted); font-size:12px; font-weight:600; }
 .caseflow-inspector-nav { display:flex; align-items:center; gap:4px; }
 .caseflow-inspector-nav .ant-btn { color:var(--cmp-caseflow-muted); }
 .caseflow-queue-scroll,.caseflow-detail-scroll { flex:1 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
-.caseflow-task-row { display:grid; grid-template-columns:26px minmax(0,1fr) minmax(54px,auto); width:100%; align-items:start; gap:9px; text-align:left; background:var(--cmp-surface-raised); color:var(--cmp-caseflow-ink); font:inherit; border:0; border-bottom:1px solid var(--cmp-caseflow-line); border-inline-start:3px solid transparent; padding:10px 11px; cursor:pointer; min-width:0; }
-.caseflow-task-row:hover { background:var(--cmp-surface-subtle); }
-.caseflow-task-row[aria-current="true"] { background:var(--cmp-caseflow-selected); border-inline-start-color:var(--cmp-caseflow-teal); }
-.caseflow-task-row:focus-visible { outline:2px solid var(--cmp-focus-ring); outline-offset:-3px; }
+.caseflow-queue-scroll { padding:6px; }
+.caseflow-task-row { display:grid; grid-template-columns:30px minmax(0,1fr) minmax(54px,auto); width:100%; align-items:start; gap:9px; text-align:left; background:transparent; color:var(--cmp-caseflow-ink); font:inherit; border:1px solid transparent; border-radius:7px; padding:9px 9px; cursor:pointer; min-width:0; }
+.caseflow-task-row + .caseflow-task-row { margin-top:2px; }
+.caseflow-task-row:hover { background:var(--cmp-caseflow-subtle); }
+.caseflow-task-row[aria-current="true"] { background:var(--cmp-caseflow-selected); border-color:#c9e1da; box-shadow:inset 3px 0 0 var(--cmp-caseflow-teal); }
+.caseflow-task-row:focus-visible { outline:2px solid var(--cmp-focus-ring); outline-offset:-2px; }
 .caseflow-task-row:disabled { cursor:not-allowed; color:var(--cmp-text-secondary); }
-.caseflow-task-glyph { display:grid; place-items:center; width:26px; height:28px; border:1px solid var(--cmp-caseflow-line); background:var(--cmp-surface-raised); color:var(--cmp-caseflow-muted); border-radius:6px; font-size:14px; }
+.caseflow-task-glyph { display:grid; place-items:center; width:30px; height:30px; background:var(--cmp-caseflow-subtle); color:var(--cmp-caseflow-muted); border-radius:7px; font-size:15px; }
+.caseflow-task-row[aria-current="true"] .caseflow-task-glyph { background:var(--cmp-caseflow-paper); color:var(--cmp-caseflow-teal); }
 .caseflow-task-glyph[data-priority="URGENT"] { color:var(--cmp-state-critical); }
 .caseflow-task-glyph[data-priority="HIGH"] { color:var(--cmp-state-attention); }
 .caseflow-task-copy { display:grid; gap:3px; min-width:0; }
 .caseflow-task-copy strong { font-size:13px; font-weight:650; line-height:1.35; overflow-wrap:anywhere; }
 .caseflow-task-copy .caseflow-organization { font-size:12px; line-height:1.35; color:var(--cmp-caseflow-ink); overflow-wrap:anywhere; }
 .caseflow-task-copy .caseflow-record-id,.caseflow-task-copy small { font-size:11px; color:var(--cmp-caseflow-muted); overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
-.caseflow-task-row > span:last-child { font-size:11px; line-height:1.4; text-align:right; white-space:normal; max-width:92px; }
+.caseflow-task-row > span:last-child { font-size:11px; line-height:1.35; text-align:right; white-space:normal; max-width:84px; padding-top:2px; }
 .caseflow-task-copy .caseflow-delegated { color:var(--cmp-state-info); }
 .caseflow-queue-footer { flex:0 0 auto; padding:5px 10px; border-top:1px solid var(--cmp-caseflow-line); }
 .caseflow-queue-footer:empty { display:none; }
 .caseflow-queue-footer .ant-pagination { margin:0; justify-content:center; }
-.caseflow-detail-scroll { padding:16px 22px 12px; }
-.caseflow-detail-eyebrow { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; color:var(--cmp-caseflow-muted); font-size:11px; line-height:1.45; }
+.caseflow-detail-scroll { padding:20px 22px 12px; }
+.caseflow-record-header { display:flex; align-items:start; gap:12px; margin-bottom:18px; }
+.caseflow-record-mark { display:grid; place-items:center; flex:0 0 44px; width:44px; height:44px; border-radius:10px; color:var(--cmp-caseflow-teal); background:var(--cmp-caseflow-selected); font-size:23px; }
+.caseflow-record-heading { flex:1; min-width:0; }
+.caseflow-detail-eyebrow { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; color:var(--cmp-caseflow-muted); font-size:11px; line-height:1.45; }
 .caseflow-detail-eyebrow > span:first-child { min-width:0; }
-.caseflow-detail-eyebrow b { display:block; color:var(--cmp-caseflow-teal); font-weight:600; overflow-wrap:anywhere; }
 .caseflow-detail-eyebrow > span:last-child { flex:0 0 auto; max-width:35%; text-align:right; }
-.caseflow-detail-title { font-size:clamp(21px,1.8vw,26px); line-height:1.18; letter-spacing:-.035em; color:var(--cmp-caseflow-ink); margin:9px 0 3px; font-weight:650; overflow-wrap:anywhere; }
-.caseflow-detail-org { margin:0 0 12px; color:var(--cmp-caseflow-muted); font-size:13px; overflow-wrap:anywhere; }
-.caseflow-facts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; background:var(--cmp-surface-subtle); border:1px solid var(--cmp-caseflow-line); border-radius:6px; padding:10px 12px; margin:0 0 11px; }
+.caseflow-detail-title { font-size:clamp(21px,1.8vw,26px); line-height:1.18; letter-spacing:-.035em; color:var(--cmp-caseflow-navy); margin:6px 0 3px; font-weight:650; overflow-wrap:anywhere; }
+.caseflow-detail-org { margin:0 0 6px; color:var(--cmp-caseflow-muted); font-size:13px; overflow-wrap:anywhere; }
+.caseflow-record-reference { display:inline-block; color:var(--cmp-caseflow-muted); font-size:11px; font-variant-numeric:tabular-nums; background:var(--cmp-caseflow-subtle); border:1px solid var(--cmp-caseflow-line); border-radius:4px; padding:2px 6px; overflow-wrap:anywhere; }
+.caseflow-facts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; border-block:1px solid var(--cmp-caseflow-line); padding:12px 0; margin:0 0 14px; }
+.caseflow-facts > div + div { border-inline-start:1px solid var(--cmp-caseflow-line); padding-inline-start:12px; }
 .caseflow-facts dt,.caseflow-context dt { color:var(--cmp-caseflow-muted); font-size:12px; line-height:1.4; }
-.caseflow-facts dd { margin:4px 0 0; font-size:13px; font-weight:650; color:var(--cmp-caseflow-ink); overflow-wrap:anywhere; }
+.caseflow-facts dd { margin:4px 0 0; font-size:14px; font-weight:650; color:var(--cmp-caseflow-ink); overflow-wrap:anywhere; }
 .caseflow-facts dd.operator-priority[data-priority="HIGH"] { color:var(--cmp-state-attention); }
 .caseflow-facts dd.operator-priority[data-priority="URGENT"] { color:var(--cmp-state-critical); }
-.caseflow-context { display:grid; grid-template-columns:minmax(100px,.85fr) minmax(0,1.5fr); gap:7px 12px; margin:8px 0; align-items:baseline; }
+.caseflow-context { display:grid; grid-template-columns:minmax(100px,.85fr) minmax(0,1.5fr); gap:8px 12px; margin:8px 0; align-items:baseline; }
 .caseflow-context dd { margin:0; font-size:13px; color:var(--cmp-caseflow-ink); overflow-wrap:anywhere; }
 .caseflow-section-heading { display:flex; align-items:center; justify-content:space-between; }
 .caseflow-section-heading .ant-btn { color:var(--cmp-caseflow-muted); }
-.caseflow-description { color:var(--cmp-caseflow-muted); font-size:12px; line-height:1.5; margin:8px 0; overflow-wrap:anywhere; }
-.caseflow-detail-footer { flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 16px; border-top:1px solid var(--cmp-caseflow-line); background:var(--cmp-surface-raised); }
+.caseflow-description { color:var(--cmp-caseflow-muted); font-size:12px; line-height:1.5; margin:10px 0; overflow-wrap:anywhere; }
+.caseflow-record-metadata { border-top:1px solid var(--cmp-caseflow-line); padding:10px 0 0; color:var(--cmp-caseflow-muted); font-size:12px; }
+.caseflow-record-metadata summary { cursor:pointer; }
+.caseflow-record-metadata summary:focus-visible { outline:2px solid var(--cmp-focus-ring); outline-offset:3px; }
+.caseflow-detail-footer { flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 16px; border-top:1px solid var(--cmp-caseflow-line); background:var(--cmp-caseflow-paper); }
 .caseflow-access-note { display:flex; align-items:center; gap:8px; min-width:0; font-size:13px; color:var(--cmp-caseflow-muted); }
 .caseflow-access-note > span:last-child { display:grid; gap:2px; min-width:0; }
 .caseflow-access-note strong { color:var(--cmp-caseflow-ink); font-weight:600; font-size:12px; }
 .caseflow-access-note small { font-size:11px; line-height:1.35; }
-.caseflow-workspace .operator-task-action.ant-btn-primary { background:var(--cmp-caseflow-teal); border-color:var(--cmp-caseflow-teal); box-shadow:none; }
-.caseflow-detail-footer .operator-task-action { flex:0 0 auto; min-height:36px; padding:7px 12px; }
-.caseflow-workspace .my-tasks-updated-at { padding-bottom:0; font-size:11px; }
-.caseflow-workspace .my-task-mobile-card { padding:12px 0; }
-.caseflow-workspace .my-task-mobile-title .ant-typography { font-size:14px; }
-.caseflow-workspace .my-task-mobile-card > .ant-btn { min-height:36px; }
-@media(max-width:1199px) { .caseflow-workspace .caseflow-advanced-filters { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.caseflow-assurance .operator-task-action.ant-btn-primary { background:var(--cmp-caseflow-teal); border-color:var(--cmp-caseflow-teal); box-shadow:none; }
+.caseflow-detail-footer .operator-task-action { flex:0 0 auto; min-height:36px; padding:7px 12px; border-radius:6px; }
+.caseflow-detail-footer .operator-task-action.ant-btn-default { color:var(--cmp-caseflow-navy); border-color:#9eb0b8; }
+.caseflow-assurance .my-tasks-updated-at { display:none; }
+.caseflow-assurance .my-task-mobile-list { background:var(--cmp-caseflow-paper); padding:0 12px; border:1px solid var(--cmp-caseflow-line); border-radius:9px; }
+.caseflow-assurance .my-task-mobile-card { padding:12px 0; }
+.caseflow-assurance .my-task-mobile-title .ant-typography { font-size:14px; }
+.caseflow-assurance .my-task-mobile-card > .ant-btn { min-height:36px; }
+@media(max-width:1199px) { .caseflow-assurance .caseflow-advanced-filters { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:768px) {
-  .caseflow-workspace .my-tasks-heading h1.ant-typography { font-size:24px; }
-  .caseflow-heading-actions { flex-wrap:wrap; }
-  .caseflow-global-command kbd { display:none; }
-  .caseflow-workspace .operator-work-summary > button { gap:7px; padding:8px 10px; min-height:54px; }
-  .caseflow-workspace .caseflow-metric-icon { font-size:13px; flex-basis:24px; width:24px; height:24px; }
-  .caseflow-workspace .caseflow-metric-copy { gap:2px; font-size:11px; }
-  .caseflow-metric-copy > strong { font-size:18px; }
-  .caseflow-command-bar { flex-wrap:wrap; padding:9px 0; }
+  .caseflow-assurance .my-tasks-heading h1.ant-typography { font-size:26px; }
+  .caseflow-heading-actions { gap:8px; }
+  .caseflow-sync-time { display:none; }
+  .caseflow-assurance .my-tasks-updated-at { display:block; font-size:11px; }
+  .caseflow-assurance .operator-work-summary { grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; }
+  .caseflow-assurance .operator-work-summary > button { gap:6px; padding:8px 7px; min-height:44px; }
+  .caseflow-assurance .caseflow-metric-icon { font-size:13px; flex-basis:13px; }
+  .caseflow-assurance .caseflow-metric-copy { font-size:11px; }
+  .caseflow-command-bar { flex-wrap:wrap; padding:10px 0; }
   .caseflow-command-bar > .ant-input-affix-wrapper { flex:1 1 160px; }
   .caseflow-result-count { flex-basis:100%; font-size:11px; }
-  .caseflow-workspace .caseflow-advanced-filters > :first-child { grid-column:auto; }
+  .caseflow-assurance .caseflow-advanced-filters > :first-child { grid-column:auto; }
 }

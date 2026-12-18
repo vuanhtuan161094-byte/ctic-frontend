@@ -1139,7 +1139,7 @@ export function DashboardShell({ session, onLogout }: DashboardShellProps) {
           else openPlannedScreen("Chức năng đã chọn");
         }}
         selectedKeys={[["project-detail", "audit-workspace", "cap-workspace", "technical-review-workspace", "decision-workspace", "certificate-workspace"].includes(activeView) ? "projects" : activeView]}
-        theme="dark"
+        theme={!customerPortalMode && activeView === "my-tasks" ? "light" : "dark"}
       />
       <div className="side-module-switcher">
         <span>Phân hệ nghiệp vụ</span>
@@ -1159,9 +1159,9 @@ export function DashboardShell({ session, onLogout }: DashboardShellProps) {
   );
 
   return (
-    <Layout className={`application-shell ${customerPortalMode ? "application-shell--portal" : "application-shell--internal"}`}>
+    <Layout className={`application-shell ${customerPortalMode ? "application-shell--portal" : "application-shell--internal"} ${!customerPortalMode && activeView === "my-tasks" ? "application-shell--assurance" : ""}`}>
       {isDesktop ? <Sider className="desktop-sider" width={252}>{navigation}</Sider> : null}
-      <Drawer className="mobile-navigation" closable={false} onClose={() => setMobileMenuOpen(false)} open={mobileMenuOpen} placement="left" styles={{ body: { padding: 0, background: "var(--cmp-brand-strong)" } }} size={272}>{navigation}</Drawer>
+      <Drawer className={`mobile-navigation ${!customerPortalMode && activeView === "my-tasks" ? "assurance-mobile-navigation" : ""}`} closable={false} onClose={() => setMobileMenuOpen(false)} open={mobileMenuOpen} placement="left" styles={{ body: { padding: 0, background: !customerPortalMode && activeView === "my-tasks" ? "#ffffff" : "var(--cmp-brand-strong)" } }} size={272}>{navigation}</Drawer>
 
       <Layout>
         <Header className="top-header top-header-v2">
@@ -1282,7 +1282,6 @@ export function DashboardShell({ session, onLogout }: DashboardShellProps) {
             )
           ) : activeView === "my-tasks" ? (
             <MyTasksScreen
-              onOpenSearch={() => { setSearchCategory("all"); setSearchPage(1); setSearchOpen(true); }}
               onOpenPath={openWorkspacePath}
               roles={session.user.roles}
             />

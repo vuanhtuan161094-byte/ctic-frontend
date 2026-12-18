@@ -8,6 +8,10 @@ import {
   ClockCircleOutlined,
   UpOutlined,
   FolderOpenOutlined,
+  FileSearchOutlined,
+  AuditOutlined,
+  SafetyCertificateOutlined,
+  CalendarOutlined,
   FileTextOutlined,
   FilterOutlined,
   InfoCircleOutlined,
@@ -105,7 +109,6 @@ interface WorkTaskResponse {
 
 interface MyTasksScreenProps {
   roles: string[];
-  onOpenSearch: () => void;
   onOpenPath: (
     path: string | null,
     context?: Record<string, unknown> | null,
@@ -142,6 +145,22 @@ function normalizeWorkType(value: string) {
 
 function getWorkTypeLabel(value: string) {
   return workTypeLabels[normalizeWorkType(value)] ?? "Công việc nghiệp vụ";
+}
+
+function TaskTypeIcon({ type }: { type: string }) {
+  switch (normalizeWorkType(type)) {
+    case "CUSTOMER_APPLICATION_INTAKE":
+    case "APPLICATION_REVIEW": return <FileSearchOutlined />;
+    case "AUDIT_PLAN":
+    case "F04_TEAM_APPOINTMENT": return <CalendarOutlined />;
+    case "AUDIT_EXECUTION":
+    case "TECHNICAL_REVIEW":
+    case "REVIEWER_ASSIGNMENT":
+    case "CAP_ACTION_OR_REVIEW": return <AuditOutlined />;
+    case "CERTIFICATION_DECISION":
+    case "CERTIFICATE_ISSUE": return <SafetyCertificateOutlined />;
+    default: return <FileTextOutlined />;
+  }
 }
 
 function getTaskActionLabel(item: Pick<WorkTaskItem, "work_type" | "can_execute">) {
@@ -264,7 +283,7 @@ function getTaskDueMeta(item: Pick<WorkTaskItem, "due_at" | "sla_state" | "sla_l
 }
 
 
-export function MyTasksScreen({ onOpenPath, onOpenSearch }: MyTasksScreenProps) {
+export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
   const { t } = useLanguage();
   const [searchTerm, setSearchTerm] = useState("");
   const [timeFilter, setTimeFilter] = useState<TimeFilter>("all");
@@ -475,16 +494,14 @@ export function MyTasksScreen({ onOpenPath, onOpenSearch }: MyTasksScreenProps) 
   };
 
   return (
-    <div className="my-tasks-screen my-tasks-screen-v2 operator-workspace caseflow-workspace caseflow-intelligent" data-filters-open={showAdvancedFilters}>
+    <div className="my-tasks-screen my-tasks-screen-v2 operator-workspace caseflow-workspace caseflow-assurance" data-filters-open={showAdvancedFilters}>
       <div className="screen-heading-row my-tasks-heading">
         <div>
           <Title level={1}>Công việc</Title>
           <Text type="secondary">{t("Theo dõi, ưu tiên và xử lý công việc được phân công.")}</Text>
         </div>
         <div className="caseflow-heading-actions">
-          <Tooltip title={t("Tìm trên toàn hệ thống (Ctrl/⌘ + K)")} trigger={["hover", "focus"]}>
-            <Button className="caseflow-global-command" icon={<SearchOutlined />} onClick={onOpenSearch}>{t("Tìm toàn hệ thống")} <kbd>Ctrl K</kbd></Button>
-          </Tooltip>
+          <span className="caseflow-sync-time">{t("Dữ liệu cập nhật lúc")} {formatDateTime(showResults ? taskQuery.data?.generated_at : null)}</span>
         <Tooltip title={t("Tải lại dữ liệu công việc từ máy chủ")} trigger={["hover", "focus"]}>
           <Button aria-label={t("Làm mới")} className="caseflow-refresh"
             icon={<ReloadOutlined />} loading={taskQuery.isFetching}
@@ -493,7 +510,7 @@ export function MyTasksScreen({ onOpenPath, onOpenSearch }: MyTasksScreenProps) 
         </div>
       </div>
 
-      <Card className="my-tasks-table-card my-tasks-table-card-v2 operator-work-surface">
+      <Card className="my-tasks-table-card my-tasks-table-card-v2 operator-work-surface" variant="borderless">
         <section className="my-tasks-kpi-grid my-tasks-kpi-grid-v2 operator-work-summary" aria-label={t("Lọc công việc theo chỉ số")}>
           <Tooltip title={t("Bỏ lọc thời hạn; giữ các điều kiện lọc khác.")} trigger={["hover", "focus"]}>
             <button type="button" aria-pressed={timeFilter === "all"}
@@ -625,7 +642,7 @@ export function MyTasksScreen({ onOpenPath, onOpenSearch }: MyTasksScreenProps) 
                         }
                       }}
                       onClick={() => setSelectedTaskId(item.id)}>
-                      <span className="caseflow-task-glyph" data-priority={item.priority}><FileTextOutlined /></span>
+                      <span className="caseflow-task-glyph" data-priority={item.priority}><TaskTypeIcon type={item.work_type} /></span>
                       <span className="caseflow-task-copy" data-sla={item.sla_state}>
                         <strong>{getTaskTitle(item)}</strong>
                         {item.organization_name && <small className="caseflow-organization">{item.organization_name}</small>}
@@ -657,12 +674,15 @@ export function MyTasksScreen({ onOpenPath, onOpenSearch }: MyTasksScreenProps) 
                   </div>
                 </div>
                 <div className="caseflow-detail-scroll">
-                  <div className="caseflow-detail-eyebrow">
-                    <span>{getWorkTypeLabel(selectedTask.work_type)}{selectedTask.project_code && <b>{selectedTask.project_code}</b>}</span>
-                    <span className={selectedDue?.className}>{selectedDue?.label}</span>
+                  <div className="caseflow-record-header">
+                    <div className="caseflow-record-mark"><TaskTypeIcon type={selectedTask.work_type} /></div>
+                    <div className="caseflow-record-heading">
+                      <div className="caseflow-detail-eyebrow"><span>{getWorkTypeLabel(selectedTask.work_type)}</span><span className={selectedDue?.className}>{selectedDue?.label}</span></div>
+                      <h2 className="caseflow-detail-title">{getTaskTitle(selectedTask)}</h2>
+                      <p className="caseflow-detail-org">{selectedTask.organization_name || "—"}</p>
+                      {selectedTask.project_code && <span className="caseflow-record-reference">{selectedTask.project_code}</span>}
+                    </div>
                   </div>
-                  <h2 className="caseflow-detail-title">{getTaskTitle(selectedTask)}</h2>
-                  <p className="caseflow-detail-org">{selectedTask.organization_name || "—"}</p>
                   <dl className="caseflow-facts">
                     <div><dt>{t("Hạn xử lý")}</dt><dd>{selectedTask.due_at ? dayjs(selectedTask.due_at).format("DD/MM/YYYY") : "—"}</dd></div>
                     <div><dt>{t("Ưu tiên")}</dt><dd className="operator-priority" data-priority={selectedTask.priority}>{priorityMeta[selectedTask.priority].label}</dd></div>
@@ -675,12 +695,18 @@ export function MyTasksScreen({ onOpenPath, onOpenSearch }: MyTasksScreenProps) 
                     </Tooltip>
                   </div>
                   <dl className="caseflow-context">
-                    <dt>{t("Hồ sơ / dự án")}</dt><dd>{selectedTask.project_code || "—"}</dd>
                     <dt>{t("Người phụ trách")}</dt><dd>{selectedTask.assignee || "—"}</dd>
                     <dt>{t("Phân công")}</dt><dd>{selectedTask.is_delegated ? "Xử lý thay cho " + (selectedTask.delegated_from_user?.full_name || selectedTask.delegated_from_user?.username || "người ủy quyền") : t("Được phân công")}</dd>
                     {selectedTask.escalation_level ? <><dt>{t("Mức cảnh báo")}</dt><dd>{selectedTask.escalation_level}</dd></> : null}
                   </dl>
                   {selectedTask.description && <p className="caseflow-description">{selectedTask.description}</p>}
+                  <details className="caseflow-record-metadata">
+                    <summary>{t("Thông tin bản ghi")}</summary>
+                    <dl className="caseflow-context">
+                      <dt>{t("Ngày tạo")}</dt><dd>{formatDateTime(selectedTask.created_at)}</dd>
+                      <dt>{t("Cập nhật cuối")}</dt><dd>{formatDateTime(selectedTask.updated_at)}</dd>
+                    </dl>
+                  </details>
                 </div>
                 <div className="caseflow-detail-footer">
                   <div className="caseflow-access-note">
@@ -823,9 +849,7 @@ export function MyTasksScreen({ onOpenPath, onOpenSearch }: MyTasksScreenProps) 
         />
       </Modal>
 
-      <Text className="my-tasks-updated-at" type="secondary">
-        Dữ liệu cập nhật lúc {formatDateTime(showResults ? taskQuery.data?.generated_at : null)}
-      </Text>
+      <Text className="my-tasks-updated-at" type="secondary">{t("Dữ liệu cập nhật lúc")} {formatDateTime(showResults ? taskQuery.data?.generated_at : null)}</Text>
     </div>
   );
 }
