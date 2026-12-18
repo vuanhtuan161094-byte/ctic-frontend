@@ -135,6 +135,14 @@ test("application list keeps row actions compact and preserves open-details acce
   ).toEqual([]);
   await captureVisualBaseline(page, testInfo, "application-open-details");
   const workspace = page.locator(".record-workspace");
+  await expect(workspace.locator(".record-site-discrepancy")).toBeVisible();
+  await expect(workspace.locator(".record-grid > div").filter({hasText:"Số địa điểm trên hồ sơ"}).locator("dd")).toHaveText("2");
+  await expect(workspace.locator(".record-grid > div").filter({hasText:"Số bản ghi địa điểm"}).locator("dd")).toHaveText("0");
+  await workspace.getByRole("tab", {name:"Địa điểm (0)"}).click();
+  await expect(workspace.locator(".record-site-discrepancy:visible")).toBeVisible();
+  await expect(workspace.getByText("Chưa có dữ liệu", {exact:true})).toBeVisible();
+  await captureVisualBaseline(page, testInfo, "application-site-discrepancy");
+  await workspace.getByRole("tab", {name:"Tổng quan"}).click();
   const next = workspace.locator("footer .ant-btn-primary");
   for (const [width,height] of testInfo.project.name.startsWith("desktop") ? [[1440,900],[1366,768],[820,1180]] : [[390,844]]) {
     await page.setViewportSize({width,height});

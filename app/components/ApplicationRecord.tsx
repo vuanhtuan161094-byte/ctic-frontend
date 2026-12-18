@@ -213,6 +213,8 @@ export function ApplicationRecord({
   const yn = (value?: boolean | null) =>
     value == null ? null : value ? t("Có") : t("Không");
   const sites = r.sites ?? [];
+  const siteDetailsKnown = Array.isArray(r.sites);
+  const siteMismatch = siteDetailsKnown && r.site_count != null && r.site_count !== sites.length;
   const required = [
     !r.standard_name?.trim() && t("Tiêu chuẩn"),
     !r.certification_scope?.trim() && t("Phạm vi"),
@@ -283,6 +285,15 @@ export function ApplicationRecord({
   ]
     .filter((e) => e[0])
     .sort((a, b) => Date.parse(a[0]!) - Date.parse(b[0]!));
+  const siteSummary = (
+    <>
+      {group([
+        [t("Số địa điểm trên hồ sơ"), number(r.site_count) ?? "—"],
+        [t("Số bản ghi địa điểm"), siteDetailsKnown ? number(sites.length) : "—"],
+      ])}
+      {siteMismatch && <Alert className="record-site-discrepancy" type="warning" showIcon title={t("Số địa điểm trên hồ sơ không khớp số bản ghi chi tiết.")} />}
+    </>
+  );
   return (
     <div className="record-page">
       <div className="record-identity">
@@ -347,10 +358,9 @@ export function ApplicationRecord({
                       ] as [string, ReactNode][])
                     : []),
                 ])}
-                <h4>
-                  {t("Địa điểm chứng nhận")} ·{" "}
-                  {number(r.site_count ?? sites.length)}
-                </h4>
+                <h4>{t("Địa điểm chứng nhận")}</h4>
+                {siteSummary}
+                {sites.length === 0 && <p>{t(siteDetailsKnown ? "Chưa có dữ liệu" : "Chi tiết địa điểm chưa được cung cấp")}</p>}
                 {sites.map((site, i) => (
                   <div className="record-site" key={i}>
                     <b>{site.site_name || site.address}</b>
@@ -367,9 +377,11 @@ export function ApplicationRecord({
           },
           {
             key: "sites",
-            label: t("Địa điểm") + " (" + sites.length + ")",
-            children: sites.length
-              ? sites.map((site, i) => (
+            label: t("Địa điểm") + " (" + (siteDetailsKnown ? number(sites.length) : "—") + ")",
+            children: (
+              <>
+                {siteSummary}
+                {sites.length ? sites.map((site, i) => (
                   <section key={i}>
                     <h4>
                       {i + 1}. {site.site_name || site.address}{" "}
@@ -377,12 +389,11 @@ export function ApplicationRecord({
                     </h4>
                     {site.site_name && <p>{site.address}</p>}
                     <p>{site.activities}</p>
-                    <p>
-                      {t("Nhân sự")} · {number(site.employee_count) ?? "—"}
-                    </p>
+                    <p>{t("Nhân sự")} · {number(site.employee_count) ?? "—"}</p>
                   </section>
-                ))
-              : t("Chưa có dữ liệu"),
+                )) : <p>{t(siteDetailsKnown ? "Chưa có dữ liệu" : "Chi tiết địa điểm chưa được cung cấp")}</p>}
+              </>
+            ),
           },
           {
             key: "people",
