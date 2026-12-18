@@ -759,6 +759,7 @@ const messages = {
   "Lịch sử": ["History", "历史"],
   "Chưa có phạm vi được duyệt": ["No approved scope", "暂无已批准范围"],
   "Chờ duyệt phạm vi": ["Scope pending approval", "范围待批准"],
+  "Phạm vi chưa được duyệt": ["Scope not approved", "范围未批准"],
   "Mở phân công": ["Open appointment", "打开人员任命"],
   "Phạm vi đoàn": ["Team coverage", "审核组覆盖范围"],
   "Chương trình và vai trò": ["Programme and role", "方案及角色"],

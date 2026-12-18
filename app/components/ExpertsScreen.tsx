@@ -2319,10 +2319,11 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
   const plan = comparison?.plan;
   const scopeCount = comparison?.required_scopes.length ?? 0;
   const missing = comparison?.team_context?.missing_scope_ids.length;
+  const scopeBlocked = scopeCount === 0 || Boolean(comparison?.scope_status && comparison.scope_status !== "APPROVED");
   const scopeMessage = comparison?.scope_status === "NEEDS_APPROVAL"
     ? t("Chờ duyệt phạm vi") : t("Chưa có phạm vi được duyệt");
   const ready = (record: ExpertRecommendation) => record.eligible && record.coverage.total > 0
-    && scopeCount > 0 && (!comparison?.scope_status || comparison.scope_status === "APPROVED");
+    && !scopeBlocked;
   function verdict(record: ExpertRecommendation) {
     return <Tag color={ready(record) ? "green" : "red"}>
       {ready(record) ? t("Có thể phân công") : t("Không thể phân công")}
@@ -2346,12 +2347,15 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
     </div>;
   }
   function coverage(record:ExpertRecommendation) {
-    return scopeCount && record.coverage.total ? <div className="expert-summary-cell">
-      <b>{record.coverage.covered}/{record.coverage.total}</b>
-      {record.coverage.scopes.map((scope,i)=><Tag color={scope.qualified?"green":"orange"} key={i}>
-        IAF {scope.iaf_code} · NACE {scope.nace_code}
-      </Tag>)}
-    </div> : <span>—</span>;
+    return <div className="expert-summary-cell">
+      {scopeBlocked && <Text type="secondary" className="comparison-coverage-unverified">{t("Phạm vi chưa được duyệt")}</Text>}
+      {scopeCount > 0 && record.coverage.total > 0 ? <>
+        <b>{record.coverage.covered}/{record.coverage.total}</b>
+        {record.coverage.scopes.map((scope,i)=><Tag color={scopeBlocked ? "default" : scope.qualified ? "green" : "orange"} key={i}>
+          IAF {scope.iaf_code} · NACE {scope.nace_code}
+        </Tag>)}
+      </> : !scopeBlocked && <Text type="secondary">{t("Chưa xác minh")}</Text>}
+    </div>;
   }
   const programmes = (record:ExpertRecommendation) => <Space wrap size={4}>{record.competencies.map(item=>
     <Tag key={item.id}>{item.standard_code} · {label(roleLabels[normalize(item.competency_role)] ?? item.competency_role)}</Tag>)}</Space>;
@@ -3245,10 +3249,13 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
               <div><strong>{plan?.customer_name}</strong> · {plan?.project_code} · {plan?.standard_code}
                 <div>{businessDate(plan?.planned_start_date,language)} – {businessDate(plan?.planned_end_date,language)}</div>
               </div>
-              <div>{scopeCount ? <>
-                <strong>{t("Phạm vi đoàn")} · {missing==null?t("Chưa xác minh"):`${scopeCount-missing}/${scopeCount}`}</strong>
-                {recommendationQuery.data.required_scopes.map((s,i)=><div key={i}>IAF {s.iaf_code} · NACE {s.nace_code} {s.scope_description}</div>)}
-              </> : <Tag color="orange">{scopeMessage}</Tag>}</div>
+              <div>
+                {scopeBlocked && <Tag className="comparison-scope-gate" color="orange">{scopeMessage}</Tag>}
+                {scopeCount > 0 && <>
+                  <strong>{t("Phạm vi đoàn")} · {scopeBlocked || missing==null?t("Chưa xác minh"):`${scopeCount-missing}/${scopeCount}`}</strong>
+                  {recommendationQuery.data.required_scopes.map((s,i)=><div key={i}>IAF {s.iaf_code} · NACE {s.nace_code} {s.scope_description}</div>)}
+                </>}
+              </div>
               {canCompare && plan?.id && <Button onClick={()=>setAppointment(plan.id)}>{t("Mở phân công")}</Button>}
             </div>
             <div className="recommendation-toolbar">

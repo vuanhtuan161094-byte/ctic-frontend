@@ -505,17 +505,18 @@ test('training completion stays separate from evaluation and uses the selected e
   await page.screenshot({ path: info.outputPath('evaluate-training.png'), animations: 'disabled' });
 });
 
-test('expert recommendation fails closed for a plan without approved scopes', async ({ page }, info) => {
+for (const pending of [false, true]) {
+  test(`expert recommendation fails closed for ${pending ? 'pending' : 'missing'} approved scopes`, async ({ page }, info) => {
   if (info.project.name.startsWith("mobile")) await page.setViewportSize({width:390,height:844});
   await fixture(page, { withRecommendations: true });
   await page.route('**/experts/recommendations?*', route => route.fulfill({ json: {
     plan: { id: 'plan-1', plan_code: 'PLAN-001', customer_name: 'An Bình', standard_code: 'ISO 9001:2015' },
-    scope_status: 'NOT_CONFIGURED', required_scopes: [],
+    scope_status: pending ? 'NEEDS_APPROVAL' : 'NOT_CONFIGURED', required_scopes: pending ? [{ iaf_code: '14', nace_code: '22.19' }] : [],
     recommendations: [{
       expert: { id: 'demo', full_name: 'An Nguyễn' }, eligible: true,
       checks: { program_and_role: true, schedule_available: true, availability_available: true, independence_eligible: true },
       eligibility_reasons: [], competencies: [competency('matched')],
-      coverage: { covered: 0, total: 0, scopes: [] }, workload: { assigned_mandays: 0, engagement_count: 0 },
+      coverage: pending ? { covered: 1, total: 1, scopes: [{ iaf_code: '14', nace_code: '22.19', qualified: true }] } : { covered: 0, total: 0, scopes: [] }, workload: { assigned_mandays: 0, engagement_count: 0 },
     }],
   } }));
   await page.goto('/resources/experts');
@@ -523,12 +524,15 @@ test('expert recommendation fails closed for a plan without approved scopes', as
   const dialog = page.getByRole('dialog', { name: 'Đối chiếu chuyên gia theo kế hoạch' });
   await dialog.getByRole('combobox', { name: 'Kế hoạch đối chiếu chuyên gia' }).click();
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'PLAN-001' }).click();
-  await expect(dialog.getByText('Chưa có phạm vi được duyệt')).toBeVisible();
+  await expect(dialog.locator('.comparison-scope-gate')).toHaveText(pending ? 'Chờ duyệt phạm vi' : 'Chưa có phạm vi được duyệt');
+  await expect(dialog.locator('.comparison-coverage-unverified')).toHaveText('Phạm vi chưa được duyệt');
   await expect(dialog.getByText('Không thể phân công', {exact:true})).toBeVisible();
   await expect(dialog.locator('.recommendation-result')).not.toContainText(/0\/0|Có thể phân công|Đủ điều kiện/);
   await expect(dialog.getByRole('button', {name:'Mở phân công'})).toBeEnabled();
-  await page.screenshot({path:info.outputPath('scope-block.png'),animations:'disabled'});
+  await page.evaluate(() => document.fonts.ready);
+  await dialog.screenshot({path:info.outputPath('scope-block.png'),animations:'disabled'});
 });
+}
 
 test('expert record preserves search and leads to competence and audit evidence', async ({page}, info)=>{
   const h = await fixture(page,{withDetails:true});
