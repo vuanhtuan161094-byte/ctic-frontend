@@ -203,6 +203,10 @@ test("FIXTURE_10Y: work queue summarizes lifecycle tasks and supports status fil
     await captureVisualBaseline(page, testInfo, `fixture-10y-work-${size.width}x${size.height}`, { fullPage: false });
   }
 
+  const filterButton = page.getByRole("button", {name:"Bộ lọc", exact:true});
+  await expect(filterButton).toHaveAttribute("aria-expanded","false");
+  await filterButton.click();
+  await expect(filterButton).toHaveAttribute("aria-expanded","true");
   const doneResponse = page.waitForResponse((response) => new URL(response.url()).pathname === "/my-work" && new URL(response.url()).searchParams.get("status") === "DONE");
   await page.getByRole("combobox", { name: "Lọc trạng thái" }).click();
   await page.getByText("Đã hoàn thành", { exact: true }).last().click();

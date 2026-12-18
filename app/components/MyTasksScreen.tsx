@@ -3,9 +3,16 @@
 import { useLanguage } from "../lib/ui-language";
 import {
   ArrowRightOutlined,
+  CheckCircleOutlined,
+  ClockCircleOutlined,
   FileTextOutlined,
+  FilterOutlined,
+  InfoCircleOutlined,
+  LockOutlined,
   ReloadOutlined,
   SearchOutlined,
+  ThunderboltOutlined,
+  WarningOutlined,
 } from "@ant-design/icons";
 import { useQuery } from "@tanstack/react-query";
 import type { TableColumnsType } from "antd";
@@ -24,6 +31,7 @@ import {
   Space,
   Table,
   Tag,
+  Tooltip,
   Typography,
   message,
 } from "antd";
@@ -262,6 +270,7 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
   const [openingItemId, setOpeningItemId] = useState<string | null>(null);
   const [historyItem, setHistoryItem] = useState<WorkTaskItem | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [serverPage, setServerPage] = useState(1);
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const pageSize = 20;
@@ -423,48 +432,55 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
   const selectedTask = showResults ? (filteredItems.find(item => item.id === selectedTaskId && (item.can_view || item.can_execute))
     ?? filteredItems.find(item => item.can_view || item.can_execute)) : undefined;
   const selectedDue = selectedTask ? getTaskDueMeta(selectedTask) : undefined;
+  const activeFilters = Number(timeFilter !== "all") + Number(statusFilter !== "ACTIVE") + Number(priorityFilter !== "all") + Number(groupFilter !== "all");
+  const showAdvancedFilters = filtersOpen || taskQuery.isError;
 
   return (
-    <div className="my-tasks-screen my-tasks-screen-v2 operator-workspace caseflow-workspace">
+    <div className="my-tasks-screen my-tasks-screen-v2 operator-workspace caseflow-workspace caseflow-intelligent" data-filters-open={showAdvancedFilters}>
       <div className="screen-heading-row my-tasks-heading">
         <div>
           <Title level={1}>Công việc</Title>
           <Text type="secondary">{t("Chọn công việc để xem ngữ cảnh và mở đúng hồ sơ nghiệp vụ.")}</Text>
         </div>
-        <Button
-          icon={<ReloadOutlined />}
-          loading={taskQuery.isFetching}
-          onClick={() => void taskQuery.refetch()}
-        >
-          Làm mới
-        </Button>
+        <Tooltip title={t("Tải lại dữ liệu công việc từ máy chủ")} trigger={["hover", "focus"]}>
+          <Button aria-label={t("Làm mới")} className="caseflow-refresh"
+            icon={<ReloadOutlined />} loading={taskQuery.isFetching}
+            onClick={() => void taskQuery.refetch()}>{t("Làm mới")}</Button>
+        </Tooltip>
       </div>
 
       <Card className="my-tasks-table-card my-tasks-table-card-v2 operator-work-surface">
         <section className="my-tasks-kpi-grid my-tasks-kpi-grid-v2 operator-work-summary" aria-label={t("Lọc công việc theo chỉ số")}>
-          <button type="button" aria-pressed={timeFilter === "all"}
-            onClick={() => { setTimeFilter("all"); setServerPage(1); }}>
-            <span>Tổng việc cần xử lý</span><strong>{showResults ? summary.total : "—"}</strong>
-          </button>
-          <button type="button" aria-pressed={timeFilter === "overdue"}
-            onClick={() => { setTimeFilter("overdue"); setServerPage(1); }}>
-            <span>Đã quá hạn</span><strong className={showResults && summary.overdue ? "operator-overdue-count" : undefined}>{showResults ? summary.overdue : "—"}</strong>
-          </button>
-          <button type="button" aria-pressed={timeFilter === "due_soon"}
-            onClick={() => { setTimeFilter("due_soon"); setServerPage(1); }}>
-            <span>Đến hạn trong 7 ngày</span><strong>{showResults ? summary.due_soon : "—"}</strong>
-          </button>
-          <button type="button" aria-pressed={priorityFilter === "important"}
-            onClick={() => { setPriorityFilter(priorityFilter === "important" ? "all" : "important"); setServerPage(1); }}>
-            <span>Ưu tiên cao</span><strong>{showResults ? summary.high_priority : "—"}</strong>
-          </button>
+          <Tooltip title={t("Bỏ lọc thời hạn; giữ các điều kiện lọc khác.")} trigger={["hover", "focus"]}>
+            <button type="button" aria-pressed={timeFilter === "all"}
+              onClick={() => { setTimeFilter("all"); setServerPage(1); }}>
+              <CheckCircleOutlined className="caseflow-metric-icon" />
+              <span className="caseflow-metric-copy"><span>{t("Tổng việc cần xử lý")}</span><strong>{showResults ? summary.total : "—"}</strong></span>
+            </button>
+          </Tooltip>
+          <Tooltip title={t("Chỉ hiển thị công việc quá hạn theo SLA máy chủ.")} trigger={["hover", "focus"]}>
+            <button type="button" aria-pressed={timeFilter === "overdue"}
+              onClick={() => { setTimeFilter("overdue"); setServerPage(1); }}>
+              <WarningOutlined className="caseflow-metric-icon" />
+              <span className="caseflow-metric-copy"><span>{t("Đã quá hạn")}</span><strong className={showResults && summary.overdue ? "operator-overdue-count" : undefined}>{showResults ? summary.overdue : "—"}</strong></span>
+            </button>
+          </Tooltip>
+          <Tooltip title={t("Công việc đến hạn trong 7 ngày theo dữ liệu máy chủ.")} trigger={["hover", "focus"]}>
+            <button type="button" aria-pressed={timeFilter === "due_soon"}
+              onClick={() => { setTimeFilter("due_soon"); setServerPage(1); }}>
+              <ClockCircleOutlined className="caseflow-metric-icon" />
+              <span className="caseflow-metric-copy"><span>{t("Đến hạn trong 7 ngày")}</span><strong>{showResults ? summary.due_soon : "—"}</strong></span>
+            </button>
+          </Tooltip>
+          <Tooltip title={t("Lọc mức khẩn cấp và ưu tiên cao; bấm lại để bỏ lọc ưu tiên.")} trigger={["hover", "focus"]}>
+            <button type="button" aria-pressed={priorityFilter === "important"}
+              onClick={() => { setPriorityFilter(priorityFilter === "important" ? "all" : "important"); setServerPage(1); }}>
+              <ThunderboltOutlined className="caseflow-metric-icon" />
+              <span className="caseflow-metric-copy"><span>{t("Ưu tiên cao")}</span><strong>{showResults ? summary.high_priority : "—"}</strong></span>
+            </button>
+          </Tooltip>
         </section>
-        <div className="operator-work-list-heading caseflow-filter-heading">
-          <span>{t("Lọc công việc")}</span>
-          {showResults && <Text type="secondary" role="status">{matchingTotal} {t("Công việc").toLocaleLowerCase()}</Text>}
-        </div>
-        {taskQuery.isFetching ? <Text type="secondary">Đang cập nhật danh sách công việc...</Text> : null}
-        <div className="my-tasks-filters my-tasks-filters-v2">
+        <div className="caseflow-command-bar">
           <Input
             aria-label={t("Từ khóa tìm kiếm")}
             allowClear
@@ -473,6 +489,14 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
             prefix={<SearchOutlined />}
             value={searchTerm}
           />
+          <Tooltip title={t("Lọc theo thời hạn, trạng thái, ưu tiên và nhóm nghiệp vụ")} trigger={["hover", "focus"]}>
+            <Button aria-label={t("Bộ lọc")} aria-expanded={showAdvancedFilters} aria-controls="caseflow-advanced-filters"
+              icon={<FilterOutlined />} className={showAdvancedFilters || activeFilters ? "caseflow-filter-active" : ""}
+              onClick={() => setFiltersOpen(!showAdvancedFilters)}>{t("Bộ lọc")}{activeFilters ? ` (${activeFilters})` : ""}</Button>
+          </Tooltip>
+          <span className="caseflow-result-count" role="status">{taskQuery.isFetching ? t("Đang cập nhật") : showResults ? `${matchingTotal} ${t("Công việc").toLocaleLowerCase()}` : "—"}</span>
+        </div>
+        {showAdvancedFilters ? <div id="caseflow-advanced-filters" className="my-tasks-filters my-tasks-filters-v2 caseflow-advanced-filters">
           <Select
             aria-label="Lọc thời hạn"
             onChange={(value) => { setTimeFilter(value); setServerPage(1); }}
@@ -518,7 +542,7 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
             ]}
             value={groupFilter}
           />
-        </div>
+        </div> : <div id="caseflow-advanced-filters" hidden />}
 
         {searchTerm || statusFilter !== "ACTIVE" || [timeFilter, priorityFilter, groupFilter].some((item) => item !== "all") ? (
           <Button type="link" onClick={() => {
@@ -547,7 +571,8 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
                       onClick={() => setSelectedTaskId(item.id)}>
                       <span className="caseflow-task-copy" data-sla={item.sla_state}>
                         <strong>{getTaskTitle(item)}</strong>
-                        <small>{[item.project_code, item.organization_name].filter(Boolean).join(" · ") || getWorkTypeLabel(item.work_type)}</small>
+                        {item.organization_name && <small className="caseflow-organization">{item.organization_name}</small>}
+                        <small className="caseflow-record-id">{item.project_code || getWorkTypeLabel(item.work_type)}</small>
                         {item.is_delegated && <small className="caseflow-delegated">Xử lý thay cho {item.delegated_from_user?.full_name || item.delegated_from_user?.username || "người ủy quyền"}</small>}
                       </span>
                       <span className={due.className}>{due.label}</span>
@@ -574,7 +599,12 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
                     <div><dt>{t("Ưu tiên")}</dt><dd className="operator-priority" data-priority={selectedTask.priority}>{priorityMeta[selectedTask.priority].label}</dd></div>
                     <div><dt>{t("Trạng thái")}</dt><dd>{getStatusLabel(selectedTask.status)}</dd></div>
                   </dl>
-                  <h3>{t("Ngữ cảnh công việc")}</h3>
+                  <div className="caseflow-section-heading">
+                    <h3>{t("Ngữ cảnh công việc")}</h3>
+                    <Tooltip title={t("Dữ liệu lấy từ công việc đang chọn. Quyền thao tác do máy chủ xác định.")} trigger={["hover", "focus", "click"]}>
+                      <Button type="text" size="small" aria-label={t("Giải thích ngữ cảnh công việc")} icon={<InfoCircleOutlined />} />
+                    </Tooltip>
+                  </div>
                   <dl className="caseflow-context">
                     <dt>{t("Nhóm nghiệp vụ")}</dt><dd>{getWorkTypeLabel(selectedTask.work_type)}</dd>
                     <dt>{t("Hồ sơ / dự án")}</dt><dd>{selectedTask.project_code || "—"}</dd>
@@ -583,13 +613,13 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
                     {selectedTask.escalation_level ? <><dt>{t("Mức cảnh báo")}</dt><dd>{selectedTask.escalation_level}</dd></> : null}
                   </dl>
                   {selectedTask.description && <p className="caseflow-description">{selectedTask.description}</p>}
-                  <div className="caseflow-source-note" data-readonly={!selectedTask.can_execute}><FileTextOutlined /><div>
-                    <strong>{t(selectedTask.can_execute ? "Đi tới hồ sơ nguồn" : "Chỉ xem")}</strong>
-                    <p>{t(selectedTask.can_execute ? "Thực hiện nghiệp vụ tại hồ sơ nguồn theo quyền hiện có." : "Bản ghi chỉ xem, không thực hiện nghiệp vụ.")}</p>
-                  </div></div>
                 </div>
                 <div className="caseflow-detail-footer">
-                  <Text type="secondary">{selectedTask.can_execute ? t("Mở hồ sơ nghiệp vụ") : null}</Text>
+                  <div className="caseflow-access-note">
+                    {selectedTask.can_execute ? <FileTextOutlined /> : <LockOutlined />}
+                    <span><strong>{t(selectedTask.can_execute ? "Hồ sơ nguồn" : "Chỉ xem")}</strong>
+                      <small>{t(selectedTask.can_execute ? "Thao tác theo quyền hiện có." : "Không thay đổi dữ liệu nghiệp vụ.")}</small></span>
+                  </div>
                   <Button className="operator-task-action" type={selectedTask.can_execute ? "primary" : "default"}
                     disabled={!selectedTask.can_execute && !selectedTask.can_view}
                     loading={openingItemId === selectedTask.id}
