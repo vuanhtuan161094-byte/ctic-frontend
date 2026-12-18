@@ -328,7 +328,7 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
                   <Tag color="purple">
                     Xử lý thay cho {item.delegated_from_user?.full_name || item.delegated_from_user?.username || "người ủy quyền"}
                   </Tag>
-                ) : null}
+                ) : <Text type="secondary" className="operator-record-code">Được phân công</Text>}
               </Space>
               {item.project_code ? <span className="operator-record-code">{item.project_code}</span> : null}
               {item.description ? <p>{item.description}</p> : null}
@@ -530,7 +530,7 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
                             <Tag color="purple">
                               Xử lý thay cho {item.delegated_from_user?.full_name || item.delegated_from_user?.username || "người ủy quyền"}
                             </Tag>
-                          ) : null}
+                          ) : <Text type="secondary" className="operator-record-code">Được phân công</Text>}
                           {item.project_code ? <span className="operator-record-code">{item.project_code}</span> : null}
                         </Space>
                       </div>
