@@ -38,7 +38,6 @@ import {
   Select,
   Space,
   Tag,
-  Tooltip,
   message,
 } from "antd";
 import { recordMatcher } from "../lib/record-search";
@@ -1168,9 +1167,7 @@ export function DashboardShell({ session, onLogout }: DashboardShellProps) {
         <Header className="top-header top-header-v2">
           <div className="header-left">
             {!isDesktop ? <Button aria-label={t("Mở menu")} icon={<MenuOutlined />} onClick={() => setMobileMenuOpen(true)} type="text" /> : null}
-            <Tooltip title={customerPortalMode ? undefined : t("Tìm trên toàn hệ thống (Ctrl/⌘ + K)")} trigger={["hover", "focus"]}>
-              <button className="global-search-trigger" aria-label={customerPortalMode ? t("Tìm hồ sơ và chứng chỉ") : t("Tìm kiếm toàn hệ thống")} aria-keyshortcuts="Control+K Meta+K" onClick={() => setSearchOpen(true)} type="button"><SearchOutlined /><span>{customerPortalMode ? t("Tìm hồ sơ và chứng chỉ...") : t("Tìm toàn hệ thống...")}</span><kbd>Ctrl K</kbd></button>
-            </Tooltip>
+            <button className="global-search-trigger" aria-label={customerPortalMode ? t("Tìm hồ sơ và chứng chỉ") : t("Tìm kiếm toàn hệ thống")} aria-keyshortcuts="Control+K Meta+K" title={customerPortalMode ? undefined : t("Tìm trên toàn hệ thống (Ctrl/⌘ + K)")} onClick={() => setSearchOpen(true)} type="button"><SearchOutlined /><span>{customerPortalMode ? t("Tìm hồ sơ và chứng chỉ...") : t("Tìm toàn hệ thống...")}</span><kbd>Ctrl K</kbd></button>
           </div>
           <Space size={isDesktop ? 14 : 8}>
             <select className="cmp-language" aria-label="Ngôn ngữ / Language / 语言" value={language}
