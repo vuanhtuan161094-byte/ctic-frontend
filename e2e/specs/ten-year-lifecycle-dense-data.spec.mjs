@@ -175,17 +175,28 @@ test("FIXTURE_10Y: work queue summarizes lifecycle tasks and supports status fil
   for (const size of viewportSet(testInfo)) {
     await page.setViewportSize(size);
     await expectNoHorizontalOverflow(page);
-    const action = page.locator(".my-task-mobile-card, .my-tasks-table-card .ant-table-row").first().locator(".operator-task-action");
+    const action = size.width >= 1280
+      ? page.locator(".caseflow-detail .operator-task-action")
+      : page.locator(".caseflow-task-row, .my-task-mobile-card, .my-tasks-table-card .ant-table-row").first().locator(".operator-task-action");
     await expect(action).toBeVisible();
     if (size.width >= 1280) {
-      await expect(action).toBeInViewport({ratio: 1});
+      const rows = page.locator(".caseflow-task-row:not(:disabled)");
+      await expect(rows.first()).toBeVisible();
+      if (await rows.count() > 1) {
+        await rows.nth(1).click();
+        await expect(rows.nth(1)).toHaveAttribute("aria-current","true");
+        const title = await rows.nth(1).locator("strong").innerText();
+        await expect(page.locator(".caseflow-detail-title")).toHaveText(title);
+        await rows.first().click();
+      }
+      await expect(action).toBeInViewport({ratio:1});
       const fit = await action.evaluate(button => {
-        const cell = button.closest("td");
+        const footer = button.closest(".caseflow-detail-footer");
         const rect = button.getBoundingClientRect();
-        const bounds = cell.getBoundingClientRect();
+        const bounds = footer.getBoundingClientRect();
         return rect.left >= bounds.left && rect.right <= bounds.right && button.scrollWidth <= button.clientWidth + 1;
       });
-      expect(fit, "Task action fits its column without clipping").toBe(true);
+      expect(fit,"Caseflow action is fully visible").toBe(true);
     }
     await captureVisualBaseline(page, testInfo, `fixture-10y-work-${size.width}x${size.height}`, { fullPage: false });
   }
@@ -212,12 +223,12 @@ test("FIXTURE_10Y: work queue summarizes lifecycle tasks and supports status fil
   await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({hasText:"Đã quá hạn"}).click();
   await expect(page.getByText("Không thể tải công việc", {exact:true})).toBeVisible();
   await expect(page.getByRole("combobox", {name:"Lọc thời hạn"})).toBeVisible();
-  await expect(page.locator(".my-task-mobile-card, .my-tasks-table-card .ant-table-row")).toHaveCount(0);
+  await expect(page.locator(".caseflow-task-row, .my-task-mobile-card, .my-tasks-table-card .ant-table-row")).toHaveCount(0);
   await expect(page.locator(".my-tasks-kpi-grid-v2")).not.toContainText(String(activePayload.summary.total));
   await captureVisualBaseline(page, testInfo, "work-filter-error-recovery", {fullPage:false});
   await page.getByRole("button", {name:"Xóa bộ lọc", exact:true}).click();
   await expect(page.getByText("Không thể tải công việc", {exact:true})).toHaveCount(0);
-  await expect(page.locator(".my-task-mobile-card, .my-tasks-table-card .ant-table-row").first()).toBeVisible();
+  await expect(page.locator(".caseflow-task-row, .my-task-mobile-card, .my-tasks-table-card .ant-table-row").first()).toBeVisible();
   expect(api.writes).toEqual([]);
   expect(runtimeIssues.issues.filter(issue => issue !== "http-503: /my-work")).toEqual([]);
 });

@@ -217,3 +217,17 @@
 @media (prefers-reduced-motion: reduce) {
   .cmp-showcase *, .cmp-showcase *::before, .cmp-showcase *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+/* Hybrid Enterprise: approved direction; route-scoped golden candidate only.
+   A Ledger and C Executive use the same foundation; no separate themes. */
+.application-shell--internal:has(.caseflow-workspace) {
+  --cmp-caseflow-navy: #112f40;
+  --cmp-caseflow-teal: #086c69;
+  --cmp-caseflow-ink: #142c38;
+  --cmp-caseflow-muted: #55717c;
+  --cmp-caseflow-canvas: #eaf0f3;
+  --cmp-caseflow-line: #d3dfe4;
+  --cmp-caseflow-selected: #e3f0ee;
+  --cmp-caseflow-ivory: #f5f3ee;
+  --cmp-caseflow-champagne: #b69a67;
+}

@@ -2,6 +2,8 @@
 
 import { useLanguage } from "../lib/ui-language";
 import {
+  ArrowRightOutlined,
+  FileTextOutlined,
   ReloadOutlined,
   SearchOutlined,
 } from "@ant-design/icons";
@@ -246,6 +248,7 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ACTIVE");
   const [openingItemId, setOpeningItemId] = useState<string | null>(null);
   const [historyItem, setHistoryItem] = useState<WorkTaskItem | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [serverPage, setServerPage] = useState(1);
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const pageSize = 20;
@@ -254,7 +257,8 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
     return () => window.clearTimeout(id);
   }, [searchTerm]);
   const screens = Grid.useBreakpoint();
-  const useMobileTaskCards = !screens.md;
+  const useCaseflowDesk = Boolean(screens.xl);
+  const useMobileTaskCards = !screens.lg;
 
   const taskQuery = useQuery({
     queryKey: ["work-tasks", "me", statusFilter, timeFilter, priorityFilter, groupFilter, debouncedSearch, serverPage],
@@ -402,15 +406,17 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
   // A placeholder page does not confirm the currently selected filters.
   const awaitingResults = taskQuery.isLoading || taskQuery.isPlaceholderData;
   const showResults = !taskQuery.isError && !awaitingResults;
+  // Resolve selection against the current authorized server projection, never a cached record.
+  const selectedTask = showResults ? (filteredItems.find(item => item.id === selectedTaskId && (item.can_view || item.can_execute))
+    ?? filteredItems.find(item => item.can_view || item.can_execute)) : undefined;
+  const selectedDue = selectedTask ? getDueMeta(selectedTask.due_at) : undefined;
 
   return (
-    <div className="my-tasks-screen my-tasks-screen-v2 operator-workspace">
+    <div className="my-tasks-screen my-tasks-screen-v2 operator-workspace caseflow-workspace">
       <div className="screen-heading-row my-tasks-heading">
         <div>
           <Title level={1}>Công việc</Title>
-          <Text type="secondary">
-            Tổng hợp công việc từ hồ sơ, lịch đánh giá, thẩm xét, NC/CAP và chứng chỉ.
-          </Text>
+          <Text type="secondary">{t("Chọn công việc để xem ngữ cảnh và mở đúng hồ sơ nghiệp vụ.")}</Text>
         </div>
         <Button
           icon={<ReloadOutlined />}
@@ -514,6 +520,73 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
             action={<Button loading={taskQuery.isFetching} onClick={() => void taskQuery.refetch()}>{t("Thử lại")}</Button>} />
         ) : awaitingResults ? (
           <Skeleton active paragraph={{ rows: 6 }} />
+        ) : useCaseflowDesk ? (
+          <div className="caseflow-desk">
+            <section className="caseflow-queue" aria-label={t("Danh sách xử lý")}>
+              <div className="caseflow-pane-heading"><h3>{t("Danh sách xử lý")}</h3><span>{filteredItems.length}/{matchingTotal}</span></div>
+              <div className="caseflow-queue-scroll">
+                {filteredItems.length ? filteredItems.map(item => {
+                  const due = getDueMeta(item.due_at);
+                  return (
+                    <button type="button" className="caseflow-task-row" key={item.id}
+                      aria-current={selectedTask?.id === item.id ? "true" : undefined}
+                      disabled={!item.can_execute && !item.can_view}
+                      onClick={() => setSelectedTaskId(item.id)}>
+                      <span className="caseflow-task-copy">
+                        <strong>{getTaskTitle(item)}</strong>
+                        <small>{[item.project_code, item.organization_name].filter(Boolean).join(" · ") || getWorkTypeLabel(item.work_type)}</small>
+                        {item.is_delegated && <small className="caseflow-delegated">Xử lý thay cho {item.delegated_from_user?.full_name || item.delegated_from_user?.username || "người ủy quyền"}</small>}
+                      </span>
+                      <span className={due.className}>{item.sla_label || due.label}</span>
+                    </button>
+                  );
+                }) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("Không có công việc phù hợp bộ lọc")} />}
+              </div>
+              <div className="caseflow-queue-footer">
+                <Pagination current={serverPage} onChange={setServerPage} pageSize={pageSize}
+                  showSizeChanger={false} size="small" total={matchingTotal} hideOnSinglePage />
+              </div>
+            </section>
+            <section className="caseflow-detail" aria-label={t("Ngữ cảnh công việc")}>
+              {selectedTask ? <>
+                <div className="caseflow-detail-scroll">
+                  <div className="caseflow-detail-eyebrow">
+                    <span>{getWorkTypeLabel(selectedTask.work_type)}{selectedTask.project_code && <b>{selectedTask.project_code}</b>}</span>
+                    <span className={selectedDue?.className}>{selectedTask.sla_label || selectedDue?.label}</span>
+                  </div>
+                  <h2 className="caseflow-detail-title">{getTaskTitle(selectedTask)}</h2>
+                  <p className="caseflow-detail-org">{selectedTask.organization_name || "—"}</p>
+                  <dl className="caseflow-facts">
+                    <div><dt>{t("Hạn xử lý")}</dt><dd>{selectedTask.due_at ? dayjs(selectedTask.due_at).format("DD/MM/YYYY") : "—"}</dd></div>
+                    <div><dt>{t("Ưu tiên")}</dt><dd className="operator-priority" data-priority={selectedTask.priority}>{priorityMeta[selectedTask.priority].label}</dd></div>
+                    <div><dt>{t("Trạng thái")}</dt><dd>{getStatusLabel(selectedTask.status)}</dd></div>
+                  </dl>
+                  <h3>{t("Ngữ cảnh công việc")}</h3>
+                  <dl className="caseflow-context">
+                    <dt>{t("Nhóm nghiệp vụ")}</dt><dd>{getWorkTypeLabel(selectedTask.work_type)}</dd>
+                    <dt>{t("Hồ sơ / dự án")}</dt><dd>{selectedTask.project_code || "—"}</dd>
+                    <dt>{t("Người phụ trách")}</dt><dd>{selectedTask.assignee || "—"}</dd>
+                    <dt>{t("Phân công")}</dt><dd>{selectedTask.is_delegated ? "Xử lý thay cho " + (selectedTask.delegated_from_user?.full_name || selectedTask.delegated_from_user?.username || "người ủy quyền") : t("Được phân công")}</dd>
+                    {selectedTask.escalation_level ? <><dt>{t("Mức cảnh báo")}</dt><dd>{selectedTask.escalation_level}</dd></> : null}
+                  </dl>
+                  {selectedTask.description && <p className="caseflow-description">{selectedTask.description}</p>}
+                  <div className="caseflow-source-note"><FileTextOutlined /><div>
+                    <strong>{t(selectedTask.can_execute ? "Đi tới hồ sơ nguồn" : "Chỉ xem")}</strong>
+                    <p>{t(selectedTask.can_execute ? "Thực hiện nghiệp vụ tại hồ sơ nguồn theo quyền hiện có." : "Bản ghi chỉ xem, không thực hiện nghiệp vụ.")}</p>
+                  </div></div>
+                </div>
+                <div className="caseflow-detail-footer">
+                  <Text type="secondary">{t(selectedTask.can_execute ? "Mở hồ sơ nghiệp vụ" : "Chỉ xem")}</Text>
+                  <Button className="operator-task-action" type={selectedTask.can_execute ? "primary" : "default"}
+                    disabled={!selectedTask.can_execute && !selectedTask.can_view}
+                    loading={openingItemId === selectedTask.id}
+                    onClick={() => void openTask(selectedTask)}>
+                    {getTaskActionLabel(selectedTask)} <ArrowRightOutlined />
+                  </Button>
+                </div>
+              </> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("Chọn công việc để xem chi tiết")} />}
+            </section>
+          </div>
         ) : useMobileTaskCards ? (
           <div className="my-task-mobile-list">
             {mobilePageItems.length ? mobilePageItems.map((item) => {
@@ -640,7 +713,7 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
       </Modal>
 
       <Text className="my-tasks-updated-at" type="secondary">
-        Dữ liệu cập nhật lúc {formatDateTime(taskQuery.data?.generated_at)}
+        Dữ liệu cập nhật lúc {formatDateTime(showResults ? taskQuery.data?.generated_at : null)}
       </Text>
     </div>
   );
