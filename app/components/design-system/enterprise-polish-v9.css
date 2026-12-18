@@ -416,3 +416,76 @@
   .caseflow-result-count { flex-basis:100%; font-size:11px; }
   .caseflow-assurance .caseflow-advanced-filters > :first-child { grid-column:auto; }
 }
+
+/* Precision Ledger — managed personnel only. Preserve comparison and self-service layouts. */
+.application-shell--assurance .application-content:has(.precision-ledger) { background:var(--cmp-caseflow-canvas); padding-top:16px; }
+.precision-ledger { color:var(--cmp-caseflow-ink); min-width:0; }
+.precision-ledger .expert-directory:not([hidden]) { gap:12px; }
+.precision-ledger .expert-directory > .precision-directory-heading { align-items:flex-end; gap:10px 16px; }
+.precision-ledger .precision-directory-heading h3.ant-typography { color:var(--cmp-caseflow-navy); font-size:30px; font-weight:650; letter-spacing:-.04em; line-height:1.2; margin:0 0 3px; }
+.precision-ledger .precision-directory-heading .ant-typography-secondary { color:var(--cmp-caseflow-muted); font-size:13px; }
+.precision-ledger :is(.precision-primary-actions,.precision-register-actions) .ant-btn { border-radius:6px; box-shadow:none; }
+.precision-ledger :is(.precision-primary-actions,.expert-record>header,.expert-competency-tab-card>.ant-card-head) .ant-btn-primary { background:var(--cmp-caseflow-teal); border-color:var(--cmp-caseflow-teal); box-shadow:none; }
+.precision-overview { background:var(--cmp-caseflow-paper); border:1px solid var(--cmp-caseflow-line); border-radius:9px; box-shadow:var(--cmp-caseflow-shadow); min-width:0; }
+.precision-ledger .expert-kpi-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:0; }
+.precision-ledger .expert-kpi-grid > div { min-width:0; padding:10px 14px; }
+.precision-ledger .expert-kpi-grid > div + div { border-inline-start:1px solid var(--cmp-caseflow-line); }
+.precision-ledger .expert-kpi-grid .ant-statistic-title { color:var(--cmp-caseflow-muted); font-size:12px; line-height:1.4; margin-bottom:5px; }
+.precision-ledger .expert-kpi-grid .ant-statistic-content { color:var(--cmp-caseflow-navy); font-size:23px; font-weight:650; line-height:1.2; font-variant-numeric:tabular-nums; }
+.precision-ledger .expert-kpi-grid .ant-statistic-content-prefix { color:var(--cmp-caseflow-muted); font-size:16px; margin-inline-end:8px; }
+.precision-ledger .expert-kpi-grid > [data-attention=true] .ant-statistic-content { color:var(--cmp-state-attention,#995000); }
+.precision-overview-disclosure { border-top:1px solid var(--cmp-caseflow-line); padding:7px 14px; font-size:12px; color:var(--cmp-caseflow-muted); }
+.precision-overview-disclosure summary { cursor:pointer; }
+.precision-overview-disclosure[open] > .ant-space { margin-top:6px; }
+.precision-ledger .expert-list-card { border:1px solid var(--cmp-caseflow-line); border-radius:9px; box-shadow:var(--cmp-caseflow-shadow); overflow:hidden; }
+.precision-ledger .expert-list-card > .ant-card-head { padding:8px 14px; min-height:48px; border-color:var(--cmp-caseflow-line); }
+.precision-ledger .expert-list-card > .ant-card-head > .ant-card-head-wrapper { flex-wrap:wrap; gap:8px 12px; }
+.precision-ledger .expert-list-card > .ant-card-head .ant-card-head-title { min-width:0; white-space:normal; padding:0; }
+.precision-ledger .expert-list-card > .ant-card-head .ant-card-extra { margin-inline-start:auto; max-width:100%; padding:0; }
+.precision-list-title { display:flex; align-items:center; flex-wrap:wrap; gap:8px; color:var(--cmp-caseflow-ink); font-size:15px; font-weight:650; }
+.precision-list-title small { color:var(--cmp-caseflow-muted); background:var(--cmp-caseflow-subtle); border:1px solid var(--cmp-caseflow-line); padding:2px 6px; border-radius:4px; font-size:11px; font-weight:500; white-space:nowrap; }
+.precision-register-actions { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.precision-register-actions > span { color:var(--cmp-caseflow-muted); font-size:11px; }
+.precision-register-actions .ant-btn { font-size:12px; min-height:30px; padding-inline:9px; }
+.precision-ledger .expert-list-card > .ant-card-body { padding:10px 14px 12px; }
+.precision-ledger .expert-filter-bar { grid-template-columns:minmax(0,1fr) minmax(150px,200px); gap:8px; margin:0 0 10px; }
+.precision-ledger .expert-filter-bar .ant-input-affix-wrapper { border-color:var(--cmp-caseflow-line); border-radius:6px; }
+.precision-ledger .expert-filter-bar .ant-input::placeholder { color:var(--cmp-caseflow-muted); opacity:1; }
+.precision-ledger :is(.expert-list-card,.expert-competency-tab-card) .ant-table-thead>tr>th { background:var(--cmp-caseflow-subtle); color:var(--cmp-caseflow-muted); font-size:12px; font-weight:650; border-color:var(--cmp-caseflow-line); }
+.precision-ledger .expert-list-card .ant-table-tbody>tr>td { border-color:var(--cmp-caseflow-line); padding:8px; vertical-align:middle; }
+.precision-ledger .expert-list-card .ant-table-tbody>tr:hover>td { background:var(--cmp-caseflow-selected); }
+.precision-ledger .expert-name-button { color:var(--cmp-caseflow-ink); text-align:start; min-width:0; max-width:100%; gap:8px; }
+.precision-ledger .expert-name-button .ant-avatar,.precision-ledger .expert-record-identity .ant-avatar { color:var(--cmp-caseflow-teal); background:var(--cmp-caseflow-selected); flex-shrink:0; }
+.precision-ledger .expert-name-button > span:last-child { min-width:0; gap:2px; }
+.precision-ledger .expert-name-button strong { font-size:14px; font-weight:650; line-height:1.35; }
+.precision-ledger .expert-name-button small,.precision-ledger .expert-summary-cell small { color:var(--cmp-caseflow-muted); line-height:1.35; overflow-wrap:anywhere; }
+.precision-ledger .expert-summary-cell strong { color:var(--cmp-caseflow-ink); font-weight:600; }
+.precision-ledger .precision-open-record { border-radius:6px; color:var(--cmp-caseflow-teal); border-color:var(--cmp-caseflow-line); }
+.precision-ledger :is(.expert-name-button,.precision-open-record,.precision-overview-disclosure summary):focus-visible { outline:2px solid var(--cmp-focus-ring); outline-offset:2px; }
+.precision-ledger .expert-record { border-color:var(--cmp-caseflow-line); border-radius:10px; }
+.precision-ledger .expert-record > header { border-color:var(--cmp-caseflow-line); }
+.precision-ledger .expert-record-identity { flex:1 1 220px; min-width:0; display:flex; align-items:center; gap:10px; }
+.precision-ledger .expert-record-name h2 { font-size:23px; letter-spacing:-.025em; color:var(--cmp-caseflow-navy); font-weight:650; }
+.precision-ledger .expert-record-name { color:var(--cmp-caseflow-muted); }
+.precision-ledger .expert-facts { background:var(--cmp-caseflow-line); }
+.precision-ledger .expert-facts button { color:var(--cmp-caseflow-muted); background:var(--cmp-caseflow-subtle); }
+.precision-ledger .expert-facts button:hover,.precision-ledger .expert-facts button[aria-pressed=true] { color:var(--cmp-caseflow-teal); background:var(--cmp-caseflow-selected); }
+.precision-ledger .expert-detail-tabs .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn { color:var(--cmp-caseflow-teal); font-weight:600; }
+.precision-ledger .expert-detail-tabs .ant-tabs-ink-bar { background:var(--cmp-caseflow-teal); }
+.precision-ledger .expert-record .ant-card { border-color:var(--cmp-caseflow-line); border-radius:8px; }
+.precision-ledger .expert-record .ant-card-head-title { color:var(--cmp-caseflow-navy); }
+.precision-ledger .expert-record .ant-descriptions-item-label { color:var(--cmp-caseflow-muted); }
+@media(max-width:991px) {
+ .precision-ledger .expert-kpi-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .precision-ledger .expert-kpi-grid > div:nth-child(3) { border-inline-start:0; }
+ .precision-ledger .expert-kpi-grid > div:nth-child(n+3) { border-top:1px solid var(--cmp-caseflow-line); }
+ .precision-ledger .expert-list-card > .ant-card-head .ant-card-extra { margin-inline-start:0; }
+}
+@media(max-width:768px) {
+ .precision-ledger .precision-directory-heading h3.ant-typography { font-size:25px; }
+ .precision-ledger .expert-kpi-grid > div { padding:9px 10px; }
+ .precision-ledger .expert-kpi-grid .ant-statistic-content { font-size:21px; }
+ .precision-ledger .expert-filter-bar { grid-template-columns:minmax(0,1fr); }
+ .precision-ledger .expert-record-name h2 { font-size:19px; }
+ .precision-register-actions > span { flex-basis:100%; }
+}

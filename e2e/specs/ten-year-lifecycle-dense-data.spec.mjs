@@ -113,6 +113,8 @@ test("FIXTURE_10Y: personnel page displays 20 profiles and 38 scoped competency 
   await expect(page.locator(".expert-list-card")).toContainText(fixture.personnel[0].employee_code);
   expect(fixture.personnel).toHaveLength(20);
   expect(fixture.competencies).toHaveLength(38);
+  await expect(page.locator(".precision-overview .ant-statistic")).toHaveCount(4);
+  await expect(page.locator(".precision-list-title")).toContainText("20");
 
   for (const size of viewportSet(testInfo)) {
     await page.setViewportSize(size);
