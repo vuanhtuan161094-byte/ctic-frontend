@@ -4,7 +4,10 @@ import { useLanguage } from "../lib/ui-language";
 import {
   ArrowRightOutlined,
   CheckCircleOutlined,
+  DownOutlined,
   ClockCircleOutlined,
+  UpOutlined,
+  FolderOpenOutlined,
   FileTextOutlined,
   FilterOutlined,
   InfoCircleOutlined,
@@ -36,7 +39,7 @@ import {
   message,
 } from "antd";
 import dayjs from "dayjs";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { api, getErrorMessage } from "../lib/api";
 
@@ -102,6 +105,7 @@ interface WorkTaskResponse {
 
 interface MyTasksScreenProps {
   roles: string[];
+  onOpenSearch: () => void;
   onOpenPath: (
     path: string | null,
     context?: Record<string, unknown> | null,
@@ -260,7 +264,7 @@ function getTaskDueMeta(item: Pick<WorkTaskItem, "due_at" | "sla_state" | "sla_l
 }
 
 
-export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
+export function MyTasksScreen({ onOpenPath, onOpenSearch }: MyTasksScreenProps) {
   const { t } = useLanguage();
   const [searchTerm, setSearchTerm] = useState("");
   const [timeFilter, setTimeFilter] = useState<TimeFilter>("all");
@@ -271,6 +275,9 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
   const [historyItem, setHistoryItem] = useState<WorkTaskItem | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const deskRef = useRef<HTMLDivElement>(null);
+  const queueRef = useRef<HTMLDivElement>(null);
+  const [deskHeight, setDeskHeight] = useState<number>();
   const [serverPage, setServerPage] = useState(1);
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const pageSize = 20;
@@ -434,19 +441,56 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
   const selectedDue = selectedTask ? getTaskDueMeta(selectedTask) : undefined;
   const activeFilters = Number(timeFilter !== "all") + Number(statusFilter !== "ACTIVE") + Number(priorityFilter !== "all") + Number(groupFilter !== "all");
   const showAdvancedFilters = filtersOpen || taskQuery.isError;
+  const selectableTasks = filteredItems.filter(item => item.can_view || item.can_execute);
+  const selectedIndex = selectableTasks.findIndex(item => item.id === selectedTask?.id);
+  // Use the actual workspace origin rather than an estimated fixed header height.
+  // Keep the action in view on short desktop screens; natural scrolling on smaller screens.
+  useLayoutEffect(() => {
+    const desk = deskRef.current;
+    if (!desk) return;
+    const measure = () => {
+      const top = desk.getBoundingClientRect().top + window.scrollY;
+      setDeskHeight(Math.max(280, Math.floor(window.innerHeight - top - 42)));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    const observer = new ResizeObserver(measure);
+    const body = desk.parentElement;
+    if (body) for (const child of Array.from(body.children)) if (child !== desk) observer.observe(child);
+    const heading = desk.closest(".caseflow-workspace")?.querySelector(".my-tasks-heading");
+    if (heading) observer.observe(heading);
+    return () => { observer.disconnect(); window.removeEventListener("resize", measure); };
+  }, [showResults, useCaseflowDesk, showAdvancedFilters, activeFilters, searchTerm]);
+
+  const selectRelative = (direction: number, focusRow = false) => {
+    const next = selectableTasks[selectedIndex + direction];
+    if (!next) return;
+    setSelectedTaskId(next.id);
+    const row = Array.from(queueRef.current?.querySelectorAll<HTMLButtonElement>(".caseflow-task-row") ?? [])
+      .find(button => button.dataset.taskId === next.id);
+    if (row) {
+      row.scrollIntoView({ block: "nearest", inline: "nearest" });
+      if (focusRow) row.focus({ preventScroll: true });
+    }
+  };
 
   return (
     <div className="my-tasks-screen my-tasks-screen-v2 operator-workspace caseflow-workspace caseflow-intelligent" data-filters-open={showAdvancedFilters}>
       <div className="screen-heading-row my-tasks-heading">
         <div>
           <Title level={1}>Công việc</Title>
-          <Text type="secondary">{t("Chọn công việc để xem ngữ cảnh và mở đúng hồ sơ nghiệp vụ.")}</Text>
+          <Text type="secondary">{t("Theo dõi, ưu tiên và xử lý công việc được phân công.")}</Text>
         </div>
+        <div className="caseflow-heading-actions">
+          <Tooltip title={t("Tìm trên toàn hệ thống (Ctrl/⌘ + K)")} trigger={["hover", "focus"]}>
+            <Button className="caseflow-global-command" icon={<SearchOutlined />} onClick={onOpenSearch}>{t("Tìm toàn hệ thống")} <kbd>Ctrl K</kbd></Button>
+          </Tooltip>
         <Tooltip title={t("Tải lại dữ liệu công việc từ máy chủ")} trigger={["hover", "focus"]}>
           <Button aria-label={t("Làm mới")} className="caseflow-refresh"
             icon={<ReloadOutlined />} loading={taskQuery.isFetching}
             onClick={() => void taskQuery.refetch()}>{t("Làm mới")}</Button>
         </Tooltip>
+        </div>
       </div>
 
       <Card className="my-tasks-table-card my-tasks-table-card-v2 operator-work-surface">
@@ -558,17 +602,30 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
         ) : awaitingResults ? (
           <Skeleton active paragraph={{ rows: 6 }} />
         ) : useCaseflowDesk ? (
-          <div className="caseflow-desk">
+          <div className="caseflow-desk" ref={deskRef} style={deskHeight === undefined ? undefined : { height: deskHeight }}>
             <section className="caseflow-queue" aria-label={t("Danh sách xử lý")}>
               <div className="caseflow-pane-heading"><h3>{t("Danh sách xử lý")}</h3><span>{filteredItems.length}/{matchingTotal}</span></div>
-              <div className="caseflow-queue-scroll">
+              <div className="caseflow-queue-scroll" ref={queueRef}>
                 {filteredItems.length ? filteredItems.map(item => {
                   const due = getTaskDueMeta(item);
                   return (
-                    <button type="button" className="caseflow-task-row" key={item.id}
+                    <button type="button" className="caseflow-task-row" key={item.id} data-task-id={item.id}
                       aria-current={selectedTask?.id === item.id ? "true" : undefined}
                       disabled={!item.can_execute && !item.can_view}
+                      onKeyDown={event => {
+                        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                          event.preventDefault();
+                          const index = selectableTasks.findIndex(task => task.id === item.id);
+                          const next = selectableTasks[index + (event.key === "ArrowDown" ? 1 : -1)];
+                          if (next) {
+                            setSelectedTaskId(next.id);
+                            const row = Array.from(queueRef.current?.querySelectorAll<HTMLButtonElement>(".caseflow-task-row") ?? []).find(button => button.dataset.taskId === next.id);
+                            row?.focus();
+                          }
+                        }
+                      }}
                       onClick={() => setSelectedTaskId(item.id)}>
+                      <span className="caseflow-task-glyph" data-priority={item.priority}><FileTextOutlined /></span>
                       <span className="caseflow-task-copy" data-sla={item.sla_state}>
                         <strong>{getTaskTitle(item)}</strong>
                         {item.organization_name && <small className="caseflow-organization">{item.organization_name}</small>}
@@ -587,6 +644,18 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
             </section>
             <section className="caseflow-detail" aria-label={t("Ngữ cảnh công việc")}>
               {selectedTask ? <>
+                <div className="caseflow-inspector-bar">
+                  <span><FolderOpenOutlined /> {t("Chi tiết hồ sơ")}</span>
+                  <div className="caseflow-inspector-nav">
+                    <small>{selectedIndex + 1}/{selectableTasks.length}</small>
+                    <Tooltip title={t("Công việc trước (↑ trong danh sách)")} trigger={["hover", "focus"]}>
+                      <Button type="text" size="small" aria-label={t("Công việc trước")} icon={<UpOutlined />} disabled={selectedIndex <= 0} onClick={() => selectRelative(-1)} />
+                    </Tooltip>
+                    <Tooltip title={t("Công việc tiếp theo (↓ trong danh sách)")} trigger={["hover", "focus"]}>
+                      <Button type="text" size="small" aria-label={t("Công việc tiếp theo")} icon={<DownOutlined />} disabled={selectedIndex >= selectableTasks.length - 1} onClick={() => selectRelative(1)} />
+                    </Tooltip>
+                  </div>
+                </div>
                 <div className="caseflow-detail-scroll">
                   <div className="caseflow-detail-eyebrow">
                     <span>{getWorkTypeLabel(selectedTask.work_type)}{selectedTask.project_code && <b>{selectedTask.project_code}</b>}</span>
@@ -606,7 +675,6 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
                     </Tooltip>
                   </div>
                   <dl className="caseflow-context">
-                    <dt>{t("Nhóm nghiệp vụ")}</dt><dd>{getWorkTypeLabel(selectedTask.work_type)}</dd>
                     <dt>{t("Hồ sơ / dự án")}</dt><dd>{selectedTask.project_code || "—"}</dd>
                     <dt>{t("Người phụ trách")}</dt><dd>{selectedTask.assignee || "—"}</dd>
                     <dt>{t("Phân công")}</dt><dd>{selectedTask.is_delegated ? "Xử lý thay cho " + (selectedTask.delegated_from_user?.full_name || selectedTask.delegated_from_user?.username || "người ủy quyền") : t("Được phân công")}</dd>

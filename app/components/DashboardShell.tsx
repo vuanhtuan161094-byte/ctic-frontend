@@ -1282,6 +1282,7 @@ export function DashboardShell({ session, onLogout }: DashboardShellProps) {
             )
           ) : activeView === "my-tasks" ? (
             <MyTasksScreen
+              onOpenSearch={() => { setSearchCategory("all"); setSearchPage(1); setSearchOpen(true); }}
               onOpenPath={openWorkspacePath}
               roles={session.user.roles}
             />
