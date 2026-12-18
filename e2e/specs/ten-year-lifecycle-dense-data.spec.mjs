@@ -190,6 +190,8 @@ test("FIXTURE_10Y: work queue summarizes lifecycle tasks and supports status fil
         await rows.first().click();
       }
       await expect(action).toBeInViewport({ratio:1});
+      await expect(page.locator(".caseflow-task-row [class=task-due-neutral]").first()).toBeVisible();
+      await expect(page.locator(".caseflow-task-row [class=task-due-overdue]").first()).toBeVisible();
       const fit = await action.evaluate(button => {
         const footer = button.closest(".caseflow-detail-footer");
         const rect = button.getBoundingClientRect();

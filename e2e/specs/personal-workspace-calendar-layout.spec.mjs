@@ -175,7 +175,7 @@ test("personal calendar keeps events readable and navigable at desktop and mobil
 test("my work filters stay usable with a dense fixture on desktop and mobile", async ({ page }, testInfo) => {
   const { runtime, writes } = await openWorkspace(page);
   await page.goto("/work");
-  await expect(page.getByRole("heading", { name: "Công việc" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Công việc", exact: true, level: 1 })).toBeVisible();
   await expect(page.locator(".my-tasks-screen")).toBeVisible();
 
   const sizes = testInfo.project.name === "desktop-1440x900"
@@ -235,7 +235,7 @@ test("my work retrieves page 2 and searches beyond the first page", async ({ pag
   });
 
   await page.goto("/work");
-  await expect(page.getByRole("heading", { name: "Công việc" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Công việc", exact: true, level: 1 })).toBeVisible();
   await expect(page.locator(".my-tasks-screen")).toContainText("DEMO-HS-2026-001");
   await expect(page.locator(".my-tasks-screen")).not.toContainText("DEMO-HS-2026-021");
   await page.locator(".my-tasks-screen .ant-pagination-item-2").first().click();

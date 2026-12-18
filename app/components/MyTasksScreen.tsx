@@ -238,6 +238,19 @@ function getDueMeta(value?: string | null) {
     className: "task-due-neutral",
   };
 }
+// Keep the server's SLA label and severity together. Date-only fallback is
+// reserved for records without a recognized server SLA state.
+function getTaskDueMeta(item: Pick<WorkTaskItem, "due_at" | "sla_state" | "sla_label">) {
+  const fallback = getDueMeta(item.due_at);
+  const state = item.sla_state?.toUpperCase();
+  const className = state === "OVERDUE" || state?.startsWith("OVERDUE_L")
+    ? "task-due-overdue"
+    : state === "DUE_SOON" ? "task-due-soon"
+    : state === "ON_TRACK" || state === "COMPLETED" ? "task-due-neutral"
+    : fallback.className;
+  return { label: item.sla_label || fallback.label, className };
+}
+
 
 export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
   const { t } = useLanguage();
@@ -368,10 +381,10 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
         key: "due_at",
         width: 132,
         render: (value: string | null, item) => {
-          const due = getDueMeta(value);
+          const due = getTaskDueMeta(item);
           return (
             <Space orientation="vertical" size={2}>
-              <span className={due.className}>{item.sla_label || due.label}</span>
+              <span className={due.className}>{due.label}</span>
               {value && <small className="operator-due-date">{dayjs(value).format("DD/MM/YYYY")}</small>}
               {item.escalation_level ? (
                 <Tag color={item.escalation_level === 3 ? "red" : "orange"}>
@@ -409,7 +422,7 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
   // Resolve selection against the current authorized server projection, never a cached record.
   const selectedTask = showResults ? (filteredItems.find(item => item.id === selectedTaskId && (item.can_view || item.can_execute))
     ?? filteredItems.find(item => item.can_view || item.can_execute)) : undefined;
-  const selectedDue = selectedTask ? getDueMeta(selectedTask.due_at) : undefined;
+  const selectedDue = selectedTask ? getTaskDueMeta(selectedTask) : undefined;
 
   return (
     <div className="my-tasks-screen my-tasks-screen-v2 operator-workspace caseflow-workspace">
@@ -446,8 +459,8 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
             <span>Ưu tiên cao</span><strong>{showResults ? summary.high_priority : "—"}</strong>
           </button>
         </section>
-        <div className="operator-work-list-heading">
-          <h2>Danh sách công việc</h2>
+        <div className="operator-work-list-heading caseflow-filter-heading">
+          <span>{t("Lọc công việc")}</span>
           {showResults && <Text type="secondary" role="status">{matchingTotal} {t("Công việc").toLocaleLowerCase()}</Text>}
         </div>
         {taskQuery.isFetching ? <Text type="secondary">Đang cập nhật danh sách công việc...</Text> : null}
@@ -526,18 +539,18 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
               <div className="caseflow-pane-heading"><h3>{t("Danh sách xử lý")}</h3><span>{filteredItems.length}/{matchingTotal}</span></div>
               <div className="caseflow-queue-scroll">
                 {filteredItems.length ? filteredItems.map(item => {
-                  const due = getDueMeta(item.due_at);
+                  const due = getTaskDueMeta(item);
                   return (
                     <button type="button" className="caseflow-task-row" key={item.id}
                       aria-current={selectedTask?.id === item.id ? "true" : undefined}
                       disabled={!item.can_execute && !item.can_view}
                       onClick={() => setSelectedTaskId(item.id)}>
-                      <span className="caseflow-task-copy">
+                      <span className="caseflow-task-copy" data-sla={item.sla_state}>
                         <strong>{getTaskTitle(item)}</strong>
                         <small>{[item.project_code, item.organization_name].filter(Boolean).join(" · ") || getWorkTypeLabel(item.work_type)}</small>
                         {item.is_delegated && <small className="caseflow-delegated">Xử lý thay cho {item.delegated_from_user?.full_name || item.delegated_from_user?.username || "người ủy quyền"}</small>}
                       </span>
-                      <span className={due.className}>{item.sla_label || due.label}</span>
+                      <span className={due.className}>{due.label}</span>
                     </button>
                   );
                 }) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("Không có công việc phù hợp bộ lọc")} />}
@@ -552,7 +565,7 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
                 <div className="caseflow-detail-scroll">
                   <div className="caseflow-detail-eyebrow">
                     <span>{getWorkTypeLabel(selectedTask.work_type)}{selectedTask.project_code && <b>{selectedTask.project_code}</b>}</span>
-                    <span className={selectedDue?.className}>{selectedTask.sla_label || selectedDue?.label}</span>
+                    <span className={selectedDue?.className}>{selectedDue?.label}</span>
                   </div>
                   <h2 className="caseflow-detail-title">{getTaskTitle(selectedTask)}</h2>
                   <p className="caseflow-detail-org">{selectedTask.organization_name || "—"}</p>
@@ -570,13 +583,13 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
                     {selectedTask.escalation_level ? <><dt>{t("Mức cảnh báo")}</dt><dd>{selectedTask.escalation_level}</dd></> : null}
                   </dl>
                   {selectedTask.description && <p className="caseflow-description">{selectedTask.description}</p>}
-                  <div className="caseflow-source-note"><FileTextOutlined /><div>
+                  <div className="caseflow-source-note" data-readonly={!selectedTask.can_execute}><FileTextOutlined /><div>
                     <strong>{t(selectedTask.can_execute ? "Đi tới hồ sơ nguồn" : "Chỉ xem")}</strong>
                     <p>{t(selectedTask.can_execute ? "Thực hiện nghiệp vụ tại hồ sơ nguồn theo quyền hiện có." : "Bản ghi chỉ xem, không thực hiện nghiệp vụ.")}</p>
                   </div></div>
                 </div>
                 <div className="caseflow-detail-footer">
-                  <Text type="secondary">{t(selectedTask.can_execute ? "Mở hồ sơ nghiệp vụ" : "Chỉ xem")}</Text>
+                  <Text type="secondary">{selectedTask.can_execute ? t("Mở hồ sơ nghiệp vụ") : null}</Text>
                   <Button className="operator-task-action" type={selectedTask.can_execute ? "primary" : "default"}
                     disabled={!selectedTask.can_execute && !selectedTask.can_view}
                     loading={openingItemId === selectedTask.id}
@@ -590,7 +603,7 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
         ) : useMobileTaskCards ? (
           <div className="my-task-mobile-list">
             {mobilePageItems.length ? mobilePageItems.map((item) => {
-              const due = getDueMeta(item.due_at);
+              const due = getTaskDueMeta(item);
               return (
                 <article className="my-task-mobile-card" key={item.id}>
                   <div className="my-task-mobile-copy">
@@ -617,7 +630,7 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
                       <Tag color={priorityMeta[item.priority].color}>{priorityMeta[item.priority].label}</Tag>
                       <Tag>{getStatusLabel(item.status)}</Tag>
                       <span className={due.className}>
-                        {item.sla_label || due.label}
+                        {due.label}
                         {item.due_at ? ` · ${dayjs(item.due_at).format("DD/MM/YYYY")}` : ""}
                       </span>
                     </div>

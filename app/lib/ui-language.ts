@@ -80,6 +80,7 @@ const messages = {
   "Thử lại": ["Retry", "重试"],
   "Không thể tải công việc": ["Unable to load tasks", "无法加载工作任务"],
   "Lọc công việc theo chỉ số": ["Filter tasks by metric", "按指标筛选工作"],
+  "Lọc công việc": ["Filter tasks", "筛选工作"],
   "Chọn công việc để xem ngữ cảnh và mở đúng hồ sơ nghiệp vụ.": ["Select a task to see its context and open the relevant record.","选择工作任务，查看上下文并打开对应业务档案。"],
   "Danh sách xử lý": ["Work queue","待处理列表"],
   "Ngữ cảnh công việc": ["Task context","任务上下文"],
