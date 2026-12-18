@@ -218,9 +218,9 @@
   .cmp-showcase *, .cmp-showcase *::before, .cmp-showcase *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
 
-/* Hybrid Enterprise: approved direction; route-scoped golden candidate only.
-   A Ledger and C Executive use the same foundation; no separate themes. */
-.application-shell--assurance, .assurance-mobile-navigation {
+/* Hybrid Enterprise: shared internal shell and approved golden baseline.
+   Ledger and Executive use the same foundation; no separate themes. */
+.application-shell--assurance, .assurance-mobile-navigation, .assurance-command-palette {
   --cmp-caseflow-navy: #112f40;
   --cmp-caseflow-teal: #086c69;
   --cmp-caseflow-ink: #172a35;

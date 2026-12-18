@@ -284,7 +284,18 @@ test("global search uses authorized API paging and opens an exact customer and c
     });
   });
   await page.goto("/");
-  await page.locator(".global-search-trigger").click();
+  await expect(page.locator(".application-shell--internal.application-shell--assurance")).toBeVisible();
+  const searchTrigger = page.locator(".global-search-trigger");
+  await expect(searchTrigger).toHaveAttribute("aria-keyshortcuts", "Control+K Meta+K");
+  if (testInfo.project.name.includes("desktop")) {
+    await expect(page.locator(".desktop-sider .main-menu")).toBeVisible();
+    await expect(page.locator(".desktop-sider")).toHaveCSS("position", "sticky");
+    await expect(page.locator(".desktop-sider .side-module-switcher")).toBeInViewport();
+    await page.keyboard.press("Control+k");
+  } else {
+    await searchTrigger.click();
+  }
+  await expect(page.locator(".assurance-command-palette")).toBeVisible();
   await expect(page.getByText("Tìm kiếm toàn hệ thống", { exact: true })).toBeVisible();
   await page.getByPlaceholder("Tìm khách hàng, đơn, hồ sơ, chứng chỉ, công việc...").fill("dong a");
   await expect(page.locator(".search-result-area")).toContainText("Công ty Đông Á");

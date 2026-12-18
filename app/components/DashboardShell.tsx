@@ -38,6 +38,7 @@ import {
   Select,
   Space,
   Tag,
+  Tooltip,
   message,
 } from "antd";
 import { recordMatcher } from "../lib/record-search";
@@ -1139,7 +1140,7 @@ export function DashboardShell({ session, onLogout }: DashboardShellProps) {
           else openPlannedScreen("Chức năng đã chọn");
         }}
         selectedKeys={[["project-detail", "audit-workspace", "cap-workspace", "technical-review-workspace", "decision-workspace", "certificate-workspace"].includes(activeView) ? "projects" : activeView]}
-        theme={!customerPortalMode && activeView === "my-tasks" ? "light" : "dark"}
+        theme={customerPortalMode ? "dark" : "light"}
       />
       <div className="side-module-switcher">
         <span>Phân hệ nghiệp vụ</span>
@@ -1159,15 +1160,17 @@ export function DashboardShell({ session, onLogout }: DashboardShellProps) {
   );
 
   return (
-    <Layout className={`application-shell ${customerPortalMode ? "application-shell--portal" : "application-shell--internal"} ${!customerPortalMode && activeView === "my-tasks" ? "application-shell--assurance" : ""}`}>
+    <Layout className={`application-shell ${customerPortalMode ? "application-shell--portal" : "application-shell--internal"} ${!customerPortalMode ? "application-shell--assurance" : ""}`}>
       {isDesktop ? <Sider className="desktop-sider" width={252}>{navigation}</Sider> : null}
-      <Drawer className={`mobile-navigation ${!customerPortalMode && activeView === "my-tasks" ? "assurance-mobile-navigation" : ""}`} closable={false} onClose={() => setMobileMenuOpen(false)} open={mobileMenuOpen} placement="left" styles={{ body: { padding: 0, background: !customerPortalMode && activeView === "my-tasks" ? "#ffffff" : "var(--cmp-brand-strong)" } }} size={272}>{navigation}</Drawer>
+      <Drawer className={`mobile-navigation ${!customerPortalMode ? "assurance-mobile-navigation" : ""}`} closable={false} onClose={() => setMobileMenuOpen(false)} open={mobileMenuOpen} placement="left" styles={{ body: { padding: 0, background: !customerPortalMode ? "#ffffff" : "var(--cmp-brand-strong)" } }} size={272}>{navigation}</Drawer>
 
       <Layout>
         <Header className="top-header top-header-v2">
           <div className="header-left">
             {!isDesktop ? <Button aria-label={t("Mở menu")} icon={<MenuOutlined />} onClick={() => setMobileMenuOpen(true)} type="text" /> : null}
-            <button className="global-search-trigger" aria-label={customerPortalMode ? t("Tìm hồ sơ và chứng chỉ") : t("Tìm kiếm toàn hệ thống")} onClick={() => setSearchOpen(true)} type="button"><SearchOutlined /><span>{customerPortalMode ? t("Tìm hồ sơ và chứng chỉ...") : t("Tìm toàn hệ thống...")}</span><kbd>Ctrl K</kbd></button>
+            <Tooltip title={customerPortalMode ? undefined : t("Tìm trên toàn hệ thống (Ctrl/⌘ + K)")} trigger={["hover", "focus"]}>
+              <button className="global-search-trigger" aria-label={customerPortalMode ? t("Tìm hồ sơ và chứng chỉ") : t("Tìm kiếm toàn hệ thống")} aria-keyshortcuts="Control+K Meta+K" onClick={() => setSearchOpen(true)} type="button"><SearchOutlined /><span>{customerPortalMode ? t("Tìm hồ sơ và chứng chỉ...") : t("Tìm toàn hệ thống...")}</span><kbd>Ctrl K</kbd></button>
+            </Tooltip>
           </div>
           <Space size={isDesktop ? 14 : 8}>
             <select className="cmp-language" aria-label="Ngôn ngữ / Language / 语言" value={language}
@@ -1183,7 +1186,7 @@ export function DashboardShell({ session, onLogout }: DashboardShellProps) {
               onViewAll={() => setActiveView("notifications")}
             />
             <Dropdown menu={{ items: accountItems }} placement="bottomRight">
-              <button className="account-button" type="button"><Avatar icon={<UserOutlined />} />{isDesktop ? <span><strong>{getDisplayName(session)}</strong><small>{formatRole(session.user.roles?.[0])}</small></span> : null}</button>
+              <button className="account-button" type="button" aria-label={`${getDisplayName(session)} — ${formatRole(session.user.roles?.[0])}`} aria-haspopup="menu"><Avatar icon={<UserOutlined />} />{isDesktop ? <span><strong>{getDisplayName(session)}</strong><small>{formatRole(session.user.roles?.[0])}</small></span> : null}</button>
             </Dropdown>
           </Space>
         </Header>
@@ -1466,7 +1469,7 @@ export function DashboardShell({ session, onLogout }: DashboardShellProps) {
         </Content>
       </Layout>
 
-      <Modal footer={null} onCancel={() => { setSearchOpen(false); setSearchTerm(""); setSearchCategory("all"); setSearchPage(1); }} open={searchOpen} title={customerPortalMode ? t("Tìm hồ sơ và chứng chỉ") : t("Tìm kiếm toàn hệ thống")} width={720} afterOpenChange={(open) => { if (open) window.setTimeout(() => searchInputRef.current?.focus(), 50); }}>
+      <Modal className={customerPortalMode ? undefined : "assurance-command-palette"} footer={null} onCancel={() => { setSearchOpen(false); setSearchTerm(""); setSearchCategory("all"); setSearchPage(1); }} open={searchOpen} title={customerPortalMode ? t("Tìm hồ sơ và chứng chỉ") : t("Tìm kiếm toàn hệ thống")} width={720} afterOpenChange={(open) => { if (open) window.setTimeout(() => searchInputRef.current?.focus(), 50); }}>
         <div className="global-search-controls">
           <Input
             maxLength={100} ref={searchInputRef} allowClear aria-label={t("Từ khóa tìm kiếm")} prefix={<SearchOutlined />} size="large"
