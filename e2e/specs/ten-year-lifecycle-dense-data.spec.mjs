@@ -206,6 +206,13 @@ test("FIXTURE_10Y: work queue summarizes lifecycle tasks and supports status fil
       expect(fit,"Caseflow action is fully visible").toBe(true);
     }
     await captureVisualBaseline(page, testInfo, `fixture-10y-work-${size.width}x${size.height}`, { fullPage: false });
+    if (size.width === 1440) {
+      await page.getByRole("button", {name:"Giải thích ngữ cảnh công việc",exact:true}).hover();
+      await expect(page.getByRole("tooltip").filter({hasText:"Dữ liệu lấy từ công việc đang chọn."})).toBeVisible();
+      await captureVisualBaseline(page, testInfo, "assurance-context-tooltip", {fullPage:false});
+      await page.locator(".caseflow-pane-heading").hover();
+      await expect(page.getByRole("tooltip").filter({hasText:"Dữ liệu lấy từ công việc đang chọn."})).toBeHidden();
+    }
   }
 
   const filterButton = page.getByRole("button", {name:"Bộ lọc", exact:true});

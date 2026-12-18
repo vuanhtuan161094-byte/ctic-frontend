@@ -67,6 +67,8 @@ interface WorkTaskItem {
   project_code: string | null;
   organization_name: string | null;
   assignee: string | null;
+  assigned_user_id?: string | null;
+  assigned_role?: string | null;
   due_at: string | null;
   is_overdue: boolean;
   sla_state: string;
@@ -223,6 +225,34 @@ function normalize(value?: string | null) {
 function getStatusLabel(value?: string | null) {
   const status = normalize(value);
   return statusLabels[status] ?? status.replaceAll("_", " ");
+}
+
+// Display known unassigned role codes as role labels, not as person names.
+const taskAssigneeRoleLabels: Record<string, string> = {
+  ADMIN: "Quản trị viên hệ thống",
+  AUDITOR: "Chuyên gia đánh giá",
+  COORDINATOR: "Điều phối viên chứng nhận",
+  DECISION_MAKER: "Người ra quyết định",
+  LEAD_AUDITOR: "Trưởng đoàn đánh giá",
+  SALES: "Kinh doanh",
+  STAFF: "Nhân viên",
+  TECHNICAL_REVIEWER: "Thẩm xét viên kỹ thuật",
+  TECHNICAL_EXPERT: "Chuyên gia kỹ thuật",
+  APPROVER: "Người phê duyệt",
+  CERTIFICATION_MANAGER: "Quản lý chứng nhận",
+  WITNESS_EVALUATOR: "Chuyên gia đánh giá chứng kiến",
+  CUSTOMER: "Khách hàng",
+};
+
+function formatTaskAssignee(item: WorkTaskItem, translate: (label: string) => string) {
+  const assignee = item.assignee || "";
+  if (!assignee) return "—";
+  if (!item.assigned_user_id && (!item.assigned_role || item.assigned_role === assignee)) {
+    const label = Object.prototype.hasOwnProperty.call(taskAssigneeRoleLabels, assignee)
+      ? taskAssigneeRoleLabels[assignee] : undefined;
+    if (label) return translate(label);
+  }
+  return assignee;
 }
 
 function formatDateTime(value?: string | number | null) {
@@ -386,7 +416,7 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
               {item.description ? <p>{item.description}</p> : null}
               <small>
                 {item.organization_name ?? getWorkTypeLabel(item.work_type)}
-                {item.assignee ? ` · Phụ trách: ${item.assignee}` : ""}
+                {item.assignee ? ` · Phụ trách: ${formatTaskAssignee(item, t)}` : ""}
               </small>
             </div>
           </div>
@@ -695,7 +725,7 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
                     </Tooltip>
                   </div>
                   <dl className="caseflow-context">
-                    <dt>{t("Người phụ trách")}</dt><dd>{selectedTask.assignee || "—"}</dd>
+                    <dt>{t("Người phụ trách")}</dt><dd>{formatTaskAssignee(selectedTask, t)}</dd>
                     <dt>{t("Phân công")}</dt><dd>{selectedTask.is_delegated ? "Xử lý thay cho " + (selectedTask.delegated_from_user?.full_name || selectedTask.delegated_from_user?.username || "người ủy quyền") : t("Được phân công")}</dd>
                     {selectedTask.escalation_level ? <><dt>{t("Mức cảnh báo")}</dt><dd>{selectedTask.escalation_level}</dd></> : null}
                   </dl>
@@ -748,7 +778,7 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
                     {item.description ? <p>{item.description}</p> : null}
                     <small>
                       {item.organization_name ?? getWorkTypeLabel(item.work_type)}
-                      {item.assignee ? ` · Phụ trách: ${item.assignee}` : ""}
+                      {item.assignee ? ` · Phụ trách: ${formatTaskAssignee(item, t)}` : ""}
                     </small>
                     <div className="my-task-mobile-meta">
                       <Tag color={priorityMeta[item.priority].color}>{priorityMeta[item.priority].label}</Tag>
@@ -829,7 +859,7 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
             <Descriptions.Item label="Hồ sơ / dự án">
               {historyItem.project_code || historyItem.organization_name || "—"}
             </Descriptions.Item>
-            <Descriptions.Item label="Người phụ trách">{historyItem.assignee || "—"}</Descriptions.Item>
+            <Descriptions.Item label="Người phụ trách">{formatTaskAssignee(historyItem, t)}</Descriptions.Item>
             <Descriptions.Item label="Hạn xử lý">{formatDateTime(historyItem.due_at)}</Descriptions.Item>
             <Descriptions.Item label="Cập nhật cuối">{formatDateTime(historyItem.updated_at)}</Descriptions.Item>
             <Descriptions.Item label="Mô tả">{historyItem.description || "—"}</Descriptions.Item>
