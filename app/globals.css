@@ -10592,3 +10592,41 @@ input { font: inherit; }
   .expert-record .expert-profile-grid .ant-descriptions-item-label { white-space: normal; }
   .expert-record .ant-card-head { flex-wrap: wrap; padding-inline: 10px; }
 }
+
+/* Operator workspace: one surface, compact actionable summary, readable table. */
+.operator-workspace .operator-work-surface { border-radius: var(--cmp-radius-md); box-shadow: none; }
+.operator-workspace .operator-work-surface > .ant-card-body { padding: 0 var(--cmp-space-4) var(--cmp-space-3); }
+.operator-workspace .operator-work-summary { gap: 0; grid-template-columns: repeat(4,minmax(0,1fr)); margin: 0 calc(-1 * var(--cmp-space-4)) var(--cmp-space-3); border-bottom: 1px solid var(--cmp-border-default); }
+.operator-workspace .operator-work-summary > button { display: grid; gap: 3px; text-align: start; font: inherit; min-width: 0; padding: 12px 16px; border: 0; border-inline-end: 1px solid var(--cmp-border-default); border-bottom: 3px solid transparent; background: transparent; color: var(--cmp-text-secondary); cursor: pointer; }
+.operator-workspace .operator-work-summary > button:last-child { border-inline-end: 0; }
+.operator-workspace .operator-work-summary > button > span { font-size: var(--cmp-font-size-xs); font-weight: 500; line-height: 1.4; }
+.operator-workspace .operator-work-summary > button > strong { font-size: 24px; line-height: 1.15; font-variant-numeric: tabular-nums; color: var(--cmp-text-primary); font-weight: 650; }
+.operator-workspace .operator-work-summary > button > .operator-overdue-count { color: var(--cmp-state-critical); }
+.operator-workspace .operator-work-summary > button[aria-pressed="true"] { background: var(--cmp-surface-selected); border-bottom-color: var(--cmp-brand-primary); color: var(--cmp-brand-primary); }
+.operator-workspace .operator-work-summary > button:hover { background: var(--cmp-surface-subtle); }
+.operator-workspace .operator-work-summary > button:focus-visible { outline: 2px solid var(--cmp-focus-ring); outline-offset: -3px; }
+.operator-workspace .operator-work-list-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 10px; }
+.operator-workspace .operator-work-list-heading h2 { margin: 0; font-size: var(--cmp-font-size-md); font-weight: 650; }
+.operator-workspace .my-task-title-v2 { min-width: 0; gap: 8px; }
+.operator-workspace .my-task-title-v2 > div { overflow-wrap: anywhere; }
+.operator-workspace .my-task-priority-dot { display: none; }
+.operator-workspace .operator-record-code { display: block; color: var(--cmp-text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.operator-workspace .my-task-title p { margin: 3px 0; color: var(--cmp-text-secondary); font-size: var(--cmp-font-size-xs); }
+.operator-workspace .my-task-title small { color: var(--cmp-text-secondary); font-size: 11px; }
+.operator-workspace .operator-task-state { display: grid; gap: 4px; line-height: 1.4; }
+.operator-workspace .operator-priority { font-size: var(--cmp-font-size-xs); color: var(--cmp-text-secondary); }
+.operator-workspace .operator-priority[data-priority="HIGH"] { color: var(--cmp-state-attention); font-weight: 600; }
+.operator-workspace .operator-priority[data-priority="URGENT"] { color: var(--cmp-state-critical); font-weight: 600; }
+.operator-workspace .operator-due-date { color: var(--cmp-text-secondary); font-size: var(--cmp-font-size-xs); }
+.operator-workspace .operator-task-action { height: auto; min-height: 30px; max-width: 100%; white-space: normal; line-height: 1.35; padding: 5px 9px; }
+.operator-workspace .operator-task-action > span { white-space: normal; }
+.operator-workspace .my-task-mobile-list { gap: 0; }
+.operator-workspace .my-task-mobile-card { border: 0; border-bottom: 1px solid var(--cmp-border-default); border-radius: 0; grid-template-columns: minmax(0,1fr); padding: 12px 0; }
+.operator-workspace .my-task-mobile-card > .ant-btn { justify-self: end; }
+@media (max-width: 768px) {
+  .operator-workspace .operator-work-summary { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .operator-workspace .operator-work-summary > button:nth-child(2) { border-inline-end: 0; }
+  .operator-workspace .operator-work-summary > button:nth-child(-n+2) { box-shadow: inset 0 -1px var(--cmp-border-default); }
+  .operator-workspace .operator-work-summary > button { padding: 10px 12px; }
+  .operator-workspace .operator-work-summary > button > strong { font-size: 21px; }
+}

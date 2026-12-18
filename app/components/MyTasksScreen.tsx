@@ -2,12 +2,8 @@
 
 import { useLanguage } from "../lib/ui-language";
 import {
-  CheckCircleOutlined,
-  ClockCircleOutlined,
-  EyeOutlined,
   ReloadOutlined,
   SearchOutlined,
-  WarningOutlined,
 } from "@ant-design/icons";
 import { useQuery } from "@tanstack/react-query";
 import type { TableColumnsType } from "antd";
@@ -24,24 +20,17 @@ import {
   Select,
   Skeleton,
   Space,
-  Statistic,
   Table,
   Tag,
   Typography,
   message,
 } from "antd";
 import dayjs from "dayjs";
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { api, getErrorMessage } from "../lib/api";
 
 const { Text, Title } = Typography;
-
-function activateKpiWithKeyboard(event: KeyboardEvent<HTMLDivElement>, activate: () => void) {
-  if (event.key !== "Enter" && event.key !== " ") return;
-  event.preventDefault();
-  activate();
-}
 
 type TaskPriority = "URGENT" | "HIGH" | "NORMAL" | "LOW";
 type TimeFilter = "all" | "overdue" | "due_soon" | "no_due";
@@ -339,12 +328,10 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
                   <Tag color="purple">
                     Xử lý thay cho {item.delegated_from_user?.full_name || item.delegated_from_user?.username || "người ủy quyền"}
                   </Tag>
-                ) : <Tag color="blue">Được phân công</Tag>}
-                {item.project_code ? (
-                  <Tag className="task-project-code">{item.project_code}</Tag>
                 ) : null}
               </Space>
-              <p>{item.description}</p>
+              {item.project_code ? <span className="operator-record-code">{item.project_code}</span> : null}
+              {item.description ? <p>{item.description}</p> : null}
               <small>
                 {item.organization_name ?? getWorkTypeLabel(item.work_type)}
                 {item.assignee ? ` · Phụ trách: ${item.assignee}` : ""}
@@ -357,45 +344,31 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
         title: "Nhóm nghiệp vụ",
         dataIndex: "work_type",
         key: "group",
-        width: 205,
-        responsive: ["md"],
-        render: (value: string, item) => (
-          <div className="table-primary-cell">
-            <span>{getWorkTypeLabel(value)}</span>
-            <small>{getStatusLabel(item.status)}</small>
+        width: 142,
+        render: (value: string) => <span>{getWorkTypeLabel(value)}</span>,
+      },
+      {
+        title: "Trạng thái / Ưu tiên",
+        key: "state",
+        width: 142,
+        render: (_, item) => (
+          <div className="operator-task-state">
+            <span>{getStatusLabel(item.status)}</span>
+            <span className="operator-priority" data-priority={item.priority}>{priorityMeta[item.priority].label}</span>
           </div>
         ),
-      },
-      {
-        title: "Ưu tiên",
-        dataIndex: "priority",
-        key: "priority",
-        width: 135,
-        responsive: ["lg"],
-        render: (priority: TaskPriority) => (
-          <Tag color={priorityMeta[priority].color}>
-            {priorityMeta[priority].label}
-          </Tag>
-        ),
-      },
-      {
-        title: "Trạng thái",
-        dataIndex: "status",
-        key: "status",
-        width: 145,
-        responsive: ["lg"],
-        render: (status: string) => <Tag>{getStatusLabel(status)}</Tag>,
       },
       {
         title: "Hạn xử lý",
         dataIndex: "due_at",
         key: "due_at",
-        width: 155,
+        width: 132,
         render: (value: string | null, item) => {
           const due = getDueMeta(value);
           return (
             <Space orientation="vertical" size={2}>
               <span className={due.className}>{item.sla_label || due.label}</span>
+              {value && <small className="operator-due-date">{dayjs(value).format("DD/MM/YYYY")}</small>}
               {item.escalation_level ? (
                 <Tag color={item.escalation_level === 3 ? "red" : "orange"}>
                   Mức cảnh báo {item.escalation_level}
@@ -406,18 +379,18 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
         },
       },
       {
-        title: "",
+        title: "Thao tác",
         key: "action",
-        width: 92,
+        width: 168,
         fixed: "right",
         render: (_, item) => (
           <Button
             disabled={!item.can_execute && !item.can_view}
-            icon={<EyeOutlined />}
+            className="operator-task-action"
             loading={openingItemId === item.id}
             onClick={() => void openTask(item)}
             size="small"
-            type="primary"
+            type={item.can_execute ? "primary" : "default"}
           >
             {getTaskActionLabel(item)}
           </Button>
@@ -431,7 +404,7 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
   const showResults = !taskQuery.isError && !awaitingResults;
 
   return (
-    <div className="my-tasks-screen my-tasks-screen-v2">
+    <div className="my-tasks-screen my-tasks-screen-v2 operator-workspace">
       <div className="screen-heading-row my-tasks-heading">
         <div>
           <Title level={1}>Công việc</Title>
@@ -448,73 +421,29 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
         </Button>
       </div>
 
-      <section className="my-tasks-kpi-grid my-tasks-kpi-grid-v2">
-        <Card
-          className={timeFilter === "all" ? "task-kpi-active" : ""}
-          role="button"
-          tabIndex={0}
-          aria-pressed={timeFilter === "all"}
-          onKeyDown={(event) => activateKpiWithKeyboard(event, () => { setTimeFilter("all"); setServerPage(1); })}
-          onClick={() => { setTimeFilter("all"); setServerPage(1); }}
-        >
-          <Statistic
-            prefix={<CheckCircleOutlined />}
-            title="Tổng việc cần xử lý"
-            value={showResults ? summary.total : "—"}
-          />
-        </Card>
-        <Card
-          className={timeFilter === "overdue" ? "task-kpi-active" : ""}
-          role="button"
-          tabIndex={0}
-          aria-pressed={timeFilter === "overdue"}
-          onKeyDown={(event) => activateKpiWithKeyboard(event, () => { setTimeFilter("overdue"); setServerPage(1); })}
-          onClick={() => { setTimeFilter("overdue"); setServerPage(1); }}
-        >
-          <Statistic
-            prefix={<WarningOutlined />}
-            title="Đã quá hạn"
-            value={showResults ? summary.overdue : "—"}
-            styles={summary.overdue ? { content: { color: "#cf1322" } } : undefined}
-          />
-        </Card>
-        <Card
-          className={timeFilter === "due_soon" ? "task-kpi-active" : ""}
-          role="button"
-          tabIndex={0}
-          aria-pressed={timeFilter === "due_soon"}
-          onKeyDown={(event) => activateKpiWithKeyboard(event, () => { setTimeFilter("due_soon"); setServerPage(1); })}
-          onClick={() => { setTimeFilter("due_soon"); setServerPage(1); }}
-        >
-          <Statistic
-            prefix={<ClockCircleOutlined />}
-            title="Đến hạn trong 7 ngày"
-            value={showResults ? summary.due_soon : "—"}
-          />
-        </Card>
-        <Card
-          className={priorityFilter === "important" ? "task-kpi-active" : ""}
-          role="button"
-          tabIndex={0}
-          aria-pressed={priorityFilter === "important"}
-          onKeyDown={(event) => activateKpiWithKeyboard(event, () => { setPriorityFilter(priorityFilter === "important" ? "all" : "important"); setServerPage(1); })}
-          onClick={() =>
-            { setPriorityFilter(priorityFilter === "important" ? "all" : "important"); setServerPage(1); }
-          }
-        >
-          <Statistic
-            prefix={<WarningOutlined />}
-            title="Ưu tiên cao"
-            value={showResults ? summary.high_priority : "—"}
-          />
-        </Card>
-      </section>
-
-      {debouncedSearch && showResults ? (
-        <Text type="secondary">Tìm thấy {matchingTotal} công việc trong phạm vi quyền truy cập.</Text>
-      ) : null}
-
-      <Card className="my-tasks-table-card my-tasks-table-card-v2" title="Danh sách công việc">
+      <Card className="my-tasks-table-card my-tasks-table-card-v2 operator-work-surface">
+        <section className="my-tasks-kpi-grid my-tasks-kpi-grid-v2 operator-work-summary" aria-label={t("Lọc công việc theo chỉ số")}>
+          <button type="button" aria-pressed={timeFilter === "all"}
+            onClick={() => { setTimeFilter("all"); setServerPage(1); }}>
+            <span>Tổng việc cần xử lý</span><strong>{showResults ? summary.total : "—"}</strong>
+          </button>
+          <button type="button" aria-pressed={timeFilter === "overdue"}
+            onClick={() => { setTimeFilter("overdue"); setServerPage(1); }}>
+            <span>Đã quá hạn</span><strong className={showResults && summary.overdue ? "operator-overdue-count" : undefined}>{showResults ? summary.overdue : "—"}</strong>
+          </button>
+          <button type="button" aria-pressed={timeFilter === "due_soon"}
+            onClick={() => { setTimeFilter("due_soon"); setServerPage(1); }}>
+            <span>Đến hạn trong 7 ngày</span><strong>{showResults ? summary.due_soon : "—"}</strong>
+          </button>
+          <button type="button" aria-pressed={priorityFilter === "important"}
+            onClick={() => { setPriorityFilter(priorityFilter === "important" ? "all" : "important"); setServerPage(1); }}>
+            <span>Ưu tiên cao</span><strong>{showResults ? summary.high_priority : "—"}</strong>
+          </button>
+        </section>
+        <div className="operator-work-list-heading">
+          <h2>Danh sách công việc</h2>
+          {showResults && <Text type="secondary" role="status">{matchingTotal} {t("Công việc").toLocaleLowerCase()}</Text>}
+        </div>
         {taskQuery.isFetching ? <Text type="secondary">Đang cập nhật danh sách công việc...</Text> : null}
         <div className="my-tasks-filters my-tasks-filters-v2">
           <Input
@@ -601,8 +530,8 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
                             <Tag color="purple">
                               Xử lý thay cho {item.delegated_from_user?.full_name || item.delegated_from_user?.username || "người ủy quyền"}
                             </Tag>
-                          ) : <Tag color="blue">Được phân công</Tag>}
-                          {item.project_code ? <Tag className="task-project-code">{item.project_code}</Tag> : null}
+                          ) : null}
+                          {item.project_code ? <span className="operator-record-code">{item.project_code}</span> : null}
                         </Space>
                       </div>
                     </div>
@@ -622,11 +551,11 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
                   </div>
                   <Button
                     disabled={!item.can_execute && !item.can_view}
-                    icon={<EyeOutlined />}
+                    className="operator-task-action"
                     loading={openingItemId === item.id}
                     onClick={() => void openTask(item)}
                     size="small"
-                    type="primary"
+                    type={item.can_execute ? "primary" : "default"}
                   >
                     {getTaskActionLabel(item)}
                   </Button>
@@ -670,8 +599,8 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
             }}
             rowClassName={(item) => `task-row-priority-${item.priority.toLowerCase()}`}
             rowKey="id"
-            scroll={{ x: 1040 }}
-            size="middle"
+            scroll={{ x: 900 }}
+            size="small"
           />
         )}
       </Card>

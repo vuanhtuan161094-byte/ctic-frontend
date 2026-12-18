@@ -79,6 +79,7 @@ const messages = {
   "Không tìm kiếm được": ["Search failed", "搜索失败"],
   "Thử lại": ["Retry", "重试"],
   "Không thể tải công việc": ["Unable to load tasks", "无法加载工作任务"],
+  "Lọc công việc theo chỉ số": ["Filter tasks by metric", "按指标筛选工作"],
   "Mở": ["Open", "打开"],
   "Không tìm thấy bản ghi được phép xem. Hãy thử mã hồ sơ hoặc chọn nhóm dữ liệu khác.": ["No accessible records match. Try a case code or another category.", "没有匹配的可访问记录。请尝试档案编号或其他类别。"],
   "{count} kết quả": ["Results: {count}", "共 {count} 条结果"],

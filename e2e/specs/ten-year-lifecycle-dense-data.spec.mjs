@@ -175,6 +175,18 @@ test("FIXTURE_10Y: work queue summarizes lifecycle tasks and supports status fil
   for (const size of viewportSet(testInfo)) {
     await page.setViewportSize(size);
     await expectNoHorizontalOverflow(page);
+    const action = page.locator(".my-task-mobile-card, .my-tasks-table-card .ant-table-row").first().locator(".operator-task-action");
+    await expect(action).toBeVisible();
+    if (size.width >= 1280) {
+      await expect(action).toBeInViewport({ratio: 1});
+      const fit = await action.evaluate(button => {
+        const cell = button.closest("td");
+        const rect = button.getBoundingClientRect();
+        const bounds = cell.getBoundingClientRect();
+        return rect.left >= bounds.left && rect.right <= bounds.right && button.scrollWidth <= button.clientWidth + 1;
+      });
+      expect(fit, "Task action fits its column without clipping").toBe(true);
+    }
     await captureVisualBaseline(page, testInfo, `fixture-10y-work-${size.width}x${size.height}`, { fullPage: false });
   }
 

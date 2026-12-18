@@ -17,11 +17,10 @@ test("reports list and CSV use the same complete filtered set", async () => {
 
 test("task KPI filters are operable with keyboard and expose pressed state", async () => {
   const source = await file("app/components/MyTasksScreen.tsx");
-  assert.match(source, /function activateKpiWithKeyboard/);
-  assert.match(source, /event\.key !== "Enter" && event\.key !== " "/);
-  assert.equal((source.match(/role="button"/g) ?? []).length, 4);
+  // Native buttons provide Enter/Space activation without custom key handling.
+  assert.equal((source.match(/<button type="button" aria-pressed=/g) ?? []).length, 4);
   assert.equal((source.match(/aria-pressed=/g) ?? []).length, 4);
-  assert.equal((source.match(/onKeyDown=\{\(event\) => activateKpiWithKeyboard/g) ?? []).length, 4);
+  assert.match(source, /operator-work-summary/);
   assert.match(source, /pagination\?\.total/);
   assert.match(source, /params\.set\("search", debouncedSearch\)/);
   assert.match(source, /current: serverPage/);
