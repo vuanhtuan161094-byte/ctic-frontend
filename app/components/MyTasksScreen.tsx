@@ -314,7 +314,7 @@ function getTaskDueMeta(item: Pick<WorkTaskItem, "due_at" | "sla_state" | "sla_l
 
 
 export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
-  const { t } = useLanguage();
+  const { t, displayLabel } = useLanguage();
   const [searchTerm, setSearchTerm] = useState("");
   const [timeFilter, setTimeFilter] = useState<TimeFilter>("all");
   const [priorityFilter, setPriorityFilter] = useState("all");
@@ -416,7 +416,7 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
               {item.description ? <p>{item.description}</p> : null}
               <small>
                 {item.organization_name ?? getWorkTypeLabel(item.work_type)}
-                {item.assignee ? ` · Phụ trách: ${formatTaskAssignee(item, t)}` : ""}
+                {item.assignee ? ` · Phụ trách: ${formatTaskAssignee(item, displayLabel)}` : ""}
               </small>
             </div>
           </div>
@@ -725,7 +725,7 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
                     </Tooltip>
                   </div>
                   <dl className="caseflow-context">
-                    <dt>{t("Người phụ trách")}</dt><dd>{formatTaskAssignee(selectedTask, t)}</dd>
+                    <dt>{t("Người phụ trách")}</dt><dd>{formatTaskAssignee(selectedTask, displayLabel)}</dd>
                     <dt>{t("Phân công")}</dt><dd>{selectedTask.is_delegated ? "Xử lý thay cho " + (selectedTask.delegated_from_user?.full_name || selectedTask.delegated_from_user?.username || "người ủy quyền") : t("Được phân công")}</dd>
                     {selectedTask.escalation_level ? <><dt>{t("Mức cảnh báo")}</dt><dd>{selectedTask.escalation_level}</dd></> : null}
                   </dl>
@@ -778,7 +778,7 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
                     {item.description ? <p>{item.description}</p> : null}
                     <small>
                       {item.organization_name ?? getWorkTypeLabel(item.work_type)}
-                      {item.assignee ? ` · Phụ trách: ${formatTaskAssignee(item, t)}` : ""}
+                      {item.assignee ? ` · Phụ trách: ${formatTaskAssignee(item, displayLabel)}` : ""}
                     </small>
                     <div className="my-task-mobile-meta">
                       <Tag color={priorityMeta[item.priority].color}>{priorityMeta[item.priority].label}</Tag>
@@ -859,7 +859,7 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
             <Descriptions.Item label="Hồ sơ / dự án">
               {historyItem.project_code || historyItem.organization_name || "—"}
             </Descriptions.Item>
-            <Descriptions.Item label="Người phụ trách">{formatTaskAssignee(historyItem, t)}</Descriptions.Item>
+            <Descriptions.Item label="Người phụ trách">{formatTaskAssignee(historyItem, displayLabel)}</Descriptions.Item>
             <Descriptions.Item label="Hạn xử lý">{formatDateTime(historyItem.due_at)}</Descriptions.Item>
             <Descriptions.Item label="Cập nhật cuối">{formatDateTime(historyItem.updated_at)}</Descriptions.Item>
             <Descriptions.Item label="Mô tả">{historyItem.description || "—"}</Descriptions.Item>
