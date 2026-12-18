@@ -408,7 +408,7 @@ test('mobile expert development cards keep training and monitoring actions', asy
   expect(h.errors).toEqual([]);
 });
 
-test('desktop expert development keeps training and monitoring tables', async ({ page }) => {
+test('desktop expert development keeps training and monitoring tables', async ({ page }, info) => {
   const h = await fixture(page, { withDevelopment: true });
   await openAdmin(page);
   await page.getByRole('tab', { name: /Đào tạo & giám sát/ }).click();
@@ -418,6 +418,10 @@ test('desktop expert development keeps training and monitoring tables', async ({
     await expect(development.locator('.expert-development-tabs > .ant-tabs-nav')).toBeVisible();
     await expect(development.locator('.cmp-data-table--responsive').first()).toBeVisible();
     await expect(development.locator('.cmp-responsive-card-list').first()).toBeHidden();
+    if (info.project.name.startsWith('desktop')) {
+      await expect(development.locator('.ant-table:visible')).toContainText('SYN-中文-101');
+      await page.screenshot({ path: info.outputPath('precision-training-'+width+'.png'), animations:'disabled' });
+    }
   }
   const search = development.getByRole('textbox', { name: 'Tìm hồ sơ đào tạo và giám sát' });
   await search.fill('dao tao 中文');
@@ -427,6 +431,12 @@ test('desktop expert development keeps training and monitoring tables', async ({
   await development.getByRole('button', { name: 'Xóa bộ lọc' }).click();
   await development.getByRole('tab', { name: /Giám sát F.12/ }).click();
   await expect(development.getByRole('tabpanel', { name: /Giám sát F.12/ }).locator('tr[data-row-key="monitoring-1"]')).toBeVisible();
+  if (info.project.name.startsWith('desktop')) {
+    for (const width of [1440,1366]) {
+      await page.setViewportSize({width,height:width===1440?900:768});
+      await page.screenshot({path:info.outputPath('precision-monitoring-'+width+'.png'),animations:'disabled'});
+    }
+  }
   expect(h.errors).toEqual([]);
 });
 
@@ -468,7 +478,7 @@ test('mobile expert resource cards keep availability and independence actions', 
   expect(h.errors).toEqual([]);
 });
 
-test('desktop expert resources keep availability and independence tables', async ({ page }) => {
+test('desktop expert resources keep availability and independence tables', async ({ page }, info) => {
   const h = await fixture(page, { withResources: true });
   await openAdmin(page);
   await page.getByRole('tab', { name: /Nguồn lực & độc lập/ }).click();
@@ -478,13 +488,29 @@ test('desktop expert resources keep availability and independence tables', async
     await expect(resources.locator('> .ant-tabs-nav')).toBeVisible();
     await expect(resources.locator('.cmp-data-table--responsive').first()).toBeVisible();
     await expect(resources.locator('.cmp-responsive-card-list').first()).toBeHidden();
+    if (info.project.name.startsWith('desktop')) {
+      await expect(resources.locator('tr[data-row-key="availability-1"]')).toBeVisible();
+      await page.screenshot({path:info.outputPath('precision-availability-'+width+'.png'),animations:'disabled'});
+    }
   }
   await resources.getByRole('tab', { name: /Independence/ }).click();
   await expect(resources.getByRole('tabpanel', { name: /Independence/ }).locator('tr[data-row-key="conflict-1"]')).toBeVisible();
+  if (info.project.name.startsWith('desktop')) {
+    for (const width of [1440,1366]) {
+      await page.setViewportSize({width,height:width===1440?900:768});
+      await page.screenshot({path:info.outputPath('precision-independence-'+width+'.png'),animations:'disabled'});
+    }
+  }
   await resources.getByRole('tab', { name: /Resource overview/ }).click();
   const overview = resources.getByRole('tabpanel', { name: /Resource overview/ });
   await expect(overview.locator('.cmp-data-table--responsive').first()).toBeVisible();
   await expect(overview.locator('.cmp-responsive-card-list').first()).toBeHidden();
+  if (info.project.name.startsWith('desktop')) {
+    for (const width of [1440,1366]) {
+      await page.setViewportSize({width,height:width===1440?900:768});
+      await page.screenshot({path:info.outputPath('precision-resource-overview-'+width+'.png'),animations:'disabled'});
+    }
+  }
   expect(h.errors).toEqual([]);
 });
 
@@ -548,8 +574,25 @@ test('expert record preserves search and leads to competence and audit evidence'
     await page.screenshot({path:info.outputPath('profile-'+width+'.png'),animations:'disabled'});
   }
   await page.setViewportSize({width:1366,height:768});
-  await page.getByRole('tab',{name:/Nhật ký đánh giá/}).click();
-  await expect(page.getByRole('tabpanel',{name:/Nhật ký đánh giá/})).toContainText('PLAN-001');
+  // Reuse the populated record to capture the requested desktop sections; no new fixture or workflow.
+  if (info.project.name.startsWith('desktop')) {
+    for (const [key,name,record] of [
+      ['competencies',/Chương trình & lĩnh vực/,'ISO 9001:2015'],
+      ['experience',/Kinh nghiệm công việc/,'Công ty Kiểm định An Bình'],
+      ['certificates',/Chứng chỉ/,'LA-001'],
+      ['history',/Nhật ký đánh giá/,'PLAN-001'],
+    ]) {
+      await page.getByRole('tab',{name}).click();
+      await expect(page.getByRole('tabpanel',{name})).toContainText(record);
+      for (const width of [1440,1366]) {
+        await page.setViewportSize({width,height:width===1440?900:768});
+        await page.screenshot({path:info.outputPath('precision-'+key+'-'+width+'.png'),animations:'disabled'});
+      }
+    }
+  } else {
+    await page.getByRole('tab',{name:/Nhật ký đánh giá/}).click();
+    await expect(page.getByRole('tabpanel',{name:/Nhật ký đánh giá/})).toContainText('PLAN-001');
+  }
   await page.screenshot({path:info.outputPath('history.png'),animations:'disabled'});
   await page.keyboard.press('Escape');
   await expect(search).toHaveValue('CG-001');

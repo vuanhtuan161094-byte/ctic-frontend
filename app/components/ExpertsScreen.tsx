@@ -1818,7 +1818,7 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
       title: "",
       key: "action",
       width: 80,
-      render: (_, record) => <Button className="precision-open-record" onClick={() => openExpertProfile(record.id)}>{t("Mở")} <ArrowRightOutlined /></Button>,
+      render: (_, record) => <Button className="precision-open-record" aria-label={t("Mở")} onClick={() => openExpertProfile(record.id)}>{t("Mở")} <ArrowRightOutlined aria-hidden="true" /></Button>,
     },
   ];
 
