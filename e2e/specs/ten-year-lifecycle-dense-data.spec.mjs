@@ -188,6 +188,26 @@ test("FIXTURE_10Y: work queue summarizes lifecycle tasks and supports status fil
   expect(runtimeIssues.apiResponses.filter(({ path, status }) => path === "/my-work" && status === 200)).toHaveLength(2);
   expect(api.writes).toEqual([]);
   expect(runtimeIssues.issues).toEqual([]);
+
+  // Deliberate API failure: controls remain available but no stale task can open.
+  await page.route(/\/my-work\?/, async route => {
+    if (new URL(route.request().url()).searchParams.get("due") === "overdue") {
+      return route.fulfill({status:503, json:{message:"Controlled fixture: unavailable"}});
+    }
+    return route.fallback();
+  });
+  await page.getByRole("combobox", {name:"Lọc thời hạn"}).click();
+  await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({hasText:"Đã quá hạn"}).click();
+  await expect(page.getByText("Không thể tải công việc", {exact:true})).toBeVisible();
+  await expect(page.getByRole("combobox", {name:"Lọc thời hạn"})).toBeVisible();
+  await expect(page.locator(".my-task-mobile-card, .my-tasks-table-card .ant-table-row")).toHaveCount(0);
+  await expect(page.locator(".my-tasks-kpi-grid-v2")).not.toContainText(String(activePayload.summary.total));
+  await captureVisualBaseline(page, testInfo, "work-filter-error-recovery", {fullPage:false});
+  await page.getByRole("button", {name:"Xóa bộ lọc", exact:true}).click();
+  await expect(page.getByText("Không thể tải công việc", {exact:true})).toHaveCount(0);
+  await expect(page.locator(".my-task-mobile-card, .my-tasks-table-card .ant-table-row").first()).toBeVisible();
+  expect(api.writes).toEqual([]);
+  expect(runtimeIssues.issues.filter(issue => issue !== "http-503: /my-work")).toEqual([]);
 });
 
 test("FIXTURE_10Y: certificate previews stay visibly non-legal and cannot expose official links", async ({ page }, testInfo) => {

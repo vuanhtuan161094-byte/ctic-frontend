@@ -425,27 +425,10 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
       },
     ];
 
-  if (taskQuery.isLoading) {
-    return (
-      <div className="my-tasks-screen">
-        <Skeleton active paragraph={{ rows: 10 }} />
-      </div>
-    );
-  }
-
-  if (taskQuery.isError) {
-    return (
-      <Alert
-        action={
-          <Button onClick={() => void taskQuery.refetch()}>Thử lại</Button>
-        }
-        description={getErrorMessage(taskQuery.error)}
-        message="Không thể tải công việc"
-        showIcon
-        type="error"
-      />
-    );
-  }
+  // Keep recovery controls mounted even when the selected server query fails.
+  // A placeholder page does not confirm the currently selected filters.
+  const awaitingResults = taskQuery.isLoading || taskQuery.isPlaceholderData;
+  const showResults = !taskQuery.isError && !awaitingResults;
 
   return (
     <div className="my-tasks-screen my-tasks-screen-v2">
@@ -477,7 +460,7 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
           <Statistic
             prefix={<CheckCircleOutlined />}
             title="Tổng việc cần xử lý"
-            value={summary.total}
+            value={showResults ? summary.total : "—"}
           />
         </Card>
         <Card
@@ -491,7 +474,7 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
           <Statistic
             prefix={<WarningOutlined />}
             title="Đã quá hạn"
-            value={summary.overdue}
+            value={showResults ? summary.overdue : "—"}
             styles={summary.overdue ? { content: { color: "#cf1322" } } : undefined}
           />
         </Card>
@@ -506,7 +489,7 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
           <Statistic
             prefix={<ClockCircleOutlined />}
             title="Đến hạn trong 7 ngày"
-            value={summary.due_soon}
+            value={showResults ? summary.due_soon : "—"}
           />
         </Card>
         <Card
@@ -522,12 +505,12 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
           <Statistic
             prefix={<WarningOutlined />}
             title="Ưu tiên cao"
-            value={summary.high_priority}
+            value={showResults ? summary.high_priority : "—"}
           />
         </Card>
       </section>
 
-      {debouncedSearch ? (
+      {debouncedSearch && showResults ? (
         <Text type="secondary">Tìm thấy {matchingTotal} công việc trong phạm vi quyền truy cập.</Text>
       ) : null}
 
@@ -596,7 +579,13 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
           }}>{t("Xóa bộ lọc")}</Button>
         ) : null}
 
-        {useMobileTaskCards ? (
+        {taskQuery.isError ? (
+          <Alert type="error" showIcon title={t("Không thể tải công việc")}
+            description={getErrorMessage(taskQuery.error)}
+            action={<Button loading={taskQuery.isFetching} onClick={() => void taskQuery.refetch()}>{t("Thử lại")}</Button>} />
+        ) : awaitingResults ? (
+          <Skeleton active paragraph={{ rows: 6 }} />
+        ) : useMobileTaskCards ? (
           <div className="my-task-mobile-list">
             {mobilePageItems.length ? mobilePageItems.map((item) => {
               const due = getDueMeta(item.due_at);
@@ -690,7 +679,7 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
       <Modal
         footer={<Button onClick={() => setHistoryItem(null)}>Đóng</Button>}
         onCancel={() => setHistoryItem(null)}
-        open={Boolean(historyItem)}
+        open={showResults && Boolean(historyItem)}
         title={<Space size={8}><span>Chi tiết công việc</span><Tag>Chỉ xem</Tag></Space>}
       >
         {historyItem ? (
