@@ -15,3 +15,32 @@
  .application-review-precision .review-readback { grid-template-columns:20px minmax(0,1fr); }
  .application-review-precision .review-readback .ant-tag { grid-column:2; justify-self:start; }
 }
+
+/* Read-only information is not a disabled action. Preserve legibility inside the disabled form. */
+.application-review-precision .ant-tag[data-review-result] {
+  color:var(--cmp-text-secondary,#52687c) !important;
+  background:var(--cmp-surface-subtle,#f1f4f7) !important;
+  border-color:var(--cmp-border-default,#d8e1ec) !important;
+  opacity:1;
+}
+.application-review-precision .ant-tag[data-review-result="YES"],
+.application-review-precision .ant-tag[data-review-workflow="APPROVED"] {
+  color:var(--cmp-state-positive,#176643) !important;
+  background:var(--cmp-state-positive-bg,#e6f6ed) !important;
+  border-color:var(--cmp-state-positive,#176643) !important;
+}
+.application-review-precision .ant-tag[data-review-result="NO"] {
+  color:var(--cmp-state-critical,#a12838) !important;
+  background:var(--cmp-state-critical-bg,#fff0f0) !important;
+  border-color:var(--cmp-state-critical,#a12838) !important;
+}
+.application-review-precision .ant-tag[data-review-workflow="SUBMITTED"] {
+  color:var(--cmp-state-info,#174e96) !important;
+  background:var(--cmp-state-info-bg,#eaf2ff) !important;
+  border-color:var(--cmp-state-info,#174e96) !important;
+}
+.application-review-precision .ant-tag[data-review-workflow="RETURNED"] {
+  color:var(--cmp-state-attention,#995000) !important;
+  background:var(--cmp-state-attention-bg,#fff4e0) !important;
+  border-color:var(--cmp-state-attention,#995000) !important;
+}

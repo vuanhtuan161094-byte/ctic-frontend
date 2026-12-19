@@ -161,6 +161,16 @@ test("application list keeps row actions compact and preserves open-details acce
   await expect(approve).toBeDisabled();
   await expect(approve).toBeInViewport({ratio:1});
   await page.screenshot({path:testInfo.outputPath("next-action.png"),animations:"disabled"});
+  await expect(page.locator(".review-approval-readiness")).toBeVisible();
+  if (testInfo.project.name.startsWith("desktop")) {
+    for (const [width,height] of [[1440,900],[1366,768]]) {
+      await page.setViewportSize({width,height});
+      await expect(approve).toBeDisabled();
+      await expect(approve).toBeInViewport({ratio:1});
+      await expectNoHorizontalOverflow(page);
+      await page.screenshot({path:testInfo.outputPath("review-blocked-"+width+".png"),animations:"disabled"});
+    }
+  }
 });
 
 test("application desktop actions fit at 1366×768", async ({ page }, testInfo) => {

@@ -327,6 +327,7 @@ test("case cycle switch requests matching authority and resets activity", async 
   const id=fixture.projects[0].id;
   const other={...base.cycles[0],key:"gs1",type:"surveillance1",label:"Giám sát lần 1",sequence_no:2,plan_ids:["plan-gs1"]};
   const requests=[];
+  let keepCurrentCycle = false;
   await page.route("**/certification-cases/*/workspace*",route=>{
     const url=new URL(route.request().url());
     requests.push(url.searchParams.get("cycle"));
@@ -334,7 +335,7 @@ test("case cycle switch requests matching authority and resets activity", async 
     const cycle=changed?other:base.cycles[0];
     return route.fulfill({json:{
       ...base,identity:{...base.identity,id,case_reference:fixture.projects[0].project_code},
-      cycles:[base.cycles[0],other],current_cycle:{key:cycle.key,label:cycle.label},
+      cycles:[base.cycles[0],other],current_cycle:{key:keepCurrentCycle?other.key:cycle.key,label:keepCurrentCycle?other.label:cycle.label},
       responsibility:{label:changed?"Điều phối GS1":"Điều phối ban đầu"},
       next_action:changed?null:base.next_action,
       recent_activity:{...base.recent_activity,items:changed?[]:base.recent_activity.items},
@@ -352,4 +353,18 @@ test("case cycle switch requests matching authority and resets activity", async 
   expect(api.writes).toEqual([]);
   await expectNoHorizontalOverflow(page);
   await page.screenshot({path:info.outputPath("cycle-gs1.png"),animations:"disabled"});
+  // Historical readback: current cycle stays GS1, even when initial is selected.
+  // The mocked projection deliberately carries the current next_action to exercise the UI gate.
+  keepCurrentCycle = true;
+  await page.getByRole("button",{name:"Chứng nhận lần đầu",exact:true}).click();
+  await expect(page.locator(".case-history-context")).toBeVisible();
+  await expect(page.locator(".cmp-next-action-bar")).toHaveCount(0);
+  if (info.project.name.startsWith("desktop")) {
+    for (const size of viewportSet(info)) {
+      await page.setViewportSize(size);
+      await expectNoHorizontalOverflow(page);
+      await captureVisualBaseline(page,info,`historical-cycle-${size.width}x${size.height}`,{fullPage:false});
+    }
+  }
+  expect(api.writes).toEqual([]);
 });

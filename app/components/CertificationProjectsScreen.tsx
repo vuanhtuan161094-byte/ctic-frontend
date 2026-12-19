@@ -4528,7 +4528,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
                         label: (
                           <div className="application-workflow-label">
                             <span>{tr("Quy trình xem xét")}</span>
-                            <Tag color={
+                            <Tag data-review-workflow={reviewWorkflowStatus} color={
                               reviewWorkflowStatus === "APPROVED" ? "green" :
                               reviewWorkflowStatus === "RETURNED" ? "orange" :
                               reviewWorkflowStatus === "SUBMITTED" ? "purple" : "gold"
@@ -4586,7 +4586,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
                             : capabilityEvaluationQuery.isFetching
                               ? "Đang đối chiếu năng lực tổ chức chứng nhận."
                               : "Cần kết quả đối chiếu đủ năng lực cho tất cả phạm vi.")}
-                          action={<Button size="small" onClick={()=>setApplicationReviewSection("scope")}>{localize("Mã ngành & năng lực")}</Button>}
+                          action={<Button size="small" onClick={()=>setApplicationReviewSection("scope")}>{localize("Mở mục năng lực")}</Button>}
                         />
                       )}
                       <div className="review-decision-note">
@@ -4787,7 +4787,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
                                   <div className="review-readback-content">{language === "en" && item?.content_en ? item.content_en : item?.content_vi}
                                     {item?.comment && <p>{item.comment}</p>}
                                   </div>
-                                  <Tag color={result==="YES"?"green":result==="NO"?"red":"default"}>
+                                  <Tag data-review-result={result ?? "UNSET"} color={result==="YES"?"green":result==="NO"?"red":"default"}>
                                     {result ? localize({YES:"Đạt",NO:"Không đạt",NA:"Không áp dụng"}[result] ?? result) : tr("Chưa có kết quả")}
                                   </Tag>
                                 </div>;
