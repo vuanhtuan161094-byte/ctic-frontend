@@ -353,17 +353,37 @@ test("case cycle switch requests matching authority and resets activity", async 
   expect(api.writes).toEqual([]);
   await expectNoHorizontalOverflow(page);
   await page.screenshot({path:info.outputPath("cycle-gs1.png"),animations:"disabled"});
-  // Historical readback: current cycle stays GS1, even when initial is selected.
-  // The mocked projection deliberately carries the current next_action to exercise the UI gate.
-  keepCurrentCycle = true;
+  // Backend contract: current_cycle represents the selected projection, not necessarily
+  // the newest chronological cycle. Verify a normal return to the initial cycle first.
   await page.getByRole("button",{name:"Chứng nhận lần đầu",exact:true}).click();
+  await expect(page.locator(".cmp-case-operational-grid")).toContainText("Điều phối ban đầu");
+  await expect(page.locator(".cmp-next-action-bar")).toBeVisible();
+  if (info.project.name.startsWith("desktop")) {
+    for (const size of viewportSet(info)) {
+      await page.setViewportSize(size);
+      await expectNoHorizontalOverflow(page);
+      await captureVisualBaseline(page,info,`selected-initial-cycle-${size.width}x${size.height}`,{fullPage:false});
+    }
+  }
+  // Defensive mismatch fixture only: a different returned cycle carries an authorized
+  // next_action. Refresh the already selected query rather than reusing cached data.
+  keepCurrentCycle = true;
+  const refreshed = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname.endsWith("/workspace") && url.pathname.includes("/certification-cases/") &&
+      url.searchParams.get("cycle") === base.cycles[0].key && response.status() === 200;
+  });
+  await page.getByRole("button",{name:"Làm mới",exact:false}).click();
+  const projection = await (await refreshed).json();
+  expect(projection.current_cycle.key).toBe(other.key);
+  expect(projection.next_action.authorized).toBe(true);
   await expect(page.locator(".case-history-context")).toBeVisible();
   await expect(page.locator(".cmp-next-action-bar")).toHaveCount(0);
   if (info.project.name.startsWith("desktop")) {
     for (const size of viewportSet(info)) {
       await page.setViewportSize(size);
       await expectNoHorizontalOverflow(page);
-      await captureVisualBaseline(page,info,`historical-cycle-${size.width}x${size.height}`,{fullPage:false});
+      await captureVisualBaseline(page,info,`projection-cycle-mismatch-${size.width}x${size.height}`,{fullPage:false});
     }
   }
   expect(api.writes).toEqual([]);

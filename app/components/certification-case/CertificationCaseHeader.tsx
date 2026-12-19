@@ -37,7 +37,7 @@ export function CertificationCaseHeader({ data, cycle, refreshing, onBack, onRef
   const compatibilityPath = actionWorkspacePath(data);
   const blockingCount = data.blockers.filter((blocker) => blocker.severity === "CRITICAL").length;
   const warningCount = data.blockers.filter((blocker) => blocker.severity === "WARNING").length;
-  const viewingHistoricalCycle = Boolean(cycle && data.current_cycle && cycle.key !== data.current_cycle.key);
+  const projectionCycleMismatch = Boolean(cycle && data.current_cycle && cycle.key !== data.current_cycle.key);
   const primaryAction: ProjectedAction | null = data.next_action && cycle?.key === data.current_cycle?.key ? {
     code: data.next_action.code,
     label: l(data.next_action.label),
@@ -79,7 +79,7 @@ export function CertificationCaseHeader({ data, cycle, refreshing, onBack, onRef
         </div>
         <div className="cmp-case-operational-grid">
           <div><span>{l("Chu kỳ đang xem")}</span><strong>{cycle ? cycleLabel(cycle) : "Chưa có dữ liệu"}</strong></div>
-          <div><span>{l(viewingHistoricalCycle ? "Bước hiện tại của hồ sơ" : "Bước hiện tại")}</span><strong>{data.current_stage?.label ?? currentItem?.document_name ?? l("Chưa xác định")}</strong></div>
+          <div><span>{l(projectionCycleMismatch ? "Bước theo dữ liệu trả về" : "Bước hiện tại")}</span><strong>{data.current_stage?.label ?? currentItem?.document_name ?? l("Chưa xác định")}</strong></div>
           <div><span>{l("Người xử lý")}</span><strong>{l(data.responsibility?.label ?? "Chưa có thông tin tổng hợp")}</strong></div>
           <div>
             <span>{l("Hạn quan trọng")}</span>
@@ -102,7 +102,7 @@ export function CertificationCaseHeader({ data, cycle, refreshing, onBack, onRef
         </div>
       ) : null}
 
-      {viewingHistoricalCycle && <div className="case-history-context" role="note">{l("Đang xem chu kỳ lịch sử. Thông tin xử lý và thời hạn ở trên thuộc hồ sơ hiện tại; không hiển thị thao tác tiếp theo cho chu kỳ này.")}</div>}
+      {projectionCycleMismatch && <div className="case-history-context" role="note">{l("Dữ liệu trả về chưa khớp chu kỳ đang xem. Thao tác tiếp theo không hiển thị cho đến khi dữ liệu khớp; hãy làm mới hồ sơ.")}</div>}
       {primaryAction ? <NextActionBar
         primaryAction={primaryAction}
       /> : null}
