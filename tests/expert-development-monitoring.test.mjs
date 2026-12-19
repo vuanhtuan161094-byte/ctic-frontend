@@ -46,7 +46,7 @@ test('P.08 monitoring coverage surfaces witness report review feedback and EMS-s
   assert.match(source, /Chu kỳ witness/);
   assert.match(source, /Rà soát báo cáo 12 tháng/);
   assert.match(source, /Phản hồi khách hàng\/thị trường 12 tháng/);
-  assert.match(source, /EMS witness \+ feedback/);
+  assert.match(source, /EMS — chứng kiến và phản hồi/);
 });
 
 test('training and monitoring evidence use the secure DocumentFile pipeline', () => {
