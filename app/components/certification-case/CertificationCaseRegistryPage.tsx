@@ -149,31 +149,29 @@ export function CertificationCaseRegistryView({ records, loading = false, error,
       title: l("Mã hồ sơ"),
       dataIndex: "project_code",
       key: "project_code", sorter:true,sortOrder:sort,
-      width: 135,
-      ellipsis: true,
-      render: (value: string) => <Typography.Text strong>{value}</Typography.Text>,
+      width: 160,
+      render: (value: string, record) => <button type="button" className="case-ledger-code" title={value} onClick={()=>open(record.id)}>{value}</button>,
     },
     {
       title: l("Khách hàng"),
       key: "customer",
-      width: 178,
-      ellipsis: true,
+      width: 200,
       render: (_, record) => {
         const customer = caseCustomer(record);
-        return <div className="cmp-case-table-identity"><strong>{customer?.company_name ?? l("Chưa xác định")}</strong><span>{customer?.customer_code ?? "Chưa có mã khách hàng"}</span></div>;
+        return <div className="cmp-case-table-identity"><strong title={customer?.company_name}>{customer?.company_name ?? l("Chưa xác định")}</strong><span>{customer?.customer_code ?? "Chưa có mã khách hàng"}</span></div>;
       },
     },
-    { title: l("Tiêu chuẩn / phiên bản"), dataIndex: "standard_name", key: "standard_name", width: 164, ellipsis: true },
+    { title: l("Tiêu chuẩn / phiên bản"), dataIndex: "standard_name", key: "standard_name", width: 150 },
     {
       title:l("Đơn đăng ký"),
       key:"application",
-      width:135,
-      render:(_,row)=><span>{row.certification_applications?.application_code??"—"}</span>,
+      width:145,
+      render:(_,row)=><span className="case-ledger-reference">{row.certification_applications?.application_code??"—"}</span>,
     },
     {
       title:l("Việc ưu tiên")+" / "+l("Ngày cập nhật"),
       key:"task",
-      width:210,
+      width:180,
       render:(_,row)=>work(row),
     },
     {
@@ -223,7 +221,7 @@ export function CertificationCaseRegistryView({ records, loading = false, error,
   );
 
   return (
-    <main className="cmp-case-page cmp-case-registry">
+    <main className="cmp-case-page cmp-case-registry case-precision-ledger">
       <PageHeader
         title={l("Hồ sơ chứng nhận")}
       />

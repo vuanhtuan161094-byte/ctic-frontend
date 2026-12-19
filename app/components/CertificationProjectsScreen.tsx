@@ -1,6 +1,7 @@
 "use client";
 import { ApplicationRecord, businessDate } from "./ApplicationRecord";
 import "./design-system/application-precision-ledger.css";
+import "./design-system/application-review-precision.css";
 import { useLanguage } from "../lib/ui-language";
 
 import {
@@ -4499,7 +4500,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
 
             {actualCreationStep === 1 && (
               <div className="project-creation-step">
-                <div className="application-review-workspace">
+                <div className="application-review-workspace application-review-precision">
                   <div className="application-review-context">
                     <div>
                       <span>Đơn đăng ký</span>
@@ -4577,6 +4578,17 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
                     />
                   )}
                     {canReviewWorkflow && <ConfigProvider componentDisabled={false}>
+                      {(!latestWorkflowReview?.submitted_at || capabilityEvaluationQuery.isFetching || capabilityEvaluation?.overall_result !== "CAPABLE" || capabilityEvaluation.items.some(item=>item.result !== "CAPABLE")) && (
+                        <Alert className="review-approval-readiness" showIcon type="warning"
+                          message={localize("Chưa thể phê duyệt")}
+                          description={localize(!latestWorkflowReview?.submitted_at
+                            ? "Chưa có thời điểm gửi người xem xét."
+                            : capabilityEvaluationQuery.isFetching
+                              ? "Đang đối chiếu năng lực tổ chức chứng nhận."
+                              : "Cần kết quả đối chiếu đủ năng lực cho tất cả phạm vi.")}
+                          action={<Button size="small" onClick={()=>setApplicationReviewSection("scope")}>{localize("Mã ngành & năng lực")}</Button>}
+                        />
+                      )}
                       <div className="review-decision-note">
                         <TextArea aria-label={tr("Ý kiến xem xét")} className="application-workflow-comment"
                           maxLength={4000} onChange={event=>setWorkflowComment(event.target.value)}
@@ -4771,7 +4783,8 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
                               if (hasActiveWorkflow) {
                                 const result = item?.result;
                                 return <div className="review-readback" key={field.key}>
-                                  <div>{index+1}. {language === "en" && item?.content_en ? item.content_en : item?.content_vi}
+                                  <span className="review-readback-index" aria-hidden>{index+1}</span>
+                                  <div className="review-readback-content">{language === "en" && item?.content_en ? item.content_en : item?.content_vi}
                                     {item?.comment && <p>{item.comment}</p>}
                                   </div>
                                   <Tag color={result==="YES"?"green":result==="NO"?"red":"default"}>

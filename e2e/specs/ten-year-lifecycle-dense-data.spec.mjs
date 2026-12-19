@@ -89,6 +89,7 @@ test("FIXTURE_10Y: 51 dossier projections preserve customer and cycle links", as
   } else {
     const firstRow = page.locator(".ant-table-row").filter({ hasText: fixture.projects[0].project_code }).first();
     await expect(firstRow).toContainText(fixture.projects[0].customer.company_name);
+    await expect(firstRow.getByRole("button", { name: fixture.projects[0].project_code, exact: true })).toBeVisible();
   }
   expect(fixture.projects.every((project) => project.certification_applications?.customer_id === project.customer_id)).toBe(true);
 

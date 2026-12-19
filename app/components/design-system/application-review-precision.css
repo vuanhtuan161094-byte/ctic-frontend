@@ -1,0 +1,17 @@
+/* P09-UX02: review-only presentation; preserve existing validation and footer. */
+.application-review-precision .application-review-context { border-color:var(--cmp-caseflow-line,var(--cmp-border-default)); background:var(--cmp-caseflow-paper,var(--cmp-surface-raised)); }
+.application-review-precision .application-review-context strong { white-space:normal; overflow:visible; overflow-wrap:anywhere; color:var(--cmp-caseflow-navy,var(--cmp-text-primary)); font-size:13px; line-height:1.4; }
+.application-review-precision .application-review-context span { color:var(--cmp-caseflow-muted,var(--cmp-text-secondary)); font-size:12px; }
+.application-review-precision .application-review-context > div { padding:10px 12px; }
+.application-review-precision :is(.application-review-collapse,.application-source-collapse,.application-workflow-collapse) { border-color:var(--cmp-caseflow-line,var(--cmp-border-default)); }
+.application-review-precision .review-readback { display:grid; grid-template-columns:24px minmax(0,1fr) max-content; align-items:start; gap:9px; padding:8px 0; }
+.application-review-precision .review-readback-index { font-variant-numeric:tabular-nums; color:var(--cmp-caseflow-muted,var(--cmp-text-secondary)); font-size:12px; }
+.application-review-precision .review-readback-content { min-width:0; line-height:1.45; }
+.application-review-precision .review-readback .ant-tag { margin-inline-end:0; }
+.application-review-precision .review-approval-readiness { margin-block:2px; }
+.application-review-precision .review-approval-readiness .ant-alert-description { font-size:12px; }
+.application-wizard-modal.record-editor:has(.application-review-precision) .ant-modal-footer .ant-btn-primary:not(:disabled) { background:var(--cmp-caseflow-teal,var(--cmp-brand-primary)); border-color:var(--cmp-caseflow-teal,var(--cmp-brand-primary)); box-shadow:none; }
+@media (max-width:680px) {
+ .application-review-precision .review-readback { grid-template-columns:20px minmax(0,1fr); }
+ .application-review-precision .review-readback .ant-tag { grid-column:2; justify-self:start; }
+}
