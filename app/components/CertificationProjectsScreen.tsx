@@ -3628,10 +3628,11 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
       title: localize("Mã đơn"),
       dataIndex: "application_code",
       key: "application_code",
-      width: 118,
+      width: 152,
       render: (value: string, record) => (
         <button
           className="project-code-link"
+          title={value}
           onClick={(event) => { event.stopPropagation(); openApplicationView(record); }}
           type="button"
         >
@@ -3653,7 +3654,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
     {
       title: localize("Tiêu chuẩn / phạm vi"),
       key: "standard_scope",
-      width: 232,
+      width: 220,
       render: (_, record) => (
         <div className="project-reference-cell">
           <span>{record.standard_name}</span>
@@ -3665,19 +3666,33 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
       title: localize("Nhân sự / địa điểm"),
       key: "resources",
       responsive: ["lg"],
-      width: 128,
-      render: (_, record) => (
-        <div className="application-ledger-resources">
-          <span>{record.employee_count ?? "—"} {localize("người")}</span>
-          <small data-site-summary title={tr("Số địa điểm trên hồ sơ")}>{applicationSiteSummary(record, localize)} {localize("địa điểm")}</small>
-        </div>
-      ),
+      width: 132,
+      render: (_, record) => {
+        const declared = record.site_count;
+        const detail = Array.isArray(record.sites) ? record.sites.length : null;
+        const mismatch = declared != null && detail != null && declared !== detail;
+        return (
+          <div className="application-ledger-resources">
+            <span>{record.employee_count ?? "—"} {localize("người")}</span>
+            <div data-site-summary className="application-ledger-site-summary" title={applicationSiteSummary(record, localize)}>
+              <small>{declared ?? "—"} {localize("địa điểm")}</small>
+              {(mismatch || declared == null || detail == null) && (
+                <small className={mismatch ? "application-ledger-site-mismatch" : undefined}
+                  title={tr("Số bản ghi địa điểm") + ": " + (detail ?? "—")}>
+                  {mismatch && <WarningOutlined aria-hidden />}
+                  {detail ?? "—"} {localize("bản ghi")}
+                </small>
+              )}
+            </div>
+          </div>
+        );
+      },
     },
     {
       title: localize("Trạng thái"),
       dataIndex: "status",
       key: "status",
-      width: 152,
+      width: 160,
       render: (_, record) => (
         <div className="application-ledger-state">
           {applicationWorkflowStatus(record)}
@@ -3690,13 +3705,13 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
       dataIndex: "updated_at",
       key: "updated_at",
       responsive: ["xl"],
-      width: 92,
+      width: 84,
       render: (value?: string) => businessDate(value,language),
     },
     {
       title: localize("Thao tác"),
       key: "action",
-      width: 196,
+      width: 176,
       render: (_, record) => renderApplicationActions(record),
     },
   ];

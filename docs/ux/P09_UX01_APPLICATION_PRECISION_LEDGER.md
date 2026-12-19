@@ -6,3 +6,6 @@ Controlled source reviewed locally: P.09 v1.3 (2025-11-11), §§4.1.1–4.1.4; F
 - Scoped Assurance tokens, compact list and actions, filter result count and reset; existing next-action handler and eligibility unchanged; record label mirrors action.
 - Motion: EM02 scoped code-link color only; reduced-motion supported. No global rollout.
 - Existing application-workspace and 10-year fixture test extended. Exact-SHA CI and visual acceptance pending; do not claim UX09-01 locked until screenshots at 1440/1366 reviewed. No production, no main merge.
+
+## Visual readback refinement
+Exact baddf91a CI 50461843570/50461843573 PASS; artifact 17299458400 SHA256 verified. Compared native 1440/1366 against 17293337289. 1366 displayed three-line application IDs, overly verbose site discrepancy and narrow search. Scoped corrective changes: redistribute code/action/status widths, short separate declared/detail site labels with mismatch icon, compact count strip, improve search width and cell padding. Existing site discrepancy and next-action rights unchanged. Fresh exact-SHA visual acceptance remains OPEN; no backend or business changes.
