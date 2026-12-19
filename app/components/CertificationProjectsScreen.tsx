@@ -3502,9 +3502,9 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
   const applicationWorkflowStatus = (application: ProjectApplication) => {
     const workflow = String(application.application_reviews?.[0]?.workflow_status ?? "").toUpperCase();
     if (workflow === "SUBMITTED") return <Tag color="purple" icon={<ClockCircleOutlined />}>{tr("Đã gửi người xem xét")}</Tag>;
-    if (workflow === "RETURNED") return <Tag color="orange" icon={<WarningOutlined />}>{tr("Cần chỉnh sửa xem xét")}</Tag>;
-    if (workflow === "APPROVED") return <Tag color="green" icon={<CheckCircleOutlined />}>{tr("Đã phê duyệt xem xét")}</Tag>;
-    if (workflow === "DRAFT") return <Tag color="blue" icon={<FileSearchOutlined />}>{tr("Đang lập xem xét")}</Tag>;
+    if (workflow === "RETURNED") return <Tag color="orange" icon={<WarningOutlined />}>{localize("Cần chỉnh sửa xem xét")}</Tag>;
+    if (workflow === "APPROVED") return <Tag color="green" icon={<CheckCircleOutlined />}>{localize("Đã phê duyệt xem xét")}</Tag>;
+    if (workflow === "DRAFT") return <Tag color="blue" icon={<FileSearchOutlined />}>{localize("Đang lập xem xét")}</Tag>;
     return <ProjectStatusTag status={application.status} />;
   };
 
@@ -3538,16 +3538,16 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
         {localize(applicationReviewActionLabel(application))}
       </Button>
       <Button
-        aria-label={tr("Sửa đơn")}
-        title={tr("Sửa đơn")}
+        aria-label={localize("Sửa đơn")}
+        title={localize("Sửa đơn")}
         disabled={!canEditApplication(application)}
         icon={<EditOutlined />}
         onClick={() => openApplicationEdit(application)}
         size="small"
       />
       <Button
-        aria-label={tr("Xóa đơn")}
-        title={tr("Xóa đơn")}
+        aria-label={localize("Xóa đơn")}
+        title={localize("Xóa đơn")}
         danger
         disabled={!canDeleteApplication(application)}
         icon={<DeleteOutlined />}
@@ -3668,8 +3668,8 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
       width: 128,
       render: (_, record) => (
         <div className="application-ledger-resources">
-          <span>{record.employee_count ?? "—"} {tr("người")}</span>
-          <small data-site-summary title={tr("Số địa điểm trên hồ sơ")}>{applicationSiteSummary(record, tr)} {tr("địa điểm")}</small>
+          <span>{record.employee_count ?? "—"} {localize("người")}</span>
+          <small data-site-summary title={tr("Số địa điểm trên hồ sơ")}>{applicationSiteSummary(record, localize)} {localize("địa điểm")}</small>
         </div>
       ),
     },
@@ -3827,7 +3827,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
 
         {isApplicationWorkspace && (
           <div className="application-ledger-filter-summary">
-            <span aria-live="polite">{workspaceRows.length} / {applications.length} {tr("đơn")}</span>
+            <span aria-live="polite">{workspaceRows.length} / {applications.length} {localize("đơn")}</span>
             {(searchTerm || statusFilter !== "all" || standardFilter !== "all" || applicationMonthFilter !== "all" || applicationYearFilter !== "all") && (
               <Button size="small" type="link" onClick={() => {
                 setSearchTerm(""); setStatusFilter("all"); setStandardFilter("all");
@@ -3859,7 +3859,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
                         <div className="project-mobile-card__meta">
                           <span><strong>Tiêu chuẩn:</strong> {application.standard_name}</span>
                           <span><strong>Phạm vi:</strong> {application.certification_scope ?? "Chưa cập nhật"}</span>
-                          <span><strong>Quy mô:</strong> {application.employee_count ?? "—"} người · {applicationSiteSummary(application, tr)} địa điểm</span>
+                          <span><strong>Quy mô:</strong> {application.employee_count ?? "—"} người · {applicationSiteSummary(application, localize)} địa điểm</span>
                           <span><strong>Cập nhật:</strong> {updatedAt ? dayjs(updatedAt).format("DD/MM/YYYY") : "—"}</span>
                         </div>
                         {renderApplicationActions(application, true)}
@@ -4141,7 +4141,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
                         <div><span>Khách hàng</span><strong>{selectedApplication.customers?.company_name ?? "—"}</strong></div>
                         <div><span>Tiêu chuẩn</span><strong>{selectedApplication.standard_name}</strong></div>
                         <div><span>Phạm vi</span><strong>{selectedApplication.certification_scope ?? "—"}</strong></div>
-                        <div><span>Địa điểm</span><strong>{applicationSiteSummary(selectedApplication, tr)}</strong></div>
+                        <div><span>Địa điểm</span><strong>{applicationSiteSummary(selectedApplication, localize)}</strong></div>
                         <div className="span-2">
                           <span>Địa chỉ trụ sở</span>
                           <strong>
@@ -4715,7 +4715,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
                                   {[reviewApplication?.shift2_count, reviewApplication?.shift3_count].map((value) => value ?? "—").join(" / ")}
                                 </Descriptions.Item>
                                 <Descriptions.Item label="Số địa điểm" span={4}>
-                                  {applicationSiteSummary(reviewApplication, tr)}
+                                  {applicationSiteSummary(reviewApplication, localize)}
                                 </Descriptions.Item>
                               </Descriptions>
                               {(reviewApplication?.sites?.length ?? 0) > 0 ? (
