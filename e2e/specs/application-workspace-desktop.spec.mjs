@@ -117,6 +117,7 @@ test("application list keeps row actions compact and preserves open-details acce
   if ((page.viewportSize()?.width ?? 0) >= 1280) {
     const row = page.getByRole("row").filter({ hasText: "DK-2026-0001" }).first();
     await expect(row.getByRole("button", { name: "Xem đơn" })).toHaveCount(0);
+    await expect(row.locator("[data-site-summary]")).toContainText("2 · Số bản ghi địa điểm: 0");
     const buttonTops = await row.locator(".ant-space .ant-btn").evaluateAll((buttons) =>
       buttons.map((button) => button.getBoundingClientRect().top),
     );

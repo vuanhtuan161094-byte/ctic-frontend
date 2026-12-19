@@ -1,0 +1,46 @@
+/* P09-UX01: reuse Assurance tokens; application surfaces only. */
+.application-precision-ledger, .application-precision-record {
+  color: var(--cmp-caseflow-ink, var(--cmp-text-primary));
+  min-width: 0;
+}
+.application-precision-ledger .module-page-heading { margin-bottom: 12px; }
+.application-precision-ledger .module-page-heading h2.ant-typography {
+  color: var(--cmp-caseflow-navy, var(--cmp-text-primary)); font-size: 27px; font-weight: 650;
+}
+.application-precision-ledger .project-summary-strip,
+.application-precision-ledger .projects-list-card,
+.application-precision-record {
+  border-color: var(--cmp-caseflow-line, var(--cmp-border-default)) !important;
+  box-shadow: var(--cmp-caseflow-shadow, var(--cmp-shadow-low));
+}
+.application-precision-ledger .project-summary-strip strong { font-variant-numeric: tabular-nums; }
+.application-precision-ledger .project-summary-strip .anticon { color: var(--cmp-caseflow-teal, var(--cmp-brand-primary)); }
+.application-precision-ledger .project-list-toolbar { gap: 6px; margin-bottom: 4px; }
+.application-ledger-filter-summary { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:30px; color:var(--cmp-caseflow-muted,var(--cmp-text-secondary)); font-size:12px; font-variant-numeric:tabular-nums; }
+.application-precision-ledger .ant-table-thead > tr > th {
+  background: var(--cmp-caseflow-subtle, var(--cmp-surface-raised)); color: var(--cmp-caseflow-muted,var(--cmp-text-secondary)); padding: 8px 6px; font-weight:650;
+}
+.application-precision-ledger .ant-table-tbody > tr > td { padding: 7px 6px; vertical-align:middle; }
+.application-precision-ledger .project-code-link { color:var(--cmp-caseflow-teal,var(--cmp-brand-primary)); overflow-wrap:anywhere; }
+.application-precision-ledger :is(.project-customer-cell,.project-reference-cell) { min-width:0; line-height:1.35; overflow-wrap:anywhere; }
+.application-precision-ledger :is(.project-customer-cell,.project-reference-cell,.application-ledger-state,.application-ledger-resources) small { color:var(--cmp-caseflow-muted,var(--cmp-text-secondary)); font-size:11.5px; }
+.application-precision-ledger .project-reference-cell small { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.application-ledger-resources,.application-ledger-state { display:flex; flex-direction:column; align-items:flex-start; gap:3px; min-width:0; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.application-ledger-state .ant-tag { margin:0; max-width:100%; white-space:normal; line-height:1.4; padding-block:2px; }
+.application-ledger-actions { max-width:100%; align-items:center; }
+.application-ledger-actions .ant-btn { padding-inline:5px; font-size:11.5px; border-radius:6px; box-shadow:none; }
+.application-ledger-actions .ant-btn-primary { gap:4px; }
+.application-precision-ledger :is(.module-page-heading,.application-ledger-actions) .ant-btn-primary,
+.application-precision-record > footer .ant-btn-primary { background:var(--cmp-caseflow-teal,var(--cmp-brand-primary)); border-color:var(--cmp-caseflow-teal,var(--cmp-brand-primary)); box-shadow:none; }
+.application-precision-record > :is(header,footer) { border-color:var(--cmp-caseflow-line,var(--cmp-border-default)); padding-block:10px; }
+.application-precision-record h2 { color:var(--cmp-caseflow-navy,var(--cmp-text-primary)); font-variant-numeric:tabular-nums; }
+.application-precision-record .record-identity { background:var(--cmp-caseflow-subtle,var(--cmp-surface-raised)); border-inline-start-color:var(--cmp-caseflow-teal,var(--cmp-brand-primary)); }
+.application-precision-record .record-page .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn { color:var(--cmp-caseflow-teal,var(--cmp-brand-primary)); font-weight:600; }
+.application-precision-record .record-page .ant-tabs-ink-bar { background:var(--cmp-caseflow-teal,var(--cmp-brand-primary)); }
+/* Motion V2 EM02: scoped hover feedback, no entrance/layout animation. */
+.application-precision-ledger .project-code-link { transition:color 120ms cubic-bezier(.2,.75,.25,1); }
+.application-precision-ledger .project-code-link:focus-visible { outline:2px solid var(--cmp-focus-ring); outline-offset:2px; }
+@media (min-width: 1200px) {
+  .application-precision-ledger .project-list-toolbar { grid-template-columns:minmax(180px,1fr) minmax(130px,1fr) minmax(130px,1fr) minmax(105px,.7fr) minmax(105px,.7fr); }
+}
+@media (prefers-reduced-motion: reduce) { .application-precision-ledger .project-code-link { transition:none; } }

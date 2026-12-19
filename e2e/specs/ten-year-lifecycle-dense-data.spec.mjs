@@ -60,6 +60,9 @@ test("FIXTURE_10Y: 53 application cycles render as searchable work queue", async
   } else {
     await expect(page.locator(".projects-list-card .ant-table-row")).toHaveCount(1);
   }
+  await expect(page.locator(".application-ledger-filter-summary")).toContainText(`1 / ${fixture.applications.length}`);
+  await page.getByRole("button", { name: "Xóa bộ lọc" }).click();
+  await expect(page.locator(".application-ledger-filter-summary")).toContainText(`${fixture.applications.length} / ${fixture.applications.length}`);
   expect(api.served.get("/certification-applications")).toBe(1);
   expect(runtimeIssues.apiResponses).toContainEqual({ method: "GET", path: "/certification-applications", status: 200 });
   expect(api.writes).toEqual([]);

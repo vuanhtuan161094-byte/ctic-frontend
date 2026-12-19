@@ -192,11 +192,13 @@ export function ApplicationRecord({
   files = [],
   fileError,
   links,
+  nextAction,
 }: {
   record: RecordData;
   files?: FileRow[];
   fileError?: ReactNode;
   links?: ReactNode;
+  nextAction?: ReactNode;
 }) {
   const { t, language, displayLabel: l } = useLanguage();
   const portal = Boolean(r.portal_status);
@@ -313,7 +315,7 @@ export function ApplicationRecord({
         <span>
           {r.standard_name} · {certificationLabel(r.certification_type, l)}
         </span>
-        {action && <b>{action}</b>}
+        {(nextAction === undefined ? action : nextAction) && <b>{nextAction === undefined ? action : nextAction}</b>}
         {links}
       </div>
       {!!required.length && (
