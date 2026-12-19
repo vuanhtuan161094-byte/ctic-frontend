@@ -59,3 +59,6 @@ Thumbs.db
 *.key
 *.pfx
 *.p12
+
+# CI incremental static analysis (never ship)
+/.cache/ctic-quality/

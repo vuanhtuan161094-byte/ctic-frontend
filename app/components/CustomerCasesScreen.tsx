@@ -279,7 +279,7 @@ export function CustomerCasesScreen() {
               </>
             ) : <Empty description={normalizedSearch ? "Không tìm thấy hồ sơ phù hợp" : "Chưa có hồ sơ"} />
           ) : (
-            <Table columns={columns} dataSource={filteredCases} locale={{ emptyText: <Empty description={normalizedSearch ? "Không tìm thấy hồ sơ phù hợp" : "Chưa có hồ sơ"} /> }} pagination={{ pageSize: 10, hideOnSinglePage: true }} rowKey="id" size="small" />
+            <Table columns={columns} dataSource={filteredCases} locale={{ emptyText: <Empty description={normalizedSearch ? "Không tìm thấy hồ sơ phù hợp" : "Chưa có hồ sơ"} /> }} pagination={{ current: visibleCasePage, onChange: setCasePage, pageSize: 10, hideOnSinglePage: true, showSizeChanger: false }} rowKey="id" size="small" />
           )
         )}
       </Card>

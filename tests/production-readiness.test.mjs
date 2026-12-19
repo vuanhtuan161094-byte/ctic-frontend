@@ -54,7 +54,7 @@ test('bootstrap defers login, UI framework and authenticated runtime until after
   assert.match(uiRuntime, /ConfigProvider/);
   assert.match(uiRuntime, /<AntdApp>\{children\}<\/AntdApp>/);
   assert.match(uiRuntime, /viVN/);
-  assert.match(uiRuntime, /dayjs\.locale\("vi"\)/);
+  assert.match(uiRuntime, /dayjs\.locale\(language\.toLowerCase\(\)\)/);
   assert.match(queryRuntime, /new QueryClient\(/);
   assert.match(queryRuntime, /<QueryClientProvider client=\{queryClient\}>/);
   assert.match(application, /Đang tải không gian làm việc/);

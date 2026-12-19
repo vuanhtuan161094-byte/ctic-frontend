@@ -217,3 +217,20 @@
 @media (prefers-reduced-motion: reduce) {
   .cmp-showcase *, .cmp-showcase *::before, .cmp-showcase *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+/* Hybrid Enterprise: shared internal shell and approved golden baseline.
+   Ledger and Executive use the same foundation; no separate themes. */
+.application-shell--assurance, .assurance-mobile-navigation, .assurance-command-palette {
+  --cmp-caseflow-navy: #112f40;
+  --cmp-caseflow-teal: #086c69;
+  --cmp-caseflow-ink: #172a35;
+  --cmp-caseflow-muted: #526672;
+  --cmp-caseflow-canvas: #f4f6f7;
+  --cmp-caseflow-line: #dce3e6;
+  --cmp-caseflow-selected: #e9f3f0;
+  --cmp-caseflow-paper: #ffffff;
+  --cmp-caseflow-subtle: #f7f9fa;
+  --cmp-caseflow-shadow: 0 1px 2px rgba(17,47,64,.04);
+  --cmp-caseflow-ivory: #f5f3ee;
+  --cmp-caseflow-champagne: #b69a67;
+}

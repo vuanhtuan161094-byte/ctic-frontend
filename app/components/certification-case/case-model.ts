@@ -160,7 +160,7 @@ export function actionWorkspacePath(data: CertificationCaseWorkspaceProjection) 
   if (destination && findingId && /cap/i.test(`${data.next_action?.code ?? ""} ${destination.route_name}`)) {
     return `/certifications/${encodeURIComponent(data.identity.id)}/findings/${encodeURIComponent(findingId)}`;
   }
-  if (destination && auditId && /(audit|report|plan)/i.test(`${data.next_action?.code ?? ""} ${destination.route_name}`)) {
+  if (destination && auditId && !/audit.team|appoint.team/i.test(destination.route_name) && /(audit|report|plan)/i.test(`${data.next_action?.code ?? ""} ${destination.route_name}`)) {
     return `/certifications/${encodeURIComponent(data.identity.id)}/audits/${encodeURIComponent(auditId)}`;
   }
   return destination ? destination.legacy_path : null;

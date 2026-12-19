@@ -15,6 +15,7 @@ import {
   DatePicker,
   Descriptions,
   Form,
+  Grid,
   Input,
   Modal,
   Pagination,
@@ -30,6 +31,7 @@ import {
 import type { TableColumnsType } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
 import { useMemo, useState } from "react";
+import { useLanguage } from "../lib/ui-language";
 import { api, getErrorMessage } from "../lib/api";
 import { ResponsiveCardList, type ResponsiveCardItem } from "./design-system";
 
@@ -222,6 +224,26 @@ export function ManagementCockpitScreen({ roles }: { roles: string[] }) {
       { key: "invoice", label: "Tham chiếu hóa đơn", value: row.invoice_reference ?? "—" },
     ],
   }));
+  const { t } = useLanguage();
+  const [report, setReport] = useState("executive");
+  const desktop = Grid.useBreakpoint().md;
+  const sections = cockpit ? [
+      { key: "executive", label: t("Điều hành"), children: <>
+        <section className="management-kpi-grid" aria-label="Chỉ số điều hành">{cockpit.executive.map((kpi) => <Card key={kpi.key} title={kpi.label}><Statistic value={kpi.value} /><Text type="secondary">{kpi.definition}</Text>{kpi.denominator !== undefined ? <div><Tag>{kpi.numerator}/{kpi.denominator}</Tag></div> : null}</Card>)}</section>
+        <section className="management-detail-grid">
+          <Card title="Vận hành chứng nhận"><Descriptions column={1}><Descriptions.Item label="NC đang mở">{cockpit.operations.open_nc}</Descriptions.Item><Descriptions.Item label="NC quá hạn">{cockpit.operations.overdue_nc}</Descriptions.Item><Descriptions.Item label="Chờ thẩm xét kỹ thuật">{cockpit.operations.pending_technical_reviews}</Descriptions.Item></Descriptions></Card>
+          <Card title="Chất lượng & quản trị"><Descriptions column={1}><Descriptions.Item label="Yêu cầu thay đổi đang xử lý">{cockpit.governance.open_changes}</Descriptions.Item><Descriptions.Item label="Khiếu nại đang xử lý">{cockpit.governance.open_complaints}</Descriptions.Item><Descriptions.Item label="Kháng nghị đang xử lý">{cockpit.governance.open_appeals}</Descriptions.Item></Descriptions></Card>
+        </section>
+      </> },
+      { key: "commercial", label: t("Kinh doanh"), children: <>
+        <Alert showIcon type="info" message="Các khoản tiền được tổng hợp theo từng loại tiền tệ, không tự quy đổi. Giá trị hợp đồng không đồng nghĩa với doanh thu đã ghi nhận." />
+        <section className="commercial-currency-grid">{cockpit.commercial.by_currency.map((item) => <Card key={item.currency} title={`Kinh doanh · ${item.currency}`}><Descriptions column={1}><Descriptions.Item label="Pipeline">{money(item.pipeline_value, item.currency)}</Descriptions.Item><Descriptions.Item label="Đã ký">{money(item.contracted_value, item.currency)}</Descriptions.Item><Descriptions.Item label="Đã lập tham chiếu hóa đơn">{money(item.invoiced, item.currency)}</Descriptions.Item><Descriptions.Item label="Đã thu">{money(item.collected, item.currency)}</Descriptions.Item><Descriptions.Item label="Còn phải thu">{money(item.outstanding, item.currency)}</Descriptions.Item></Descriptions></Card>)}</section>
+        {!cockpit.commercial.by_currency.length ? <Card>Chưa có dữ liệu kinh doanh trong khoảng đã chọn.</Card> : null}
+      </> },
+      { key: "resource", label: t("Nguồn lực"), children: <Card title="Khối lượng phân công chuyên gia" extra={<Tag color="orange">Chưa tính tỷ lệ sử dụng</Tag>}><Alert showIcon type="warning" message={cockpit.resource.utilization_note} /><div className="cmp-data-table--responsive"><Table pagination={{ current: currentWorkloadPage, pageSize: 10, showSizeChanger: false }} onChange={(pagination) => setWorkloadPage(pagination.current ?? 1)} rowKey="expert_id" dataSource={workload} columns={[{ title: "Chuyên gia", dataIndex: "expert_name" }, { title: "Ngày công phân công", dataIndex: "assigned_mandays" }, { title: "Ngày công hoàn tất", dataIndex: "completed_mandays" }, { title: "Lượt phân công", dataIndex: "engagement_count" }]} /></div><ResponsiveCardList empty={<Text type="secondary">Chưa có dữ liệu phân công chuyên gia.</Text>} items={workloadCards} />{workload.length > 10 ? <div className="management-mobile-pagination"><Pagination current={currentWorkloadPage} onChange={setWorkloadPage} pageSize={10} showSizeChanger={false} total={workload.length} /></div> : null}</Card> },
+      { key: "quotations", label: t("Báo giá"), children: <Card title="Danh sách báo giá" extra={canManageCommercial ? <Button icon={<FileAddOutlined />} type="primary" onClick={() => setQuotationOpen(true)}>Tạo báo giá</Button> : null}><div className="cmp-data-table--responsive"><Table columns={quotationColumns} dataSource={quotationRows} loading={quotationsQuery.isLoading} onChange={(pagination) => setQuotationPage(pagination.current ?? 1)} pagination={{ current: quotationPage, total: quotationsQuery.data?.total, pageSize: quotationPageSize }} rowKey="id" scroll={{ x: 1100 }} /></div><ResponsiveCardList items={quotationCards} />{(quotationsQuery.data?.total ?? 0) > quotationPageSize ? <div className="management-mobile-pagination"><Pagination current={quotationPage} onChange={setQuotationPage} pageSize={quotationPageSize} showSizeChanger={false} total={quotationsQuery.data?.total ?? 0} /></div> : null}</Card> },
+      { key: "billing", label: t("Thanh toán"), children: <Card title="Mốc lập hóa đơn / thanh toán" extra={canManageCommercial ? <Button icon={<DollarOutlined />} onClick={() => setBillingOpen(true)}>Thêm mốc</Button> : null}><div className="cmp-data-table--responsive"><Table columns={billingColumns} dataSource={billingRows} loading={billingQuery.isLoading} onChange={(pagination) => setBillingPage(pagination.current ?? 1)} pagination={{ current: billingPage, total: billingQuery.data?.total, pageSize: billingPageSize }} rowKey="id" /></div><ResponsiveCardList items={billingCards} />{(billingQuery.data?.total ?? 0) > billingPageSize ? <div className="management-mobile-pagination"><Pagination current={billingPage} onChange={setBillingPage} pageSize={billingPageSize} showSizeChanger={false} total={billingQuery.data?.total ?? 0} /></div> : null}</Card> },
+    ] : [];
   return <div className="management-cockpit-screen">
     <div className="page-heading management-cockpit-heading">
       <div><span className="eyebrow">ĐIỀU HÀNH & KINH DOANH</span><Title level={2}>Tổng quan điều hành</Title><Text type="secondary">Số liệu tổng hợp từ các hồ sơ chứng nhận, nguồn lực và giao dịch đã ghi nhận.</Text></div>
@@ -237,23 +259,17 @@ export function ManagementCockpitScreen({ roles }: { roles: string[] }) {
       </Space>
     </div>
     {cockpitQuery.isError ? <Alert showIcon type="error" message="Không tải được báo cáo điều hành" description={getErrorMessage(cockpitQuery.error)} /> : null}
-    {cockpit ? <Tabs items={[
-      { key: "executive", label: "Điều hành", children: <>
-        <section className="management-kpi-grid" aria-label="Chỉ số điều hành">{cockpit.executive.map((kpi) => <Card key={kpi.key} title={kpi.label}><Statistic value={kpi.value} /><Text type="secondary">{kpi.definition}</Text>{kpi.denominator !== undefined ? <div><Tag>{kpi.numerator}/{kpi.denominator}</Tag></div> : null}</Card>)}</section>
-        <section className="management-detail-grid">
-          <Card title="Vận hành chứng nhận"><Descriptions column={1}><Descriptions.Item label="NC đang mở">{cockpit.operations.open_nc}</Descriptions.Item><Descriptions.Item label="NC quá hạn">{cockpit.operations.overdue_nc}</Descriptions.Item><Descriptions.Item label="Chờ thẩm xét kỹ thuật">{cockpit.operations.pending_technical_reviews}</Descriptions.Item></Descriptions></Card>
-          <Card title="Chất lượng & quản trị"><Descriptions column={1}><Descriptions.Item label="Yêu cầu thay đổi đang xử lý">{cockpit.governance.open_changes}</Descriptions.Item><Descriptions.Item label="Khiếu nại đang xử lý">{cockpit.governance.open_complaints}</Descriptions.Item><Descriptions.Item label="Kháng nghị đang xử lý">{cockpit.governance.open_appeals}</Descriptions.Item></Descriptions></Card>
-        </section>
-      </> },
-      { key: "commercial", label: "Kinh doanh", children: <>
-        <Alert showIcon type="info" message="Các khoản tiền được tổng hợp theo từng loại tiền tệ, không tự quy đổi. Giá trị hợp đồng không đồng nghĩa với doanh thu đã ghi nhận." />
-        <section className="commercial-currency-grid">{cockpit.commercial.by_currency.map((item) => <Card key={item.currency} title={`Kinh doanh · ${item.currency}`}><Descriptions column={1}><Descriptions.Item label="Pipeline">{money(item.pipeline_value, item.currency)}</Descriptions.Item><Descriptions.Item label="Đã ký">{money(item.contracted_value, item.currency)}</Descriptions.Item><Descriptions.Item label="Đã lập tham chiếu hóa đơn">{money(item.invoiced, item.currency)}</Descriptions.Item><Descriptions.Item label="Đã thu">{money(item.collected, item.currency)}</Descriptions.Item><Descriptions.Item label="Còn phải thu">{money(item.outstanding, item.currency)}</Descriptions.Item></Descriptions></Card>)}</section>
-        {!cockpit.commercial.by_currency.length ? <Card>Chưa có dữ liệu kinh doanh trong khoảng đã chọn.</Card> : null}
-      </> },
-      { key: "resource", label: "Nguồn lực", children: <Card title="Khối lượng phân công chuyên gia" extra={<Tag color="orange">Chưa tính tỷ lệ sử dụng</Tag>}><Alert showIcon type="warning" message={cockpit.resource.utilization_note} /><div className="cmp-data-table--responsive"><Table pagination={{ current: currentWorkloadPage, pageSize: 10, showSizeChanger: false }} onChange={(pagination) => setWorkloadPage(pagination.current ?? 1)} rowKey="expert_id" dataSource={workload} columns={[{ title: "Chuyên gia", dataIndex: "expert_name" }, { title: "Ngày công phân công", dataIndex: "assigned_mandays" }, { title: "Ngày công hoàn tất", dataIndex: "completed_mandays" }, { title: "Lượt phân công", dataIndex: "engagement_count" }]} /></div><ResponsiveCardList empty={<Text type="secondary">Chưa có dữ liệu phân công chuyên gia.</Text>} items={workloadCards} />{workload.length > 10 ? <div className="management-mobile-pagination"><Pagination current={currentWorkloadPage} onChange={setWorkloadPage} pageSize={10} showSizeChanger={false} total={workload.length} /></div> : null}</Card> },
-      { key: "quotations", label: "Báo giá", children: <Card title="Danh sách báo giá" extra={canManageCommercial ? <Button icon={<FileAddOutlined />} type="primary" onClick={() => setQuotationOpen(true)}>Tạo báo giá</Button> : null}><div className="cmp-data-table--responsive"><Table columns={quotationColumns} dataSource={quotationRows} loading={quotationsQuery.isLoading} onChange={(pagination) => setQuotationPage(pagination.current ?? 1)} pagination={{ current: quotationPage, total: quotationsQuery.data?.total, pageSize: quotationPageSize }} rowKey="id" scroll={{ x: 1100 }} /></div><ResponsiveCardList items={quotationCards} />{(quotationsQuery.data?.total ?? 0) > quotationPageSize ? <div className="management-mobile-pagination"><Pagination current={quotationPage} onChange={setQuotationPage} pageSize={quotationPageSize} showSizeChanger={false} total={quotationsQuery.data?.total ?? 0} /></div> : null}</Card> },
-      { key: "billing", label: "Thanh toán", children: <Card title="Mốc lập hóa đơn / thanh toán" extra={canManageCommercial ? <Button icon={<DollarOutlined />} onClick={() => setBillingOpen(true)}>Thêm mốc</Button> : null}><div className="cmp-data-table--responsive"><Table columns={billingColumns} dataSource={billingRows} loading={billingQuery.isLoading} onChange={(pagination) => setBillingPage(pagination.current ?? 1)} pagination={{ current: billingPage, total: billingQuery.data?.total, pageSize: billingPageSize }} rowKey="id" /></div><ResponsiveCardList items={billingCards} />{(billingQuery.data?.total ?? 0) > billingPageSize ? <div className="management-mobile-pagination"><Pagination current={billingPage} onChange={setBillingPage} pageSize={billingPageSize} showSizeChanger={false} total={billingQuery.data?.total ?? 0} /></div> : null}</Card> },
-    ]} /> : <Card loading={cockpitQuery.isLoading}><BarChartOutlined /> Chưa có số liệu phù hợp bộ lọc.</Card>}
+    {cockpit ? (desktop
+      ? <Tabs items={sections} activeKey={report} onChange={setReport} />
+      : <>
+          <div className="management-sections" role="group" aria-label={t("Báo cáo điều hành")}>
+            {sections.map(({ key, label }) => (
+              <Button key={key} type={key === report ? "primary" : "default"}
+                aria-pressed={key === report} onClick={() => setReport(key)}>{label}</Button>
+            ))}
+          </div>
+          {sections.find(({ key }) => key === report)?.children}
+        </>) : <Card loading={cockpitQuery.isLoading}><BarChartOutlined /> Chưa có số liệu phù hợp bộ lọc.</Card>}
 
     <Modal title="Tạo báo giá" open={quotationOpen} onCancel={() => setQuotationOpen(false)} onOk={() => void createQuotation()} confirmLoading={saving} okText="Lưu nháp">
       <Form form={quotationForm} layout="vertical" initialValues={{ quotation_date: dayjs(), currency: "VND", quantity: "1", discount_amount: "0", tax_amount: "0" }}>

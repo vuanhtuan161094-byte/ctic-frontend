@@ -1,3 +1,4 @@
+import { useLanguage } from "../../lib/ui-language";
 import { Typography } from "antd";
 
 import { ReadinessBlockerPanel, SectionHeader } from "../design-system";
@@ -20,6 +21,7 @@ const readinessLabel = (status: string) => ({
 }[status] ?? status);
 
 export function CertificationCaseTeam({ data, cycle }: { data: CertificationCaseWorkspaceProjection; cycle: CertificationCaseProjectionCycle | null }) {
+  const {displayLabel:l}=useLanguage();
   const team = data.team_summary;
   const blockers = team.blockers.map((item) => ({
     code: item.code,
@@ -31,41 +33,41 @@ export function CertificationCaseTeam({ data, cycle }: { data: CertificationCase
     <div className="cmp-case-area" data-case-area="team">
       <section className="cmp-case-section">
         <SectionHeader
-          title="Nhóm & nguồn lực"
-          description="Dữ liệu bố trí đoàn, ngày công, năng lực và độc lập được tổng hợp từ nguồn nghiệp vụ của chu kỳ đang chọn."
+          title={l("Nhóm & nguồn lực")}
+
         />
         <div className="cmp-case-team-grid">
           <div className="cmp-case-team-summary">
-            <span>Quyết định bố trí đoàn</span>
+            <span>{l("Quyết định bố trí đoàn")}</span>
             <strong>{team.appointment?.number ?? "Chưa phát sinh"}</strong>
-            <small>{team.appointment ? `${readinessLabel(team.status)} · ${formatCaseDate(team.appointment.appointment_date)}` : "Chưa có quyết định cho chu kỳ này"}</small>
+            <small>{team.appointment ? `${l(readinessLabel(team.status))} · ${formatCaseDate(team.appointment.appointment_date)}` : "Chưa có quyết định cho chu kỳ này"}</small>
           </div>
           <div className="cmp-case-team-summary">
-            <span>Cửa sổ đánh giá</span>
+            <span>{l("Cửa sổ đánh giá")}</span>
             <strong>{formatCaseDate(team.appointment?.audit_start_date ?? cycle?.planned_start_date)}</strong>
             <small>đến {formatCaseDate(team.appointment?.audit_end_date ?? cycle?.planned_end_date)}</small>
           </div>
           <div className="cmp-case-team-summary">
-            <span>Phân bổ dự kiến</span>
+            <span>{l("Phân bổ dự kiến")}</span>
             <strong>{team.planned_mandays ?? cycle?.planned_mandays ?? "Chưa ghi nhận"}</strong>
-            <small>ngày công theo nguồn bố trí hiện hành</small>
+            <small>MD</small>
           </div>
         </div>
       </section>
 
       <section className="cmp-case-section">
         <SectionHeader
-          title="Thành viên và vai trò"
+          title={l("Thành viên và vai trò")}
           description={team.appointment?.team_lead ? `Trưởng đoàn: ${team.appointment.team_lead}` : "Chưa xác định Trưởng đoàn."}
         />
         {team.members.length ? (
-          <div className="cmp-case-source-list" role="list" aria-label="Thành viên đoàn đánh giá">
+          <div className="cmp-case-source-list" role="list" aria-label={l("Thành viên đoàn đánh giá")}>
             {team.members.map((member) => (
               <div className="cmp-case-source-row" role="listitem" key={member.id} data-source-state={member.confirmed ? "completed" : "pending"}>
                 <span className="cmp-case-source-index">{member.expert.employee_code ?? "—"}</span>
                 <div>
                   <strong>{member.expert.display_name}</strong>
-                  <small>{roleLabel(member.role)} · {member.planned_mandays ?? 0} MD · {formatCaseDate(member.planned_start_date)}–{formatCaseDate(member.planned_end_date)}</small>
+                  <small>{l(roleLabel(member.role))} · {member.planned_mandays ?? 0} MD · {formatCaseDate(member.planned_start_date)}–{formatCaseDate(member.planned_end_date)}</small>
                 </div>
               </div>
             ))}
@@ -74,11 +76,11 @@ export function CertificationCaseTeam({ data, cycle }: { data: CertificationCase
       </section>
 
       <section className="cmp-case-section">
-        <SectionHeader title="Điều kiện sẵn sàng" description="Kết quả lấy từ bộ kiểm tra năng lực và độc lập hiện hữu; không đánh giá lại ở trình duyệt." />
+        <SectionHeader title={l("Điều kiện sẵn sàng")} />
         <div className="cmp-case-team-grid">
-          <div className="cmp-case-team-summary"><span>Năng lực</span><strong>{readinessLabel(team.competence.status)}</strong><small>{team.competence.reasons.length} lý do liên quan</small></div>
-          <div className="cmp-case-team-summary"><span>Độc lập</span><strong>{readinessLabel(team.independence.status)}</strong><small>{team.independence.reasons.length} lý do liên quan</small></div>
-          <div className="cmp-case-team-summary"><span>Tổng thể</span><strong>{readinessLabel(team.status)}</strong><small>{team.blockers.length} điều kiện cần xử lý</small></div>
+          <div className="cmp-case-team-summary"><span>{l("Năng lực")}</span><strong>{l(readinessLabel(team.competence.status))}</strong><small>{team.competence.reasons.length} lý do liên quan</small></div>
+          <div className="cmp-case-team-summary"><span>{l("Độc lập")}</span><strong>{l(readinessLabel(team.independence.status))}</strong><small>{team.independence.reasons.length} lý do liên quan</small></div>
+          <div className="cmp-case-team-summary"><span>Tổng thể</span><strong>{l(readinessLabel(team.status))}</strong><small>{team.blockers.length} điều kiện cần xử lý</small></div>
         </div>
       </section>
 

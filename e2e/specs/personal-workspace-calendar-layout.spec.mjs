@@ -23,7 +23,7 @@ const calendarItems = Array.from({ length: 24 }, (_, index) => {
     type,
     title: `${type === "AUDIT" ? "Đánh giá" : "Xử lý nghiệp vụ"} DEMO ${String(index + 1).padStart(2, "0")}`,
     start: `${date}T09:00:00+07:00`,
-    end: `${date}T17:00:00+07:00`,
+    end: index === 0 ? "2026-10-20T17:00:00+07:00" : `${date}T17:00:00+07:00`,
     all_day: false,
     project_id: `demo-case-${String((index % 20) + 1).padStart(3, "0")}`,
     project_code: `DEMO-HS-${String((index % 20) + 1).padStart(3, "0")}`,
@@ -148,7 +148,14 @@ test("personal calendar keeps events readable and navigable at desktop and mobil
     await captureVisualBaseline(page, testInfo, "personal-calendar-month-390", { fullPage: false });
   }
 
-  await expect(page.getByRole("button", { name: /Đánh giá DEMO 01/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Đánh giá DEMO 01/ })).toHaveCount(3);
+  await expect(page.locator(".my-calendar-layout .my-calendar-agenda-copy").first()).toContainText("20/10/2026 17:00");
+  const width = await page.locator(".my-calendar-agenda-copy").first().evaluate((el) => el.clientWidth);
+  expect(width).toBeGreaterThan(160);
+  const filter = page.getByRole("textbox", { name: "Tìm lịch theo hồ sơ hoặc tổ chức" });
+  await filter.fill("danh gia DEMO 01");
+  await expect(page.locator(".my-calendar-layout .my-calendar-agenda-row")).toHaveCount(1);
+  await page.getByRole("button", { name: "Xóa bộ lọc" }).click();
   await expect(page.getByText(/\+2 lịch khác/i)).toBeVisible();
   await expect(page.locator(".my-calendar-layout .my-calendar-agenda-row")).toHaveCount(4);
   await page.locator(".my-calendar-screen > .screen-heading-row .ant-segmented-item").filter({ hasText: "Danh sách" }).click();
@@ -168,7 +175,7 @@ test("personal calendar keeps events readable and navigable at desktop and mobil
 test("my work filters stay usable with a dense fixture on desktop and mobile", async ({ page }, testInfo) => {
   const { runtime, writes } = await openWorkspace(page);
   await page.goto("/work");
-  await expect(page.getByRole("heading", { name: "Công việc" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Công việc", exact: true, level: 1 })).toBeVisible();
   await expect(page.locator(".my-tasks-screen")).toBeVisible();
 
   const sizes = testInfo.project.name === "desktop-1440x900"
@@ -228,7 +235,7 @@ test("my work retrieves page 2 and searches beyond the first page", async ({ pag
   });
 
   await page.goto("/work");
-  await expect(page.getByRole("heading", { name: "Công việc" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Công việc", exact: true, level: 1 })).toBeVisible();
   await expect(page.locator(".my-tasks-screen")).toContainText("DEMO-HS-2026-001");
   await expect(page.locator(".my-tasks-screen")).not.toContainText("DEMO-HS-2026-021");
   await page.locator(".my-tasks-screen .ant-pagination-item-2").first().click();
@@ -277,7 +284,18 @@ test("global search uses authorized API paging and opens an exact customer and c
     });
   });
   await page.goto("/");
-  await page.locator(".global-search-trigger").click();
+  await expect(page.locator(".application-shell--internal.application-shell--assurance")).toBeVisible();
+  const searchTrigger = page.locator(".global-search-trigger");
+  await expect(searchTrigger).toHaveAttribute("aria-keyshortcuts", "Control+K Meta+K");
+  if (testInfo.project.name.includes("desktop")) {
+    await expect(page.locator(".desktop-sider .main-menu")).toBeVisible();
+    await expect(page.locator(".desktop-sider")).toHaveCSS("position", "sticky");
+    await expect(page.locator(".desktop-sider .side-module-switcher")).toBeInViewport();
+    await page.keyboard.press("Control+k");
+  } else {
+    await searchTrigger.click();
+  }
+  await expect(page.locator(".assurance-command-palette")).toBeVisible();
   await expect(page.getByText("Tìm kiếm toàn hệ thống", { exact: true })).toBeVisible();
   await page.getByPlaceholder("Tìm khách hàng, đơn, hồ sơ, chứng chỉ, công việc...").fill("dong a");
   await expect(page.locator(".search-result-area")).toContainText("Công ty Đông Á");

@@ -7,12 +7,17 @@ const competency = (id, status = 'DRAFT') => ({ id, expert_id: 'e1', standard_co
   competency_role: 'AUDITOR', competency_level: 'QUALIFIED', scope_level: 'IAF', iaf_code: '14',
   effective_date: '2026-01-01', approval_status: status, evidence_summary: 'Chứng chỉ và kinh nghiệm', evidence_records: [], action_records: [] });
 
-async function fixture(page, { self = false, subject = 'other', duplicate = false, withDetails = false, withRecommendations = false, withDevelopment = false, withResources = false } = {}) {
-  const session = { access_token: 'controlled-compact-fixture', user: { id: 'actor', username: 'fixture', full_name: 'Tài khoản kiểm thử', roles: [self ? 'AUDITOR' : 'ADMIN'] } };
+async function fixture(page, { self = false, role = 'ADMIN', subject = 'other', duplicate = false, withDetails = false, withRecommendations = false, withDevelopment = false, withResources = false } = {}) {
+  let completed = false;
+  const session = { access_token: 'controlled-compact-fixture', user: { id: 'actor', username: 'fixture', full_name: 'Tài khoản kiểm thử', roles: [self ? 'AUDITOR' : role] } };
   const rows = self ? ['DRAFT', 'RETURNED', 'PENDING_APPROVAL', 'APPROVED', 'SUSPENDED'].map((status, i) => ({ ...competency('c' + i, status), evidence_records: [{ id: 'ev' + i, title: 'Chứng chỉ ' + i, status: 'ACTIVE' }] }))
     : [{ ...competency('pending', 'PENDING_APPROVAL'), action_records: [{ action_type: 'SUBMIT', actor_id: 'actor' }] },
       { ...competency('legacy', 'RETURNED'), scope_level: 'NACE', nace_code: '22.19', nace_revision: 'NACE_REV_2', competency_role: 'TECHNICAL_REVIEWER', competency_level: 'SENIOR' }];
   const expert = { id: 'e1', full_name: 'Nguyễn Minh An', employee_code: 'CG-001', status: 'active', profile_status: 'APPROVED',
+    ...(withDetails && { email: 'an@example.test', phone: '000 000 0000', date_of_birth: '1987-01-20', gender: 'male',
+      address: 'Khu thử nghiệm A', employment_type: 'internal', organization: 'Đơn vị kiểm thử', job_title: 'Trưởng đoàn',
+      education_level: 'Đại học', specialization: 'Quản lý chất lượng', education_summary: 'Kỹ sư • Chứng chỉ trưởng đoàn ISO 9001:2015',
+      experience_summary: 'Đánh giá hệ thống quản lý tại các cơ sở sản xuất nhựa từ năm 2020.', approved_at: '2025-12-01' }),
     account: { id: subject, username: 'expert', roles: ['AUDITOR'] }, programs: [], industry_codes: [], competencies: rows,
     summary: { approved_competencies: 1, pending_competencies: 1, audit_count: 2, certificate_count: 1 },
     work_experiences: withDetails ? [{ id: 'work-1', organization: 'Công ty Kiểm định An Bình', position: 'Chuyên gia đánh giá', start_date: '2020-01-01', industry_codes: 'IAF 14', responsibility: 'Đánh giá hệ thống chất lượng' }] : [],
@@ -26,6 +31,10 @@ async function fixture(page, { self = false, subject = 'other', duplicate = fals
     const req = route.request(); const path = new URL(req.url()).pathname;
     requests.push({ path, method: req.method(), body: req.headers()['content-type']?.includes('application/json') ? req.postDataJSON() : null });
     const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+    if (path === '/experts/e1/trainings/training-1/complete' && req.method() === 'POST') {
+      completed = true;
+      return json({id:'training-1',status:'COMPLETED'},201);
+    }
     if (path === '/auth/me') return json({ user: { ...session.user, permissions: self ? [] : ['experts.read', 'competencies.read', 'competencies.manage'] } });
     if (path === '/notifications/me') return json({ items: [], summary: { total: 0, unread: 0 } });
     if (path === '/platform-branding') return json({});
@@ -33,17 +42,18 @@ async function fixture(page, { self = false, subject = 'other', duplicate = fals
     if (path === '/experts/overview') return json({ experts: { total: 2 }, competencies: { approved: 3, expiring_90_days: 1, review_overdue: 1 }, certificates: {} });
     if (path === '/audit-plans') return json(withRecommendations ? [{ id: 'plan-1', plan_code: 'PLAN-001', certification_projects: { project_code: 'PRJ-001', standard_name: 'ISO 9001:2015' } }] : []);
     if (path === '/experts/recommendations') return json({
-      plan: { id: 'plan-1', plan_code: 'PLAN-001', project_code: 'PRJ-001', customer_name: 'Khách hàng An Bình', standard_code: 'ISO 9001:2015' },
+      plan: { id: 'plan-1', plan_code: 'PLAN-001', project_code: 'PRJ-001', customer_name: 'Khách hàng An Bình', standard_code: 'ISO 9001:2015', planned_start_date: '2026-09-01', planned_end_date: '2026-09-03' },
       required_scopes: [{ iaf_code: '14', nace_code: '22.19' }],
+      scope_status: 'APPROVED', team_context: { missing_scope_ids: ['scope1'] },
       recommendations: withRecommendations ? [
-        { expert: { id: 'candidate-1', full_name: 'Nguyễn Minh An', employee_code: 'CG-001', email: 'an@example.test', account: { username: 'expert-an' } }, eligible: true, match_status: 'ELIGIBLE', reasons: [], eligibility_reasons: [], competencies: [competency('match-1')], coverage: { covered: 1, total: 1, scopes: [{ iaf_code: '14', nace_code: '22.19', qualified: true }] }, workload: { assigned_mandays: 2, engagement_count: 1, other_commitments: 0 } },
-        { expert: { id: 'candidate-2', full_name: 'Trần Thanh Bình', employee_code: 'CG-002' }, eligible: false, match_status: 'INSUFFICIENT_SCOPE', reasons: [], eligibility_reasons: [{ code: 'SCOPE_GAP', message: 'Thiếu phạm vi IAF 14', severity: 'BLOCK' }], competencies: [], coverage: { covered: 0, total: 1, scopes: [{ iaf_code: '14', nace_code: '22.19', qualified: false }] }, workload: { assigned_mandays: 8, engagement_count: 3, other_commitments: 1 } },
+        { checks: { program_and_role: true, schedule_available: true, availability_available: true, independence_eligible: true }, expert: { id: 'candidate-1', full_name: 'Nguyễn Minh An', employee_code: 'CG-001', email: 'an@example.test', account: { username: 'expert-an' } }, eligible: true, match_status: 'ELIGIBLE', reasons: [], eligibility_reasons: [], competencies: [competency('match-1')], coverage: { covered: 1, total: 1, scopes: [{ iaf_code: '14', nace_code: '22.19', qualified: true }] }, workload: { assigned_mandays: 2, engagement_count: 1, other_commitments: 0 } },
+        { checks: { program_and_role: true, schedule_available: true, availability_available: true, independence_eligible: true }, expert: { id: 'candidate-2', full_name: 'Trần Thanh Bình', employee_code: 'CG-002' }, eligible: false, match_status: 'INSUFFICIENT_SCOPE', reasons: [], eligibility_reasons: [{ code: 'SCOPE_GAP', message: 'Thiếu phạm vi IAF 14', severity: 'BLOCK' }], competencies: [], coverage: { covered: 0, total: 1, scopes: [{ iaf_code: '14', nace_code: '22.19', qualified: false }] }, workload: { assigned_mandays: 8, engagement_count: 3, other_commitments: 1 } },
       ] : [],
     });
     if (path === '/experts/e1/development') return json({
       expert: { id: 'e1', full_name: 'Nguyễn Minh An', profile_status: 'APPROVED' },
       competencies: [], audit_plan_options: [], governance: null,
-      trainings: withDevelopment ? [{ id: 'training-1', training_type: 'INTERNAL', title: 'Đào tạo ISO 9001', provider: 'CTIC', standard_code: 'ISO 9001:2015', start_date: '2026-01-10', status: 'PLANNED', attachments: [] }] : [],
+      trainings: withDevelopment ? [{ id: 'training-1', training_type: 'INTERNAL', title: 'Đào tạo ISO 9001', provider: 'CTIC', certificate_number: 'SYN-中文-101', duration_hours: 16, standard_code: 'ISO 9001:2015', start_date: '2026-01-10', status: completed ? 'COMPLETED' : 'PLANNED', attachments: [] }] : [],
       monitoring: withDevelopment ? [{ id: 'monitoring-1', monitoring_method: 'WITNESS', monitoring_content: 'Chứng kiến đánh giá tại nhà máy', plan_type: 'SCHEDULED', planned_date: '2026-03-10', status: 'PLANNED', witness_items: [{ criterion_code: 'F09-1', criterion_label: 'Chuẩn bị đánh giá', rating: '4' }], attachments: [] }] : [],
     });
     if (path === '/experts/e1/resource-governance') return json({
@@ -265,8 +275,79 @@ test('mobile expert recommendation shows eligibility and scope in cards', async 
   const planField = dialog.getByRole('combobox', { name: 'Kế hoạch đối chiếu chuyên gia' });
   await planField.click();
   await expect(planField).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('option', { name: /PLAN-001/ })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('plan-reopened.png'), animations: 'disabled' });
   await page.keyboard.press('Escape');
   await expect(planField).toHaveAttribute('aria-expanded', 'false');
+  await expect(dialog).toBeVisible();
+  await planField.press('ArrowDown');
+  await expect(planField).toHaveAttribute('aria-expanded', 'true');
+  await planField.press('Enter');
+  await expect(planField).toHaveAttribute('aria-expanded', 'false');
+  await expect(cards).toHaveCount(2);
+  const search = dialog.getByRole('textbox', { name: 'Tìm chuyên gia đối chiếu' });
+  await search.fill('cg-002');
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toContainText('Thiếu phạm vi IAF 14');
+  await search.fill('unknown');
+  await expect(dialog.getByText('Không có chuyên gia khớp bộ lọc')).toBeVisible();
+  await search.clear();
+  await dialog.getByRole('combobox', { name: 'Khả năng phân công' }).click();
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'Không thể phân công' }).click();
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toContainText('CG-002');
+  const clear = dialog.locator('.recommendation-filter-grid .ant-select-clear');
+  await planField.hover();
+  await clear.click();
+  await expect(results).toBeHidden();
+  if (info.project.use.hasTouch) await planField.tap();
+  else await planField.click();
+  await expect(planField).toHaveAttribute('aria-expanded', 'true');
+  await planField.fill('PLAN-001');
+  await planField.press('Enter');
+  await expect(cards).toHaveCount(2);
+  await expect(planField).toHaveAttribute('aria-expanded', 'false');
+  expect(h.errors).toEqual([]);
+});
+
+test('effective reviewer role removes stale admin comparison and profile actions', async ({ page }) => {
+  const h = await fixture(page, { withRecommendations: true });
+  await page.route('**/auth/me', route => route.fulfill({ json: {
+    user: { id: 'actor', roles: ['TECHNICAL_REVIEWER'], permissions: ['experts.read'] },
+  } }));
+  await page.goto('/resources/experts');
+  await expect(page.getByRole('heading', { name: 'Chuyên gia & năng lực' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Đối chiếu chuyên gia|Thêm chuyên gia/ })).toHaveCount(0);
+  expect(h.requests.some(request => request.path === '/experts/recommendations')).toBe(false);
+  expect(h.errors).toEqual([]);
+});
+
+test('coordinator retries a plan comparison and changes role without stale results', async ({ page }, info) => {
+  const h = await fixture(page, { withRecommendations: true, role: 'COORDINATOR' });
+  let unavailable = true;
+  const roles = [];
+  await page.route('**/experts/recommendations?*', async route => {
+    roles.push(new URL(route.request().url()).searchParams.get('team_role'));
+    if (unavailable) return route.fulfill({ status: 503, json: { message: 'Đối chiếu tạm gián đoạn' } });
+    return route.fallback();
+  });
+  await page.goto('/resources/experts');
+  await expect(page.getByRole('button', { name: 'Thêm chuyên gia' })).toHaveCount(0);
+  await page.getByRole('button', { name: /Đối chiếu chuyên gia/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Đối chiếu chuyên gia theo kế hoạch' });
+  const plan = dialog.getByRole('combobox', { name: 'Kế hoạch đối chiếu chuyên gia' });
+  await plan.press('ArrowDown');
+  await page.getByRole('option', { name: /PLAN-001/ }).click();
+  await expect(dialog.getByText('Đối chiếu tạm gián đoạn')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('comparison-retry.png') });
+  unavailable = false;
+  await dialog.getByRole('button', { name: 'Thử lại' }).click();
+  await expect(dialog.getByText('Nguyễn Minh An')).toBeVisible();
+  await dialog.getByRole('combobox', { name: 'Vai trò đối chiếu' }).click();
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'Chuyên gia kỹ thuật' }).click();
+  await expect.poll(() => roles.at(-1)).toBe('TECHNICAL_EXPERT');
+  expect(roles[0]).toBe('TEAM_LEADER');
+  await expect(dialog.getByText('Nguyễn Minh An')).toBeVisible();
   expect(h.errors).toEqual([]);
 });
 
@@ -286,6 +367,12 @@ test('desktop expert recommendation keeps the comparison table', async ({ page }
     await expect(results.locator('tr[data-row-key="candidate-1"]')).toBeVisible();
     await page.screenshot({ path: info.outputPath(`expert-recommendations-${width}.png`) });
   }
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await expect(results.locator('.cmp-responsive-card')).toHaveCount(2);
+  await expect(results.locator('.cmp-responsive-card').nth(1)).toContainText('Thiếu phạm vi IAF 14');
+  await expect(results.locator('.cmp-data-table--responsive')).toHaveCount(0);
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath('expert-recommendations-820.png') });
   expect(h.errors).toEqual([]);
 });
 
@@ -303,7 +390,8 @@ test('mobile expert development cards keep training and monitoring actions', asy
   const training = development.getByRole('tabpanel', { name: /Đào tạo \(/ }).locator('.expert-development-responsive');
   await expect(training.locator('.cmp-data-table--responsive')).toBeHidden();
   await expect(training.locator('.cmp-responsive-card').getByText('Đào tạo ISO 9001')).toBeVisible();
-  await expect(training.locator('.cmp-responsive-card').getByRole('button', { name: 'Đánh giá hiệu quả' })).toBeVisible();
+  await expect(training.locator('.cmp-responsive-card').getByRole('button', { name: 'Đánh giá hiệu quả' })).toHaveCount(0);
+  await expect(training.locator('.cmp-responsive-card').getByRole('button', { name: 'Ghi nhận hoàn thành' })).toBeVisible();
   await expect(training.locator('.cmp-responsive-card').getByRole('button', { name: 'Hủy' })).toBeVisible();
   await page.screenshot({ path: info.outputPath('expert-training-mobile.png') });
 
@@ -320,19 +408,38 @@ test('mobile expert development cards keep training and monitoring actions', asy
   expect(h.errors).toEqual([]);
 });
 
-test('desktop expert development keeps training and monitoring tables', async ({ page }) => {
+test('desktop expert development keeps training and monitoring tables', async ({ page }, info) => {
   const h = await fixture(page, { withDevelopment: true });
   await openAdmin(page);
   await page.getByRole('tab', { name: /Đào tạo & giám sát/ }).click();
   const development = page.locator('.expert-development-stack');
+  await expect(development.locator('.precision-subcontext')).toContainText('Chưa có dữ liệu tổng hợp năng lực');
+  await expect(development.locator('.precision-submetrics .ant-statistic-content-value')).toHaveText(['—','—','—','—']);
   for (const width of [1440, 1366]) {
     await page.setViewportSize({ width, height: width === 1440 ? 900 : 768 });
     await expect(development.locator('.expert-development-tabs > .ant-tabs-nav')).toBeVisible();
     await expect(development.locator('.cmp-data-table--responsive').first()).toBeVisible();
     await expect(development.locator('.cmp-responsive-card-list').first()).toBeHidden();
+    if (info.project.name.startsWith('desktop')) {
+      await expect(development.locator('.ant-table:visible')).toContainText('SYN-中文-101');
+      await expect(development.getByRole('button', {name:'Ghi nhận hoàn thành'})).toBeInViewport();
+      await page.screenshot({ path: info.outputPath('precision-training-'+width+'.png'), animations:'disabled' });
+    }
   }
+  const search = development.getByRole('textbox', { name: 'Tìm hồ sơ đào tạo và giám sát' });
+  await search.fill('dao tao 中文');
+  await expect(development.locator('.ant-table:visible')).toContainText('SYN-中文-101');
+  await search.fill('missing-record');
+  await expect(development.locator('.ant-table:visible')).toContainText('Không có kết quả phù hợp');
+  await development.getByRole('button', { name: 'Xóa bộ lọc' }).click();
   await development.getByRole('tab', { name: /Giám sát F.12/ }).click();
   await expect(development.getByRole('tabpanel', { name: /Giám sát F.12/ }).locator('tr[data-row-key="monitoring-1"]')).toBeVisible();
+  if (info.project.name.startsWith('desktop')) {
+    for (const width of [1440,1366]) {
+      await page.setViewportSize({width,height:width===1440?900:768});
+      await page.screenshot({path:info.outputPath('precision-monitoring-'+width+'.png'),animations:'disabled'});
+    }
+  }
   expect(h.errors).toEqual([]);
 });
 
@@ -346,35 +453,35 @@ test('mobile expert resource cards keep availability and independence actions', 
 
   const resources = page.locator('.expert-resource-tabs');
   await expect(resources.locator('> .ant-tabs-nav')).toBeHidden();
-  const availability = resources.getByRole('tabpanel', { name: /Availability/ }).locator('.expert-resource-responsive');
+  const availability = resources.getByRole('tabpanel', { name: /Lịch nguồn lực/ }).locator('.expert-resource-responsive');
   await expect(availability.locator('.cmp-data-table--responsive')).toBeHidden();
   await expect(availability.locator('.cmp-responsive-card').getByText('Nghỉ phép năm')).toBeVisible();
   await expect(availability.locator('.cmp-responsive-card').getByRole('button', { name: 'Hủy' })).toBeVisible();
   await page.screenshot({ path: info.outputPath('expert-availability-mobile.png') });
 
   await page.getByRole('combobox', { name: 'Mục nguồn lực và độc lập' }).click();
-  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'Independence' }).click();
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'Tính độc lập' }).click();
   await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
-  const independence = resources.getByRole('tabpanel', { name: /Independence/ }).locator('.expert-resource-responsive');
+  const independence = resources.getByRole('tabpanel', { name: /Tính độc lập/ }).locator('.expert-resource-responsive');
   await expect(independence.locator('.cmp-data-table--responsive')).toBeHidden();
   await expect(independence.locator('.cmp-responsive-card').getByText('KH-001 · Khách hàng An Bình')).toBeVisible();
   await expect(independence.locator('.cmp-responsive-card').getByText('Đã tư vấn quy trình')).toBeVisible();
-  await expect(independence.locator('.cmp-responsive-card').getByRole('button', { name: 'Review' })).toBeVisible();
+  await expect(independence.locator('.cmp-responsive-card').getByRole('button', { name: 'Xem xét' })).toBeVisible();
   await expect(independence.locator('.cmp-responsive-card').getByRole('button', { name: 'Hủy' })).toBeVisible();
   await page.screenshot({ path: info.outputPath('expert-independence-mobile.png') });
 
   await page.getByRole('combobox', { name: 'Mục nguồn lực và độc lập' }).click();
-  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'Resource overview' }).click();
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'Tổng quan nguồn lực' }).click();
   await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
-  const overview = resources.getByRole('tabpanel', { name: /Resource overview/ });
+  const overview = resources.getByRole('tabpanel', { name: /Tổng quan nguồn lực/ });
   await expect(overview.locator('.cmp-data-table--responsive')).toHaveCount(2);
   await expect(overview.locator('.cmp-data-table--responsive').first()).toBeHidden();
   await expect(overview.locator('.cmp-responsive-card').filter({ hasText: 'PLAN-001' })).toBeVisible();
-  await expect(overview.locator('.cmp-responsive-card').filter({ hasText: 'AVAILABILITY_CREATED' })).toBeVisible();
+  await expect(overview.locator('.cmp-responsive-card').filter({ hasText: 'Đã tạo lịch nguồn lực' })).toBeVisible();
   expect(h.errors).toEqual([]);
 });
 
-test('desktop expert resources keep availability and independence tables', async ({ page }) => {
+test('desktop expert resources keep availability and independence tables', async ({ page }, info) => {
   const h = await fixture(page, { withResources: true });
   await openAdmin(page);
   await page.getByRole('tab', { name: /Nguồn lực & độc lập/ }).click();
@@ -384,12 +491,113 @@ test('desktop expert resources keep availability and independence tables', async
     await expect(resources.locator('> .ant-tabs-nav')).toBeVisible();
     await expect(resources.locator('.cmp-data-table--responsive').first()).toBeVisible();
     await expect(resources.locator('.cmp-responsive-card-list').first()).toBeHidden();
+    if (info.project.name.startsWith('desktop')) {
+      await expect(resources.locator('tr[data-row-key="availability-1"]')).toBeVisible();
+      await page.screenshot({path:info.outputPath('precision-availability-'+width+'.png'),animations:'disabled'});
+    }
   }
-  await resources.getByRole('tab', { name: /Independence/ }).click();
-  await expect(resources.getByRole('tabpanel', { name: /Independence/ }).locator('tr[data-row-key="conflict-1"]')).toBeVisible();
-  await resources.getByRole('tab', { name: /Resource overview/ }).click();
-  const overview = resources.getByRole('tabpanel', { name: /Resource overview/ });
+  await resources.getByRole('tab', { name: /Tính độc lập/ }).click();
+  await expect(resources.getByRole('tabpanel', { name: /Tính độc lập/ }).locator('tr[data-row-key="conflict-1"]')).toBeVisible();
+  if (info.project.name.startsWith('desktop')) {
+    for (const width of [1440,1366]) {
+      await page.setViewportSize({width,height:width===1440?900:768});
+      await page.screenshot({path:info.outputPath('precision-independence-'+width+'.png'),animations:'disabled'});
+    }
+  }
+  await resources.getByRole('tab', { name: /Tổng quan nguồn lực/ }).click();
+  const overview = resources.getByRole('tabpanel', { name: /Tổng quan nguồn lực/ });
   await expect(overview.locator('.cmp-data-table--responsive').first()).toBeVisible();
   await expect(overview.locator('.cmp-responsive-card-list').first()).toBeHidden();
+  if (info.project.name.startsWith('desktop')) {
+    for (const width of [1440,1366]) {
+      await page.setViewportSize({width,height:width===1440?900:768});
+      await page.screenshot({path:info.outputPath('precision-resource-overview-'+width+'.png'),animations:'disabled'});
+    }
+  }
+  expect(h.errors).toEqual([]);
+});
+
+test('training completion stays separate from evaluation and uses the selected expert', async ({ page }, info) => {
+  const h = await fixture(page, { withDevelopment: true });
+  await openAdmin(page);
+  await page.getByRole('tab', { name: /Đào tạo & giám sát/ }).click();
+  const panel = page.locator('.expert-development-stack');
+  await panel.getByRole('button', { name: 'Ghi nhận hoàn thành' }).click();
+  await page.getByRole('dialog').filter({ hasText: 'Xác nhận đã hoàn thành khóa học?' })
+    .getByRole('button', { name: 'Ghi nhận hoàn thành' }).last().click();
+  await expect.poll(() => h.requests.filter(r => r.path === '/experts/e1/trainings/training-1/complete' && r.method === 'POST').length).toBe(1);
+  expect(h.requests.filter(r => r.path.endsWith('/evaluate'))).toHaveLength(0);
+  await panel.getByRole('button', { name: 'Đánh giá hiệu quả' }).click();
+  const evaluation = page.locator('.ant-modal:visible').last();
+  await expect(evaluation).toContainText('F.05-P.08');
+  await expect(evaluation.getByText('Đạt', { exact: true })).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('evaluate-training.png'), animations: 'disabled' });
+});
+
+for (const pending of [false, true]) {
+  test(`expert recommendation fails closed for ${pending ? 'pending' : 'missing'} approved scopes`, async ({ page }, info) => {
+  if (info.project.name.startsWith("mobile")) await page.setViewportSize({width:390,height:844});
+  await fixture(page, { withRecommendations: true });
+  await page.route('**/experts/recommendations?*', route => route.fulfill({ json: {
+    plan: { id: 'plan-1', plan_code: 'PLAN-001', customer_name: 'An Bình', standard_code: 'ISO 9001:2015' },
+    scope_status: pending ? 'NEEDS_APPROVAL' : 'NOT_CONFIGURED', required_scopes: pending ? [{ iaf_code: '14', nace_code: '22.19' }] : [],
+    recommendations: [{
+      expert: { id: 'demo', full_name: 'An Nguyễn' }, eligible: true,
+      checks: { program_and_role: true, schedule_available: true, availability_available: true, independence_eligible: true },
+      eligibility_reasons: [], competencies: [competency('matched')],
+      coverage: pending ? { covered: 1, total: 1, scopes: [{ iaf_code: '14', nace_code: '22.19', qualified: true }] } : { covered: 0, total: 0, scopes: [] }, workload: { assigned_mandays: 0, engagement_count: 0 },
+    }],
+  } }));
+  await page.goto('/resources/experts');
+  await page.getByRole('button', { name: /Đối chiếu chuyên gia/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Đối chiếu chuyên gia theo kế hoạch' });
+  await dialog.getByRole('combobox', { name: 'Kế hoạch đối chiếu chuyên gia' }).click();
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'PLAN-001' }).click();
+  await expect(dialog.locator('.comparison-scope-gate')).toHaveText(pending ? 'Chờ duyệt phạm vi' : 'Chưa có phạm vi được duyệt');
+  await expect(dialog.locator('.comparison-coverage-unverified')).toHaveText('Phạm vi chưa được duyệt');
+  await expect(dialog.getByText('Không thể phân công', {exact:true})).toBeVisible();
+  await expect(dialog.locator('.recommendation-result')).not.toContainText(/0\/0|Có thể phân công|Đủ điều kiện/);
+  await expect(dialog.getByRole('button', {name:'Mở phân công'})).toBeEnabled();
+  await page.evaluate(() => document.fonts.ready);
+  await dialog.screenshot({path:info.outputPath('scope-block.png'),animations:'disabled'});
+});
+}
+
+test('expert record preserves search and leads to competence and audit evidence', async ({page}, info)=>{
+  const h = await fixture(page,{withDetails:true});
+  await page.setViewportSize({width:1366,height:768});
+  await page.goto('/resources/experts');
+  const search = page.locator('.expert-filter-bar input.ant-input').first();
+  await search.fill('CG-001');
+  await page.locator('.expert-list-card').getByRole('button',{name:'Mở',exact:true}).click();
+  await expect(page.locator('.expert-detail-stack')).toBeVisible();
+  for(const [width,height] of [[1440,900],[1366,768],[820,1180],[390,844]]){
+    await page.setViewportSize({width,height});
+    await page.evaluate(()=>document.fonts.ready);
+    await page.screenshot({path:info.outputPath('profile-'+width+'.png'),animations:'disabled'});
+  }
+  await page.setViewportSize({width:1366,height:768});
+  // Reuse the populated record to capture the requested desktop sections; no new fixture or workflow.
+  if (info.project.name.startsWith('desktop')) {
+    for (const [key,name,record] of [
+      ['competencies',/Chương trình & lĩnh vực/,'ISO 9001:2015'],
+      ['experience',/Kinh nghiệm công việc/,'Công ty Kiểm định An Bình'],
+      ['certificates',/Chứng chỉ/,'LA-001'],
+      ['history',/Nhật ký đánh giá/,'PLAN-001'],
+    ]) {
+      await page.getByRole('tab',{name}).click();
+      await expect(page.getByRole('tabpanel',{name})).toContainText(record);
+      for (const width of [1440,1366]) {
+        await page.setViewportSize({width,height:width===1440?900:768});
+        await page.screenshot({path:info.outputPath('precision-'+key+'-'+width+'.png'),animations:'disabled'});
+      }
+    }
+  } else {
+    await page.getByRole('tab',{name:/Nhật ký đánh giá/}).click();
+    await expect(page.getByRole('tabpanel',{name:/Nhật ký đánh giá/})).toContainText('PLAN-001');
+  }
+  await page.screenshot({path:info.outputPath('history.png'),animations:'disabled'});
+  await page.keyboard.press('Escape');
+  await expect(search).toHaveValue('CG-001');
   expect(h.errors).toEqual([]);
 });

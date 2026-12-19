@@ -35,14 +35,25 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Restore incremental static-analysis cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/ctic-quality
+          key: ctic-quality-v1-${{ runner.os }}-node24-${{ hashFiles('package-lock.json', 'tsconfig*.json', 'eslint.config.mjs', 'package.json') }}-${{ github.sha }}
+          restore-keys: |
+            ctic-quality-v1-${{ runner.os }}-node24-${{ hashFiles('package-lock.json', 'tsconfig*.json', 'eslint.config.mjs', 'package.json') }}-
+
       - name: Production app typecheck
-        run: npm run typecheck
+        run: npm run typecheck -- --tsBuildInfoFile .cache/ctic-quality/app.tsbuildinfo
 
       - name: Repository TypeScript
-        run: npm run typecheck:all
+        run: npm run typecheck:all -- --tsBuildInfoFile .cache/ctic-quality/all.tsbuildinfo
 
       - name: Lint
-        run: npm run lint
+        run: npm run lint -- --cache --cache-strategy content --cache-location .cache/ctic-quality/eslint.cache --ignore-pattern '.cache/**'
 
       - name: Build and test
         run: npm test
+
+      - name: Record production bundle metrics
+        run: node scripts/bundle-metrics.mjs
