@@ -1864,7 +1864,7 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
     {
       title: "Mã & lĩnh vực được đánh giá",
       key: "scope",
-      width: 320,
+      width: 225,
       render: (_, record) => (
         <div className="expert-summary-cell">
           <Space size={[4, 4]} wrap>
@@ -1878,19 +1878,20 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
     {
       title: "Hiệu lực",
       key: "validity",
-      width: 180,
+      width: 132,
       render: (_, record) => formatDateRange(record.effective_date, record.expiry_date),
     },
     {
       title: "Trạng thái",
       key: "approval_status",
-      width: 145,
+      width: 124,
       render: (_, record) => <>{profileStatusTag(record.approval_status)}{record.approval_status === "RETURNED" ? <div><Text type="danger">{record.action_records?.find((action) => action.action_type === "RETURN")?.reason}</Text></div> : null}</>,
     },
     {
-      title: "",
+      title: label("Thao tác"),
       key: "action",
-      width: 260,
+      width: 210,
+      fixed: "right",
       render: (_, record) => competencyActionNode(record),
     },
   ];
@@ -2120,14 +2121,14 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
     {
       title: "Thời gian",
       key: "dates",
-      width: 190,
+      width: 155,
       render: (_, record) => formatDateRange(record.start_date, record.end_date),
     },
     {
       title: "Mã/lĩnh vực công việc",
       dataIndex: "industry_codes",
       key: "industry_codes",
-      width: 210,
+      width: 160,
       render: (value?: string | null) => value || "—",
     },
     {
@@ -2137,9 +2138,10 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
       ellipsis: true,
     },
     {
-      title: "",
+      title: label("Thao tác"),
       key: "action",
       width: 100,
+      fixed: "right",
       render: (_, record) => workActionNode(record),
     },
   ];
@@ -2168,13 +2170,13 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
       title: "Tiêu chuẩn",
       dataIndex: "standard_code",
       key: "standard_code",
-      width: 180,
+      width: 135,
       render: (value?: string | null) => value || "—",
     },
     {
       title: "Hiệu lực",
       key: "validity",
-      width: 210,
+      width: 160,
       render: (_, record) => (
         <Space direction="vertical" size={3}>
           <span>{formatDateRange(record.issue_date, record.expiry_date)}</span>
@@ -2185,15 +2187,16 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
     {
       title: "Minh chứng",
       key: "credential",
-      width: 120,
+      width: 100,
       render: (_, record) => record.credential_url ? (
         <Button href={record.credential_url} icon={<LinkOutlined />} size="small" target="_blank">Mở</Button>
       ) : "—",
     },
     {
-      title: "",
+      title: label("Thao tác"),
       key: "action",
       width: 100,
+      fixed: "right",
       render: (_, record) => certificateActionNode(record),
     },
   ];
@@ -2216,19 +2219,19 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
     {
       title: "Chương trình",
       key: "program",
-      width: 180,
+      width: 135,
       render: (_, record) => record.audit_team_appointments?.audit_plans?.certification_projects?.standard_name || "—",
     },
     {
       title: "Vai trò",
       key: "role",
-      width: 190,
+      width: 125,
       render: (_, record) => teamRoleLabels[normalize(record.team_role)] ?? record.team_role ?? "—",
     },
     {
       title: "Mã/lĩnh vực đã đánh giá",
       key: "scopes",
-      width: 260,
+      width: 190,
       render: (_, record) => (
         <Space size={[4, 4]} wrap>
           {(record.scopes ?? []).map((scope, index) => (
@@ -2242,13 +2245,13 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
     {
       title: "Thời gian",
       key: "dates",
-      width: 190,
+      width: 150,
       render: (_, record) => formatDateRange(record.planned_start_date, record.planned_end_date),
     },
     {
       title: "Ngày công",
       key: "mandays",
-      width: 100,
+      width: 80,
       render: (_, record) => record.actual_mandays ?? record.planned_mandays ?? "—",
     },
   ], []);
@@ -2682,7 +2685,7 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
                   >
                     <div className="expert-competency-responsive">
                       <div className="cmp-data-table--responsive">
-                        <Table columns={competencyColumns} dataSource={selectedExpert.competencies} locale={{ emptyText: <Empty description="Chưa có chương trình và phạm vi năng lực" /> }} pagination={false} rowKey="id" scroll={{ x: 1160 }} />
+                        <Table columns={competencyColumns} dataSource={selectedExpert.competencies} locale={{ emptyText: <Empty description="Chưa có chương trình và phạm vi năng lực" /> }} pagination={false} rowKey="id" size="small" scroll={{ x: 920 }} />
                       </div>
                       <ResponsiveCardList empty={<Empty description="Chưa có chương trình và phạm vi năng lực" />} items={competencyResponsiveCards} />
                       {expertCompetencies.length > competencyCardPageSize ? (
@@ -2706,7 +2709,7 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
                 children: (
                   <Card className="expert-competency-tab-card" extra={canManage ? <Button icon={<PlusOutlined />} onClick={() => openWorkModal()} type="primary">Thêm kinh nghiệm</Button> : null} title="Lịch sử công việc và kinh nghiệm ngành">
                     <div className="expert-detail-responsive">
-                      <div className="cmp-data-table--responsive"><Table columns={workColumns} dataSource={selectedExpert.work_experiences} locale={{ emptyText: <Empty description="Chưa có lịch sử công việc" /> }} pagination={false} rowKey="id" scroll={{ x: 1050 }} /></div>
+                      <div className="cmp-data-table--responsive"><Table columns={workColumns} dataSource={selectedExpert.work_experiences} locale={{ emptyText: <Empty description="Chưa có lịch sử công việc" /> }} pagination={false} rowKey="id" size="small" scroll={{ x: 920 }} /></div>
                       {renderDetailCards("work", workCards, "Chưa có lịch sử công việc")}
                     </div>
                   </Card>
@@ -2718,7 +2721,7 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
                 children: (
                   <Card className="expert-competency-tab-card" extra={canManage ? <Button icon={<PlusOutlined />} onClick={() => openCertificateModal()} type="primary">Thêm chứng chỉ</Button> : null} title="Bằng cấp, chứng chỉ đánh giá viên và chứng chỉ chuyên môn">
                     <div className="expert-detail-responsive">
-                      <div className="cmp-data-table--responsive"><Table columns={certificateColumns} dataSource={selectedExpert.certificates} locale={{ emptyText: <Empty description="Chưa có chứng chỉ chuyên gia" /> }} pagination={false} rowKey="id" scroll={{ x: 1050 }} /></div>
+                      <div className="cmp-data-table--responsive"><Table columns={certificateColumns} dataSource={selectedExpert.certificates} locale={{ emptyText: <Empty description="Chưa có chứng chỉ chuyên gia" /> }} pagination={false} rowKey="id" size="small" scroll={{ x: 920 }} /></div>
                       {renderDetailCards("certificates", certificateCards, "Chưa có chứng chỉ chuyên gia")}
                     </div>
                   </Card>
@@ -2744,7 +2747,7 @@ function ManagedExpertsScreen({ roles, currentUserId }: ExpertsScreenProps) {
                 children: (
                   <Card className="expert-competency-tab-card" title="Các cuộc đánh giá chuyên gia đã tham gia">
                     <div className="expert-detail-responsive">
-                      <div className="cmp-data-table--responsive"><Table columns={historyColumns} dataSource={selectedExpert.audit_team_members} locale={{ emptyText: <Empty description="Chưa có lịch sử tham gia đoàn đánh giá" /> }} pagination={{ pageSize: 8 }} rowKey="id" scroll={{ x: 1200 }} /></div>
+                      <div className="cmp-data-table--responsive"><Table columns={historyColumns} dataSource={selectedExpert.audit_team_members} locale={{ emptyText: <Empty description="Chưa có lịch sử tham gia đoàn đánh giá" /> }} pagination={{ pageSize: 8 }} rowKey="id" size="small" scroll={{ x: 940 }} /></div>
                       {renderDetailCards("history", historyCards, "Chưa có lịch sử tham gia đoàn đánh giá")}
                     </div>
                   </Card>

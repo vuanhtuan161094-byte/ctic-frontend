@@ -413,6 +413,8 @@ test('desktop expert development keeps training and monitoring tables', async ({
   await openAdmin(page);
   await page.getByRole('tab', { name: /Đào tạo & giám sát/ }).click();
   const development = page.locator('.expert-development-stack');
+  await expect(development.locator('.precision-subcontext')).toContainText('Chưa có dữ liệu tổng hợp năng lực');
+  await expect(development.locator('.precision-submetrics .ant-statistic-content-value')).toHaveText(['—','—','—','—']);
   for (const width of [1440, 1366]) {
     await page.setViewportSize({ width, height: width === 1440 ? 900 : 768 });
     await expect(development.locator('.expert-development-tabs > .ant-tabs-nav')).toBeVisible();
@@ -420,6 +422,7 @@ test('desktop expert development keeps training and monitoring tables', async ({
     await expect(development.locator('.cmp-responsive-card-list').first()).toBeHidden();
     if (info.project.name.startsWith('desktop')) {
       await expect(development.locator('.ant-table:visible')).toContainText('SYN-中文-101');
+      await expect(development.getByRole('button', {name:'Ghi nhận hoàn thành'})).toBeInViewport();
       await page.screenshot({ path: info.outputPath('precision-training-'+width+'.png'), animations:'disabled' });
     }
   }
@@ -450,31 +453,31 @@ test('mobile expert resource cards keep availability and independence actions', 
 
   const resources = page.locator('.expert-resource-tabs');
   await expect(resources.locator('> .ant-tabs-nav')).toBeHidden();
-  const availability = resources.getByRole('tabpanel', { name: /Availability/ }).locator('.expert-resource-responsive');
+  const availability = resources.getByRole('tabpanel', { name: /Lịch nguồn lực/ }).locator('.expert-resource-responsive');
   await expect(availability.locator('.cmp-data-table--responsive')).toBeHidden();
   await expect(availability.locator('.cmp-responsive-card').getByText('Nghỉ phép năm')).toBeVisible();
   await expect(availability.locator('.cmp-responsive-card').getByRole('button', { name: 'Hủy' })).toBeVisible();
   await page.screenshot({ path: info.outputPath('expert-availability-mobile.png') });
 
   await page.getByRole('combobox', { name: 'Mục nguồn lực và độc lập' }).click();
-  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'Independence' }).click();
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'Tính độc lập' }).click();
   await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
-  const independence = resources.getByRole('tabpanel', { name: /Independence/ }).locator('.expert-resource-responsive');
+  const independence = resources.getByRole('tabpanel', { name: /Tính độc lập/ }).locator('.expert-resource-responsive');
   await expect(independence.locator('.cmp-data-table--responsive')).toBeHidden();
   await expect(independence.locator('.cmp-responsive-card').getByText('KH-001 · Khách hàng An Bình')).toBeVisible();
   await expect(independence.locator('.cmp-responsive-card').getByText('Đã tư vấn quy trình')).toBeVisible();
-  await expect(independence.locator('.cmp-responsive-card').getByRole('button', { name: 'Review' })).toBeVisible();
+  await expect(independence.locator('.cmp-responsive-card').getByRole('button', { name: 'Xem xét' })).toBeVisible();
   await expect(independence.locator('.cmp-responsive-card').getByRole('button', { name: 'Hủy' })).toBeVisible();
   await page.screenshot({ path: info.outputPath('expert-independence-mobile.png') });
 
   await page.getByRole('combobox', { name: 'Mục nguồn lực và độc lập' }).click();
-  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'Resource overview' }).click();
+  await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: 'Tổng quan nguồn lực' }).click();
   await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
-  const overview = resources.getByRole('tabpanel', { name: /Resource overview/ });
+  const overview = resources.getByRole('tabpanel', { name: /Tổng quan nguồn lực/ });
   await expect(overview.locator('.cmp-data-table--responsive')).toHaveCount(2);
   await expect(overview.locator('.cmp-data-table--responsive').first()).toBeHidden();
   await expect(overview.locator('.cmp-responsive-card').filter({ hasText: 'PLAN-001' })).toBeVisible();
-  await expect(overview.locator('.cmp-responsive-card').filter({ hasText: 'AVAILABILITY_CREATED' })).toBeVisible();
+  await expect(overview.locator('.cmp-responsive-card').filter({ hasText: 'Đã tạo lịch nguồn lực' })).toBeVisible();
   expect(h.errors).toEqual([]);
 });
 
@@ -493,16 +496,16 @@ test('desktop expert resources keep availability and independence tables', async
       await page.screenshot({path:info.outputPath('precision-availability-'+width+'.png'),animations:'disabled'});
     }
   }
-  await resources.getByRole('tab', { name: /Independence/ }).click();
-  await expect(resources.getByRole('tabpanel', { name: /Independence/ }).locator('tr[data-row-key="conflict-1"]')).toBeVisible();
+  await resources.getByRole('tab', { name: /Tính độc lập/ }).click();
+  await expect(resources.getByRole('tabpanel', { name: /Tính độc lập/ }).locator('tr[data-row-key="conflict-1"]')).toBeVisible();
   if (info.project.name.startsWith('desktop')) {
     for (const width of [1440,1366]) {
       await page.setViewportSize({width,height:width===1440?900:768});
       await page.screenshot({path:info.outputPath('precision-independence-'+width+'.png'),animations:'disabled'});
     }
   }
-  await resources.getByRole('tab', { name: /Resource overview/ }).click();
-  const overview = resources.getByRole('tabpanel', { name: /Resource overview/ });
+  await resources.getByRole('tab', { name: /Tổng quan nguồn lực/ }).click();
+  const overview = resources.getByRole('tabpanel', { name: /Tổng quan nguồn lực/ });
   await expect(overview.locator('.cmp-data-table--responsive').first()).toBeVisible();
   await expect(overview.locator('.cmp-responsive-card-list').first()).toBeHidden();
   if (info.project.name.startsWith('desktop')) {

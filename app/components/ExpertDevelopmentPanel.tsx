@@ -629,12 +629,12 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
   const trainingColumns: TableColumnsType<TrainingRecord> = [
     {
       title: t("Thời gian"),
-      width: 150,
+      width: 110,
       render: (_, row) => <span>{formatDate(row.start_date)}{row.end_date ? ` – ${formatDate(row.end_date)}` : ""}</span>,
     },
     {
       title: t("Đào tạo"),
-      width: 310,
+      width: 225,
       render: (_, row) => (
         <div className="expert-development-main-cell">
           <strong>{row.title}</strong>
@@ -646,12 +646,12 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
     },
     {
       title: t("Trạng thái"),
-      width: 150,
+      width: 116,
       render: (_, row) => <Space direction="vertical" size={2}>{statusTag(row.status)}{resultTag(row.effectiveness_result)}</Space>,
     },
     {
       title: t("Hiệu quả sau đào tạo"),
-      width: 230,
+      width: 155,
       render: (_, row) => row.effectiveness_result ? (
         <div className="expert-development-main-cell">
           <span>{effectivenessMethodLabels[row.effectiveness_method || ""] || row.effectiveness_method || "—"}</span>
@@ -660,10 +660,10 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
         </div>
       ) : <Text type="secondary">{t("Chưa đánh giá hiệu quả")}</Text>,
     },
-    { title: t("Minh chứng"), width: 220, render: (_, row) => attachmentButtons(row.attachments) },
+    { title: t("Minh chứng"), width: 120, render: (_, row) => attachmentButtons(row.attachments) },
     {
       title: t("Thao tác"),
-      width: 190,
+      width: 180,
       fixed: "right",
       render: (_, row) => trainingActionNode(row) ?? "—",
     },
@@ -693,7 +693,7 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
   const monitoringColumns: TableColumnsType<MonitoringRecord> = [
     {
       title: t("Kế hoạch / thực hiện"),
-      width: 175,
+      width: 142,
       render: (_, row) => (
         <div className="expert-development-main-cell">
           <span>{t("Kế hoạch:")}{formatDate(row.planned_date)}</span>
@@ -704,7 +704,7 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
     },
     {
       title: t("Nội dung giám sát"),
-      width: 320,
+      width: 115,
       render: (_, row) => (
         <div className="expert-development-main-cell">
           <strong>{monitoringMethodLabels[row.monitoring_method] || row.monitoring_method}</strong>
@@ -715,12 +715,12 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
     },
     {
       title: t("Kết quả"),
-      width: 180,
+      width: 120,
       render: (_, row) => <Space direction="vertical" size={2}>{statusTag(row.status)}{resultTag(row.result)}{row.score != null ? <Tag>{row.score}/100</Tag> : null}</Space>,
     },
     {
       title: t("Phát hiện / hành động"),
-      width: 280,
+      width: 150,
       render: (_, row) => (
         <div className="expert-development-main-cell">
           <span>{row.finding || row.summary || "—"}</span>
@@ -732,7 +732,7 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
     { title: t("Minh chứng"), width: 220, render: (_, row) => attachmentButtons(row.attachments) },
     {
       title: t("Thao tác"),
-      width: 175,
+      width: 130,
       fixed: "right",
       render: (_, row) => monitoringActionNode(row) ?? "—",
     },
@@ -821,7 +821,7 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
   const governance = developmentQuery.data?.governance;
 
   return (
-    <div className="expert-development-stack">
+    <div className="expert-development-stack precision-subworkspace">
       {pendingFiles.filter(item => item.expert === expertId).map(item => (
         <Alert key={item.id} type="warning" showIcon title={t("Đã lưu hồ sơ, chưa tải được minh chứng")}
           description={item.note + " · " + item.file.name}
@@ -836,14 +836,15 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
         />
       ) : null}
 
-      <div className="expert-development-kpis">
-        <Card size="small"><Statistic prefix={<BookOutlined />} title={t("Đào tạo đang kế hoạch")} value={governance?.training.planned ?? 0} /></Card>
-        <Card size="small"><Statistic prefix={<WarningOutlined />} title={t("Chờ đánh giá hiệu quả")} value={governance?.training.effectiveness_pending ?? 0} /></Card>
-        <Card size="small"><Statistic prefix={<AuditOutlined />} title={t("Giám sát đang kế hoạch")} value={governance?.monitoring.planned ?? 0} /></Card>
-        <Card size="small"><Statistic prefix={<WarningOutlined />} title={t("Giám sát quá hạn")} value={governance?.monitoring.overdue ?? 0} /></Card>
+      <section className="precision-suboverview" aria-label={t("Theo dõi năng lực theo P.08")}>
+      <div className="expert-development-kpis precision-submetrics">
+        <div><Statistic prefix={<BookOutlined />} title={t("Đào tạo đang kế hoạch")} value={governance?.training.planned ?? "—"} /></div>
+        <div data-attention={Boolean(governance?.training.effectiveness_pending)}><Statistic prefix={<WarningOutlined />} title={t("Chờ đánh giá hiệu quả")} value={governance?.training.effectiveness_pending ?? "—"} /></div>
+        <div><Statistic prefix={<AuditOutlined />} title={t("Giám sát đang kế hoạch")} value={governance?.monitoring.planned ?? "—"} /></div>
+        <div data-attention={Boolean(governance?.monitoring.overdue)}><Statistic prefix={<WarningOutlined />} title={t("Giám sát quá hạn")} value={governance?.monitoring.overdue ?? "—"} /></div>
       </div>
 
-      <Card size="small" title={t("Theo dõi năng lực theo P.08")}>
+      {governance ? <div className="precision-subcontext"><Text strong>{t("Theo dõi năng lực theo P.08")}</Text>
         <Space wrap size={[8, 8]}>
           {governance ? witnessStatusTag(governance.witness.status) : null}
           <Tag color={governance?.current_cycle_coverage.audit_report_review_12m ? "green" : "gold"}>
@@ -854,16 +855,17 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
           </Tag>
           {governance?.current_cycle_coverage.ems_auditor ? (
             <Tag color={governance.current_cycle_coverage.ems_required_methods_met ? "green" : "red"}>
-              EMS witness + feedback: {governance.current_cycle_coverage.ems_required_methods_met ? t("Đủ") : t("Thiếu")}
+              {t("EMS — chứng kiến và phản hồi:")} {governance.current_cycle_coverage.ems_required_methods_met ? t("Đủ") : t("Thiếu")}
             </Tag>
           ) : null}
         </Space>
         {governance?.witness.applicable ? (
           <div className="expert-development-cycle-note">
-            {t("Witness gần nhất:")}<strong>{formatDate(governance.witness.last_witness_date)}</strong> {t("· Hạn chu kỳ 3 năm:")}<strong>{formatDate(governance.witness.due_date)}</strong>
+            {t("Chứng kiến gần nhất:")}<strong>{formatDate(governance.witness.last_witness_date)}</strong> {t("· Hạn chu kỳ 3 năm:")}<strong>{formatDate(governance.witness.due_date)}</strong>
           </div>
         ) : null}
-      </Card>
+      </div> : <div className="precision-subcontext" role="status">{t("Chưa có dữ liệu tổng hợp năng lực; xem hồ sơ bên dưới.")}</div>}
+      </section>
 
       {developmentQuery.isError && <Alert type="warning" title={t("Không cập nhật được hồ sơ. Đang hiển thị dữ liệu lần tải trước.")}
         action={<Button onClick={() => void developmentQuery.refetch()}>{t("Thử lại")}</Button>} />}
@@ -920,7 +922,7 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
                 locale={{ emptyText: <Empty description={trainingEmpty} /> }}
                 pagination={{ pageSize: 8, current: pageFor("training", trainings.length), showSizeChanger: false, onChange: (page) => setMobilePage({ tab: "training", page }) }}
                 rowKey="id"
-                scroll={{ x: 1280 }}
+                size="small" scroll={{ x: 906 }}
               /></div>
               {renderMobileCards("training", trainingCards, trainingEmpty)}
               </div>
@@ -970,7 +972,7 @@ export default function ExpertDevelopmentPanel({ expertId, canManage }: ExpertDe
                 locale={{ emptyText: <Empty description={monitoringEmpty} /> }}
                 pagination={{ pageSize: 8, current: pageFor("monitoring", monitoring.length), showSizeChanger: false, onChange: (page) => setMobilePage({ tab: "monitoring", page }) }}
                 rowKey="id"
-                scroll={{ x: 1400 }}
+                size="small" scroll={{ x: 930 }}
               /></div>
               {renderMobileCards("monitoring", monitoringCards, monitoringEmpty)}
               </div>
