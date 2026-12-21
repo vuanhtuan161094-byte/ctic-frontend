@@ -1826,7 +1826,7 @@ export function CertificationProjectDetailScreen({
   return (
     <div className="project-detail-screen">
       <div className="project-detail-heading">
-        <Button icon={<ArrowLeftOutlined />} onClick={onBack}>Danh sách hồ sơ</Button>
+        <Button icon={<ArrowLeftOutlined />} onClick={onBack}>{focusedArea === "commercial" || focusedArea === "audit-program" ? "Về hồ sơ chứng nhận" : "Danh sách hồ sơ"}</Button>
         <div className="project-detail-title-area">
           <span className="eyebrow">KHÔNG GIAN HỒ SƠ CHỨNG NHẬN</span>
           <div className="project-detail-title-line">
@@ -1865,6 +1865,7 @@ export function CertificationProjectDetailScreen({
         ) : <Alert showIcon type="warning" message="Không có quyền đọc chương trình đánh giá" />
       ) : null}
 
+      {focusedArea !== "commercial" && focusedArea !== "audit-program" && <>
       <Card
         className="project-detail-card dossier-selector-card dossier-workspace-selector"
         extra={selectedDossier ? dossierStatusTag(selectedDossier) : null}
@@ -1996,7 +1997,7 @@ export function CertificationProjectDetailScreen({
 
       </Card> : null}
 
-      {focusedArea !== "commercial" ? commercialPanel : null}
+      {commercialPanel}
       <Card
         className="project-detail-card dossier-card"
         extra={<Text type="secondary">{pendingLabel(commonDossierItems)}</Text>}
@@ -2045,6 +2046,8 @@ export function CertificationProjectDetailScreen({
       <footer className="project-detail-footer">
         <SafetyCertificateOutlined /> Dữ liệu hồ sơ được tổng hợp trực tiếp từ các nghiệp vụ đã hoàn thành trong hệ thống.
       </footer>
+
+      </>}
 
       <Drawer
         destroyOnHidden
