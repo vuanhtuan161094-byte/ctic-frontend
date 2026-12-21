@@ -47,7 +47,6 @@ import { api, getErrorMessage } from "../lib/api";
 import { isPdfDocument, openDocumentFile, previewDocumentFile } from "../lib/document-file-client";
 import { invalidatePersonalWorkflowQueries } from "../lib/workspace-query-cache";
 import CommercialDocumentsPanel from "./CommercialDocumentsPanel";
-import AuditProgramPanel from "./AuditProgramPanel";
 import { ResponsiveCardList, type ResponsiveCardItem } from "./design-system";
 import type { AuditExecutionWorkspaceMode } from "./AuditExecutionWorkspaceModal";
 import type {
@@ -56,6 +55,7 @@ import type {
   AuditDocumentType,
 } from "./AuditDocumentCenterModal";
 
+const AuditProgramPanel = lazy(() => import("./AuditProgramPanel"));
 const AuditExecutionWorkspaceModal = lazy(() => import("./AuditExecutionWorkspaceModal"));
 const CorrectiveActionWorkspaceModal = lazy(() => import("./CorrectiveActionWorkspaceModal"));
 const TechnicalReviewWorkspaceModal = lazy(() => import("./TechnicalReviewWorkspaceModal"));
@@ -1853,6 +1853,7 @@ export function CertificationProjectDetailScreen({
       {focusedArea === "commercial" ? commercialPanel : null}
       {focusedArea === "audit-program" ? (
         programmeAccess?.read ? (
+          <Suspense fallback={<Card loading title="Chương trình đánh giá" />}>
           <AuditProgramPanel projectId={project.id} projectCreatedAt={project.created_at}
             application={application} auditPlans={project.audit_plans} roles={roles}
             allowManage={programmeAccess.manage} canReadMandays={programmeAccess.readMandays} canReadTeams={programmeAccess.readTeams}
@@ -1860,6 +1861,7 @@ export function CertificationProjectDetailScreen({
             onOpenTeamAssignment={() => setCoordinationTarget(`project:${projectId}`)}
             onOpenAuditPlan={(id) => setCoordinationTarget(`appointment:${id}`)}
             onOpenPlanWorkspace={onOpenAuditWorkspace} />
+          </Suspense>
         ) : <Alert showIcon type="warning" message="Không có quyền đọc chương trình đánh giá" />
       ) : null}
 

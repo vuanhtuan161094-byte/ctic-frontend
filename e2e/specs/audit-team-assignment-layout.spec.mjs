@@ -291,3 +291,84 @@ test("project team assignment form fits desktop and mobile workspaces", async ({
   const unexpectedRuntimeIssues = runtime.issues.filter((issue) => !issue.includes("Warning: [antd:"));
   expect(unexpectedRuntimeIssues).toEqual([]);
 });
+
+
+test("P09 commercial and programme entries render through native case progress", async ({page}, info) => {
+  const { DEV_CERTIFICATION_CASE_WORKSPACE: base } = await import("../../app/components/certification-case/dev-certification-case-fixture.ts");
+  const runtime = watchRuntimeIssues(page);
+  const writes = [];
+  const linkedProject = {...project,
+    contracts:{id:"fixture-commercial-contract",contract_number:"HD-MAU-2026-0098",sign_date:null},
+    certification_agreements:{id:"fixture-commercial-agreement",agreement_number:"F18-MAU-2026-0098",sign_date:null}};
+  const programEvents = [
+    ["stage1","2027-01",0.5],["stage2","2027-02",3.5],["surveillance1","2028-02",1.5],
+    ["surveillance2","2029-02",1.5],["recertification","2030-02",2.5],
+  ].map(([event_type,month,planned_mandays],index)=>({
+    id:"fixture-program-event-"+index,sequence_no:index+1,event_type,planned_mandays,
+    planned_start_date:month+"-01",planned_end_date:month+"-01",status:"planned",
+    form_data:{planning_precision:index===1?"DATE":"MONTH",planned_month:month},
+  }));
+  const program = {id:"fixture-program-001",program_code:"F03-MAU-2027-0098",program_year:2027,version_no:1,status:"draft",events:programEvents};
+  const fixtureFile = {id:"fixture-attachment",entity_type:"contract",entity_id:linkedProject.contracts.id,document_type:"signed_contract",file_kind:"attachment",original_name:"Du-thao-hop-dong-chung-nhan-mau-2026.pdf",version_no:2,is_current:true,created_at:"2026-10-12T08:00:00Z",file_size:4096};
+  const cycle = {...base.cycles[0],key:dossierGroup.dossier_key,plan_ids:[],plan_codes:[],planned_mandays:4};
+  const projection = {...base,identity:{...base.identity,id:projectId,case_reference:project.project_code},cycles:[cycle],current_cycle:{key:cycle.key,label:cycle.label},next_action:null};
+  await page.addInitScript(value => window.sessionStorage.setItem("ctic_cmp_session",JSON.stringify(value)),session);
+  await page.route("http://127.0.0.1:3000/**",async route=>{
+    const req=route.request(),path=new URL(req.url()).pathname;
+    if(req.method()!=="GET"){writes.push(req.method()+" "+path);await route.fulfill({status:405,json:{message:"Read-only fixture"}});return;}
+    let body=[];
+    if(path==="/auth/me") body={user:{...session.user,permissions:["projects.read","documents.read","audit_programs.read","audit_programs.manage","mandays.read","audit_teams.read"]}};
+    else if(path==="/platform-branding") body={};
+    else if(path==="/me/workspace") body={user_context:{personas:["ADMIN"]},work_summary:{open:0,in_progress:0,overdue:0,due_soon:0,high_priority:0},priority_work_items:[],calendar_items:[],exceptions:[],recent_records:[],role_kpis:[],meta:{due_soon_days:7,sales_assignment_limitation:null}};
+    else if(path.startsWith("/notifications")) body={items:[],summary:{total:0,unread:0,critical:0,warning:0}};
+    else if(path===`/certification-cases/${projectId}/workspace`) body=projection;
+    else if(path===`/certification-projects/${projectId}`) body=linkedProject;
+    else if(path===`/certification-projects/${projectId}/dossier`) body=dossier;
+    else if(path===`/certification-projects/${projectId}/alerts`) body=alerts;
+    else if(path===`/document-files/entity/contract/${linkedProject.contracts.id}`) body=[fixtureFile];
+    else if(path===`/document-files/entity/certification_agreement/${linkedProject.certification_agreements.id}`) body=[];
+    else if(path===`/certification-agreements/${linkedProject.certification_agreements.id}/evidence-status`) body={agreement_id:linkedProject.certification_agreements.id,signed_file:null,evidence_verified:false,signed_file_integrity:"missing",verified_by:null,verified_at:null,legal_signatures_independently_validated:false};
+    else if(path==="/certification-agreements/language-sources") body=["vi","vi_en","vi_cn"].map(language=>({language,template_code:"F18",source_ready:false,source_sha256:null,blocked_reason:"Mẫu giả lập chưa được kiểm soát"}));
+    else if(path===`/audit-programs/project/${projectId}`) body=[program];
+    else if(path===`/manday-calculations/project/${projectId}`) body=[{id:"fixture-manday",calculation_code:"MD-MAU-0098",version_no:1,status:"draft",final_mandays:4,stage1_mandays:0.5,stage2_mandays:3.5}];
+    else if(path===`/audit-team-appointments/project/${projectId}`) body={id:"fixture-team",appointment_number:"F04-MAU-0098",status:"draft",members:[]};
+    await route.fulfill({status:200,json:body});
+  });
+  const sizes=info.project.name==="desktop-1440x900"?[{width:1440,height:900},{width:1366,height:768}]:[{width:390,height:844}];
+  const capture=async (surface,name)=>{
+    for(const size of sizes){
+      await page.setViewportSize(size);
+      await surface.scrollIntoViewIfNeeded();
+      await expectNoHorizontalOverflow(page);
+      await captureVisualBaseline(page,info,name+"-"+size.width+"x"+size.height,{fullPage:false});
+    }
+  };
+  await page.goto(`/certifications/${projectId}/progress`);
+  const links=page.locator(".p09-caseflow-links");
+  await expect(links).toBeVisible();
+  await capture(links,"native-case-progress");
+  await links.getByRole("button",{name:"Hợp đồng và thỏa thuận",exact:true}).click();
+  const commercial=page.locator(".p09-commercial-ledger");
+  await expect(commercial.getByText("HD-MAU-2026-0098",{exact:true})).toBeVisible();
+  await expect(commercial.getByText("F18-MAU-2026-0098",{exact:true})).toBeVisible();
+  await expect(commercial.getByRole("button",{name:"Việt–Anh",exact:true})).toBeDisabled();
+  await expect(commercial.getByText(fixtureFile.original_name,{exact:true})).toBeVisible();
+  await capture(commercial.locator(".ant-card-head").first(),"native-contract-f18");
+  await commercial.getByRole("button",{name:"Lịch sử (1)"}).click();
+  await expect(page.getByRole("dialog",{name:"Lịch sử tệp hợp đồng"})).toBeVisible();
+  await capture(page.getByRole("dialog",{name:"Lịch sử tệp hợp đồng"}),"native-contract-history");
+  await page.getByRole("dialog",{name:"Lịch sử tệp hợp đồng"}).getByRole("button",{name:"Close"}).click();
+  await page.getByRole("button",{name:"Danh sách hồ sơ",exact:true}).click();
+  await page.getByRole("button",{name:"Tiến trình",exact:true}).click();
+  await page.locator(".p09-caseflow-links").getByRole("button",{name:"Chương trình đánh giá",exact:true}).click();
+  const ledger=page.locator(".p09-programme-ledger");
+  await expect(ledger.getByText("F03-MAU-2027-0098",{exact:true})).toBeVisible();
+  await expect(ledger.getByText("Dự kiến theo tháng",{exact:true}).first()).toBeVisible();
+  await expect(ledger.getByText("Ngày dự kiến trong chương trình",{exact:true})).toBeVisible();
+  await expect(ledger.getByRole("button",{name:"Sửa chương trình",exact:true})).toBeDisabled();
+  await expect(ledger.getByRole("button",{name:"Ban hành",exact:true})).toBeDisabled();
+  await capture(ledger.locator(".ant-card-head").first(),"native-programme");
+  await capture(ledger.locator(".ant-table-thead"),"native-programme-events");
+  expect(writes).toEqual([]);
+  expect(runtime.issues.filter(issue=>!issue.includes("Warning: [antd:"))).toEqual([]);
+});
