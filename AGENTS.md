@@ -7,3 +7,5 @@
 - Update backend canonical AI_context checkpoint and redacted Issue #1 relay after meaningful work. No secrets, private source originals, PII or unredacted screenshots. Preserve existing acceptance and installer pins.
 
 - Desktop First: owner visual review at 1440×900 (primary) and 1366×768; internally check Mobile/Tablet, do not send their images unless requested. Assurance Golden Screen remains OPEN until owner approves exact runtime; no rollout before lock. Use one palette, accessible tooltip/focus, compact filters, server-authorized actions, white-label tokens.
+
+- Evidence isolation: split independent captures by feature (navigation, document, history, programme, editor); shared read-only fixture setup, separate browser contexts, no serial dependencies. Use existing Focused Visual QA scope for targeted diagnosis and its lightweight exact-SHA manifest; full browser and frontend gates remain required for lock. Prior accepted screenshots remain historical evidence, never relabel them as current SHA. Reuse visual acceptance only for unchanged surfaces with recorded dependency/diff review; do not reuse a failed gate. Preserve full diagnostic artifact.

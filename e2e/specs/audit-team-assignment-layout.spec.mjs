@@ -293,7 +293,7 @@ test("project team assignment form fits desktop and mobile workspaces", async ({
 });
 
 
-test("P09 commercial and programme entries render through native case progress", async ({page}, info) => {
+async function installP09CommercialFixture(page, info) {
   const { DEV_CERTIFICATION_CASE_WORKSPACE: base } = await import("../../app/components/certification-case/dev-certification-case-fixture.ts");
   const runtime = watchRuntimeIssues(page);
   const writes = [];
@@ -335,39 +335,75 @@ test("P09 commercial and programme entries render through native case progress",
     await route.fulfill({status:200,json:body});
   });
   const sizes=info.project.name==="desktop-1440x900"?[{width:1440,height:900},{width:1366,height:768}]:[{width:390,height:844}];
-  const capture=async (surface,name)=>{
+  const capture=async (surface,name,alignTop=false)=>{
     for(const size of sizes){
       await page.setViewportSize(size);
       await surface.scrollIntoViewIfNeeded();
+      if(alignTop) await surface.evaluate(el=>el.scrollIntoView({block:"start",behavior:"instant"}));
       await expectNoHorizontalOverflow(page);
       await captureVisualBaseline(page,info,name+"-"+size.width+"x"+size.height,{fullPage:false});
     }
   };
-  await page.goto(`/certifications/${projectId}/progress`);
+  return { capture, fixtureFile, assertClean: () => {
+  expect(writes).toEqual([]);
+  expect(runtime.issues.filter(issue=>!issue.includes("Warning: [antd:"))).toEqual([]);
+  }};
+}
+
+const progressPath = `/certifications/${projectId}/progress`;
+const focusedPath = area => `/certification-projects/${projectId}?workspace=${area}&dossier_key=${dossierGroup.dossier_key}`;
+
+test("P09 evidence: native case progress links and return", async ({page}, info) => {
+  const {capture, assertClean}=await installP09CommercialFixture(page,info);
+  await page.goto(progressPath);
   const links=page.locator(".p09-caseflow-links");
   await expect(links).toBeVisible();
   await capture(links,"native-case-progress");
-  await links.getByRole("button",{name:"Hợp đồng và thỏa thuận",exact:true}).click();
+  for(const [name,selector] of [["Hợp đồng và thỏa thuận",".p09-commercial-ledger"],["Chương trình đánh giá",".p09-programme-ledger"]]){
+    await page.locator(".p09-caseflow-links").getByRole("button",{name,exact:true}).click();
+    await expect(page.locator(selector)).toBeVisible();
+    await expect(page.locator(".dossier-workspace-card")).toHaveCount(0);
+    await page.getByRole("button",{name:"Về hồ sơ chứng nhận",exact:true}).click();
+    await expect(page.locator(".cmp-case-workspace")).toBeVisible();
+    await expect(page.locator(selector)).toHaveCount(0);
+    await page.getByRole("button",{name:"Tiến trình",exact:true}).click();
+  }
+  assertClean();
+});
+
+test("P09 evidence: contract and F18", async ({page}, info) => {
+  const {capture,fixtureFile,assertClean}=await installP09CommercialFixture(page,info);
+  await page.goto(focusedPath("commercial"));
   const commercial=page.locator(".p09-commercial-ledger");
   await expect(commercial.getByText("HD-MAU-2026-0098",{exact:true})).toBeVisible();
   await expect(commercial.getByText("F18-MAU-2026-0098",{exact:true})).toBeVisible();
   await expect(commercial.getByRole("button",{name:"Việt–Anh",exact:true})).toBeDisabled();
-  const attachment = commercial.locator(".p09-file-reference").filter({hasText:fixtureFile.original_name});
+  const attachment=commercial.locator(".p09-file-reference").filter({hasText:fixtureFile.original_name});
   await expect(attachment).toBeVisible();
   await expect(attachment).toContainText("v2");
   await expect(page.locator(".dossier-workspace-card")).toHaveCount(0);
   await capture(commercial.locator(".ant-card-head").first(),"native-contract-f18");
+  assertClean();
+});
+
+test("P09 evidence: document history", async ({page}, info) => {
+  const {capture,fixtureFile,assertClean}=await installP09CommercialFixture(page,info);
+  await page.goto(focusedPath("commercial"));
+  const commercial=page.locator(".p09-commercial-ledger");
   await commercial.getByRole("button",{name:"Lịch sử (1)"}).click();
-  await expect(page.getByRole("dialog",{name:"Lịch sử tệp hợp đồng"})).toBeVisible();
-  await expect(page.getByRole("dialog",{name:"Lịch sử tệp hợp đồng"}).locator(".p09-history-version")).toContainText("v2");
-  await capture(page.getByRole("dialog",{name:"Lịch sử tệp hợp đồng"}),"native-contract-history");
+  const dialog=page.getByRole("dialog",{name:"Lịch sử tệp hợp đồng"});
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator(".p09-history-version")).toContainText("v2");
+  await expect(dialog.getByText(fixtureFile.original_name,{exact:true})).toBeVisible();
+  await capture(dialog,"native-contract-history");
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog",{name:"Lịch sử tệp hợp đồng"})).toHaveCount(0);
-  await page.getByRole("button",{name:"Về hồ sơ chứng nhận",exact:true}).click();
-  await expect(page.locator(".cmp-case-workspace")).toBeVisible();
-  await expect(commercial).toHaveCount(0);
-  await page.getByRole("button",{name:"Tiến trình",exact:true}).click();
-  await page.locator(".p09-caseflow-links").getByRole("button",{name:"Chương trình đánh giá",exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  assertClean();
+});
+
+test("P09 evidence: F03 programme", async ({page}, info) => {
+  const {capture,assertClean}=await installP09CommercialFixture(page,info);
+  await page.goto(focusedPath("audit-program"));
   const ledger=page.locator(".p09-programme-ledger");
   await expect(ledger.getByText("F03-MAU-2027-0098",{exact:true})).toBeVisible();
   await expect(page.locator(".dossier-workspace-card")).toHaveCount(0);
@@ -377,7 +413,6 @@ test("P09 commercial and programme entries render through native case progress",
   await expect(ledger.getByRole("button",{name:"Sửa chương trình",exact:true})).toBeDisabled();
   await expect(ledger.getByRole("button",{name:"Ban hành",exact:true})).toBeDisabled();
   await capture(ledger.locator(".ant-card-head").first(),"native-programme");
-  await capture(ledger.locator(".ant-table-thead"),"native-programme-events");
-  expect(writes).toEqual([]);
-  expect(runtime.issues.filter(issue=>!issue.includes("Warning: [antd:"))).toEqual([]);
+  await capture(ledger.locator(".ant-table-thead"),"native-programme-events",true);
+  assertClean();
 });
