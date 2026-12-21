@@ -1024,6 +1024,7 @@ export default function AuditProgramPanel({
               Làm mới
             </Button>
             <Button
+              aria-label={activeProgram ? "Sửa chương trình" : "Tạo chương trình 3 năm"}
               disabled={!projectAppointmentIssued}
               icon={activeProgram ? <EditOutlined /> : <FileAddOutlined />}
               onClick={openEditor}
@@ -1042,6 +1043,7 @@ export default function AuditProgramPanel({
                 title="Ban hành chương trình đánh giá?"
               >
                 <Button
+                  aria-label="Ban hành"
                   disabled={!projectAppointmentIssued}
                   icon={<SendOutlined />}
                   loading={issuing}

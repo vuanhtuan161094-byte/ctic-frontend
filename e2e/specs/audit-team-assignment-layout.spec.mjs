@@ -359,10 +359,13 @@ test("P09 commercial and programme entries render through native case progress",
   await capture(commercial.locator(".ant-card-head").first(),"native-contract-f18");
   await commercial.getByRole("button",{name:"Lịch sử (1)"}).click();
   await expect(page.getByRole("dialog",{name:"Lịch sử tệp hợp đồng"})).toBeVisible();
+  await expect(page.getByRole("dialog",{name:"Lịch sử tệp hợp đồng"}).locator(".p09-history-version")).toContainText("v2");
   await capture(page.getByRole("dialog",{name:"Lịch sử tệp hợp đồng"}),"native-contract-history");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog",{name:"Lịch sử tệp hợp đồng"})).toHaveCount(0);
   await page.getByRole("button",{name:"Về hồ sơ chứng nhận",exact:true}).click();
+  await expect(page.locator(".cmp-case-workspace")).toBeVisible();
+  await expect(commercial).toHaveCount(0);
   await page.getByRole("button",{name:"Tiến trình",exact:true}).click();
   await page.locator(".p09-caseflow-links").getByRole("button",{name:"Chương trình đánh giá",exact:true}).click();
   const ledger=page.locator(".p09-programme-ledger");

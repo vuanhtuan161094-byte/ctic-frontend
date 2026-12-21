@@ -365,9 +365,9 @@ export default function CommercialDocumentsPanel({
     {
       title: "Phiên bản",
       dataIndex: "version_no",
-      width: 90,
+      width: 130,
       render: (value: number, record) => (
-        <Space size={6}>
+        <Space size={4} className="p09-history-version">
           <Text strong>v{value}</Text>
           {record.is_current ? <Tag color="green">Hiện hành</Tag> : null}
         </Space>
@@ -699,6 +699,7 @@ export default function CommercialDocumentsPanel({
       </Modal>
 
       <Modal
+        className="p09-commercial-history"
         cancelText="Đóng"
         destroyOnHidden
         footer={null}

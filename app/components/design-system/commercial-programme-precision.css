@@ -24,3 +24,7 @@
 @media(max-width:680px) { .p09-commercial-context { grid-template-columns:1fr; } .p09-commercial-entry .project-commercial-columns { grid-template-columns:1fr; } .p09-commercial-ledger > .ant-card-head .ant-card-head-wrapper,.p09-programme-ledger > .ant-card-head .ant-card-head-wrapper { flex-wrap:wrap; gap:8px; } }
 
 .p09-caseflow-links { display:flex; flex-wrap:wrap; gap:8px; }
+
+.p09-commercial-history .p09-history-version { white-space:nowrap; }
+.p09-commercial-history .p09-history-version .ant-typography { white-space:nowrap; word-break:normal; }
+.p09-commercial-history .p09-history-version .ant-tag { margin-inline-end:0; }

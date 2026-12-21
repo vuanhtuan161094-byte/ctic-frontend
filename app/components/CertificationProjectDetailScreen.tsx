@@ -1826,7 +1826,7 @@ export function CertificationProjectDetailScreen({
   return (
     <div className="project-detail-screen">
       <div className="project-detail-heading">
-        <Button icon={<ArrowLeftOutlined />} onClick={onBack}>{focusedArea === "commercial" || focusedArea === "audit-program" ? "Về hồ sơ chứng nhận" : "Danh sách hồ sơ"}</Button>
+        <Button aria-label={focusedArea === "commercial" || focusedArea === "audit-program" ? "Về hồ sơ chứng nhận" : "Danh sách hồ sơ"} icon={<ArrowLeftOutlined />} onClick={onBack}>{focusedArea === "commercial" || focusedArea === "audit-program" ? "Về hồ sơ chứng nhận" : "Danh sách hồ sơ"}</Button>
         <div className="project-detail-title-area">
           <span className="eyebrow">KHÔNG GIAN HỒ SƠ CHỨNG NHẬN</span>
           <div className="project-detail-title-line">
