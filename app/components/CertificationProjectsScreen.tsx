@@ -2,6 +2,7 @@
 import { ApplicationRecord, businessDate } from "./ApplicationRecord";
 import "./design-system/application-precision-ledger.css";
 import "./design-system/application-review-precision.css";
+import "./design-system/commercial-programme-precision.css";
 import { useLanguage } from "../lib/ui-language";
 
 import {
@@ -5480,7 +5481,12 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
             )}
 
             {actualCreationStep === 2 && (
-              <div className="project-creation-step">
+              <div className="project-creation-step p09-commercial-entry">
+                <div className="p09-commercial-context">
+                  <div><span>Đơn đăng ký</span><strong>{selectedApplication?.application_code ?? wizardForm.getFieldValue("application_code") ?? "—"}</strong></div>
+                  <div><span>Khách hàng</span><strong>{customers.find(item => item.id === effectiveCustomerId)?.company_name ?? selectedApplication?.customers?.company_name ?? "—"}</strong></div>
+                  <div><span>Tiêu chuẩn</span><strong>{selectedApplication?.standard_name || standardNames.join(" + ") || "—"}</strong></div>
+                </div>
                 <Alert
                   description="Hồ sơ phải có ít nhất một trong hai: hợp đồng hoặc thỏa thuận chứng nhận."
                   message="Hồ sơ thương mại"
@@ -5488,7 +5494,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
                   type="warning"
                 />
                 <div className="project-commercial-columns">
-                  <Card size="small" title="Hợp đồng">
+                  <Card className="p09-commercial-option" size="small" title="Hợp đồng" extra={<Tag>{contractMode === "new" ? "Tạo mới" : contractMode === "existing" ? "Liên kết" : contractMode === "none" ? "Không sử dụng" : "Chưa chọn"}</Tag>}>
                     <Form.Item name="contract_mode">
                       <Radio.Group>
                         <Space direction="vertical">
@@ -5559,7 +5565,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
                     )}
                   </Card>
 
-                  <Card size="small" title="Thỏa thuận chứng nhận">
+                  <Card className="p09-commercial-option" size="small" title="Thỏa thuận chứng nhận" extra={<Tag>{agreementMode === "new" ? "Tạo mới" : agreementMode === "existing" ? "Liên kết" : agreementMode === "none" ? "Không sử dụng" : "Chưa chọn"}</Tag>}>
                     <Form.Item name="agreement_mode">
                       <Radio.Group>
                         <Space direction="vertical">
@@ -5636,7 +5642,7 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
             )}
 
             {actualCreationStep === 3 && (
-              <div className="project-creation-step">
+              <div className="project-creation-step p09-commercial-confirm">
                 <Alert
                   description="Kiểm tra mã hồ sơ trước khi tạo. Các dữ liệu đăng ký, xem xét, man-day và hồ sơ thương mại sẽ được liên kết."
                   message="Khởi tạo dự án chứng nhận"
@@ -5654,8 +5660,8 @@ export function CertificationProjectsScreen({ onOpenProject, mode = "projects", 
                   <div><span>Ngày công lần đầu</span><strong>{wizardForm.getFieldValue("final_mandays") ?? "—"} MD</strong></div>
                   <div><span>Hợp đồng</span><strong>{contractMode === "none" ? "Không sử dụng" : contractMode === "existing" ? customerContracts.find((item) => item.id === wizardForm.getFieldValue("existing_contract_id"))?.contract_number ?? "Chưa chọn" : wizardForm.getFieldValue("contract_number")}</strong></div>
                   <div><span>Thỏa thuận</span><strong>{agreementMode === "none" ? "Không sử dụng" : agreementMode === "existing" ? customerAgreements.find((item) => item.id === wizardForm.getFieldValue("existing_agreement_id"))?.agreement_number ?? "Chưa chọn" : wizardForm.getFieldValue("agreement_number")}</strong></div>
-                  <div><span>Tệp hợp đồng</span><strong>{wizardForm.getFieldValue("contract_file_list")?.[0]?.name ?? "Chưa tải"}</strong></div>
-                  <div><span>Tệp thỏa thuận</span><strong>{wizardForm.getFieldValue("agreement_file_list")?.[0]?.name ?? "Chưa tải"}</strong></div>
+                  <div><span>Tệp hợp đồng</span><strong>{wizardForm.getFieldValue("contract_file_list")?.[0]?.name ?? (contractMode === "none" ? "Không sử dụng" : "Không chọn tệp mới")}</strong></div>
+                  <div><span>Tệp thỏa thuận</span><strong>{wizardForm.getFieldValue("agreement_file_list")?.[0]?.name ?? (agreementMode === "none" ? "Không sử dụng" : "Không chọn tệp mới")}</strong></div>
                   <div><span>Trạng thái ban đầu</span><strong>Khởi tạo</strong></div>
                 </div>
               </div>

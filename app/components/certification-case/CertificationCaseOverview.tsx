@@ -77,7 +77,7 @@ export function CertificationCaseOverview({ data, cycle, onNavigateArea }: Certi
           <div><span>{l("Bắt đầu dự kiến")}</span><strong>{formatCaseDate(cycle?.planned_start_date)}</strong></div>
           <div><span>{l("Kết thúc dự kiến")}</span><strong>{formatCaseDate(cycle?.planned_end_date)}</strong></div>
           <div><span>{l("Kế hoạch liên quan")}</span><strong>{cycle?.plan_ids.length || 0}</strong></div>
-          <div><span>{l("Ngày công dự kiến")}</span><strong>{cycle?.planned_mandays ?? "Chưa ghi nhận"}</strong></div>
+          <div><span>{l("Ngày công dự kiến")}</span><strong>{cycle?.planned_mandays == null ? l("Chưa ghi nhận") : `${cycle.planned_mandays} MD`}</strong></div>
         </div>
       </section>
 

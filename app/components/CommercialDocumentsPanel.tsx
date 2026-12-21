@@ -33,6 +33,7 @@ import { useMemo, useState } from "react";
 
 import { api, getErrorMessage } from "../lib/api";
 import { openDocumentFile } from "../lib/document-file-client";
+import "./design-system/commercial-programme-precision.css";
 
 const { Text } = Typography;
 const { TextArea } = Input;
@@ -381,7 +382,7 @@ export default function CommercialDocumentsPanel({
     {
       title: "Tên tệp",
       dataIndex: "original_name",
-      ellipsis: true,
+      render: (value: string) => <span className="p09-file-reference" title={value}>{value}</span>,
     },
     {
       title: "Dung lượng",
@@ -418,6 +419,8 @@ export default function CommercialDocumentsPanel({
     files: DocumentFileVersion[],
     signedFile: DocumentFileVersion | null,
     loading: boolean,
+    failed: boolean,
+    retry: () => void,
   ) => {
     const isContract = type === "contract";
     const title = isContract ? "Hợp đồng" : "Thỏa thuận chứng nhận";
@@ -425,7 +428,7 @@ export default function CommercialDocumentsPanel({
 
     if (!entity) {
       return (
-        <Card size="small" title={title}>
+        <Card className="p09-commercial-entity" size="small" title={title}>
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
             description={`Hồ sơ chưa liên kết ${title.toLowerCase()}`}
@@ -436,8 +439,9 @@ export default function CommercialDocumentsPanel({
 
     return (
       <Card
+        className="p09-commercial-entity"
         extra={
-          signedFile ? (
+          failed ? <Tag color="red">Không tải được tệp</Tag> : loading ? <Tag>Đang tải</Tag> : signedFile ? (
             <Tag color="green" icon={<CheckCircleOutlined />}>Đã có bản ký</Tag>
           ) : (
             <Tag color="orange" icon={<WarningOutlined />}>Chưa có bản ký</Tag>
@@ -452,6 +456,7 @@ export default function CommercialDocumentsPanel({
           </Space>
         }
       >
+        {failed && <Alert showIcon type="error" message="Không tải được danh sách tệp" action={<Button size="small" onClick={retry}>Thử lại</Button>} />}
         <Descriptions column={1} size="small">
           <Descriptions.Item label="Số văn bản">
             <Text strong>{entity.referenceNumber || "Chưa cập nhật"}</Text>
@@ -460,7 +465,7 @@ export default function CommercialDocumentsPanel({
             {entity.signDate ? dayjs(entity.signDate).format("DD/MM/YYYY") : "Chưa cập nhật"}
           </Descriptions.Item>
           <Descriptions.Item label="Bản ký hiện hành">
-            {signedFile ? `v${signedFile.version_no} · ${signedFile.original_name}` : "Chưa tải lên"}
+            {signedFile ? <span className="p09-file-reference"><Tag>v{signedFile.version_no}</Tag>{signedFile.original_name}</span> : failed ? "Chưa xác định" : "Chưa có bản ký tải lên"}
             {!isContract && signedFile ? (
               <Tag color={agreementEvidenceQuery.data?.signed_file_integrity === "failed" ? "red" : agreementEvidenceQuery.data?.evidence_verified && agreementEvidenceQuery.data.signed_file_integrity === "verified" ? "green" : "orange"}
                 style={{ marginLeft: 8 }}>
@@ -469,7 +474,7 @@ export default function CommercialDocumentsPanel({
             ) : null}
           </Descriptions.Item>
           <Descriptions.Item label="Tệp bổ sung hiện hành">
-            {currentAttachment ? `v${currentAttachment.version_no} · ${currentAttachment.original_name}` : "Chưa có"}
+            {currentAttachment ? <span className="p09-file-reference"><Tag>v{currentAttachment.version_no}</Tag>{currentAttachment.original_name}</span> : failed ? "Chưa xác định" : "Chưa có"}
           </Descriptions.Item>
         </Descriptions>
 
@@ -562,15 +567,15 @@ export default function CommercialDocumentsPanel({
 
   return (
     <Card
-      className="project-detail-card"
+      className="project-detail-card p09-commercial-ledger"
       title="Hợp đồng và thỏa thuận chứng nhận"
       extra={
         <Space>
-          <Tag color={contractSigned ? "green" : "orange"}>
-            Hợp đồng: {contractSigned ? "đã ký" : "chưa có bản ký"}
+          <Tag color={contractSigned && !contractFilesQuery.isError ? "green" : "default"}>
+            Hợp đồng: {!contract ? "chưa liên kết" : contractFilesQuery.isError ? "chưa xác định" : contractFilesQuery.isLoading ? "đang tải" : contractSigned ? "có tệp bản ký" : "chưa có bản ký"}
           </Tag>
-          <Tag color={agreementSigned ? "green" : "orange"}>
-            Thỏa thuận: {agreementSigned ? "đã ký" : "chưa có bản ký"}
+          <Tag color={agreementSigned && !agreementFilesQuery.isError ? "green" : "default"}>
+            Thỏa thuận: {!agreement ? "chưa liên kết" : agreementFilesQuery.isError ? "chưa xác định" : agreementFilesQuery.isLoading ? "đang tải" : agreementSigned ? "có tệp bản ký" : "chưa có bản ký"}
           </Tag>
         </Space>
       }
@@ -593,20 +598,15 @@ export default function CommercialDocumentsPanel({
         type="info"
       />
 
-      <div
-        style={{
-          display: "grid",
-          gap: 16,
-          gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))",
-          marginTop: 16,
-        }}
-      >
+      <div className="p09-commercial-entity-grid">
         {renderEntityCard(
           "contract",
           contract,
           contractFiles,
           contractSigned,
           contractFilesQuery.isLoading,
+          contractFilesQuery.isError,
+          () => void contractFilesQuery.refetch(),
         )}
         {renderEntityCard(
           "certification_agreement",
@@ -614,6 +614,8 @@ export default function CommercialDocumentsPanel({
           agreementFiles,
           agreementSigned,
           agreementFilesQuery.isLoading,
+          agreementFilesQuery.isError,
+          () => void agreementFilesQuery.refetch(),
         )}
       </div>
 

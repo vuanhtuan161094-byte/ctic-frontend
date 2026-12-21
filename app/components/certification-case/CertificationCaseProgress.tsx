@@ -1,5 +1,6 @@
 import { useLanguage } from "../../lib/ui-language";
 import { Button, Typography } from "antd";
+import "../design-system/commercial-programme-precision.css";
 
 import { LifecycleStepper, SectionHeader } from "../design-system";
 import { cycleLabel, formatCaseDate, lifecycleSteps, normalizeCaseValue } from "./case-model";
@@ -43,8 +44,14 @@ export function CertificationCaseProgress({ data, cycle, onOpenAudit, onOpenPath
         </div>
       </section>
 
-      <section className="cmp-case-section">
+      <section className="cmp-case-section p09-programme-cycle">
         <SectionHeader title={l("Kế hoạch và cửa sổ đánh giá")} />
+        <div className="p09-commercial-context">
+          <div><span>{l("Chu kỳ đang xem")}</span><strong>{cycleLabel(cycle)}</strong></div>
+          <div><span>{l("Ngày công dự kiến")}</span><strong>{cycle.planned_mandays == null ? l("Chưa ghi nhận") : `${cycle.planned_mandays} MD`}</strong></div>
+          <div><span>{l("Kế hoạch liên quan")}</span><strong>{cycle.plan_ids.length}</strong></div>
+        </div>
+        <Typography.Text type="secondary">{l("Cửa sổ thời gian dưới đây là của chu kỳ; mở từng cuộc đánh giá để xem ngày và kế hoạch cụ thể.")}</Typography.Text>
         {cycle.plan_ids.length ? (
           <div className="cmp-case-plan-list">
             {cycle.plan_ids.map((planId, index) => (
