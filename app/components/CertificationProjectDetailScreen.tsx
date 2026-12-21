@@ -47,6 +47,7 @@ import { api, getErrorMessage } from "../lib/api";
 import { isPdfDocument, openDocumentFile, previewDocumentFile } from "../lib/document-file-client";
 import { invalidatePersonalWorkflowQueries } from "../lib/workspace-query-cache";
 import CommercialDocumentsPanel from "./CommercialDocumentsPanel";
+import AuditProgramPanel from "./AuditProgramPanel";
 import { ResponsiveCardList, type ResponsiveCardItem } from "./design-system";
 import type { AuditExecutionWorkspaceMode } from "./AuditExecutionWorkspaceModal";
 import type {
@@ -345,6 +346,8 @@ interface CertificationProjectDetailScreenProps {
   roles: string[];
   initialDossierKey?: string | null;
   initialWorkspacePath?: string | null;
+  programmeAccess?: { read: boolean; manage: boolean; readMandays: boolean; readTeams: boolean };
+  onOpenAuditWorkspace?: (id: string) => void;
   onBack: () => void;
 }
 
@@ -820,6 +823,8 @@ export function CertificationProjectDetailScreen({
   roles,
   initialDossierKey,
   initialWorkspacePath,
+  programmeAccess,
+  onOpenAuditWorkspace,
   onBack,
 }: CertificationProjectDetailScreenProps) {
   const {t:translate,displayLabel:localize}=useLanguage();
@@ -1677,6 +1682,7 @@ export function CertificationProjectDetailScreen({
   }
 
   const { project, dossier, alerts } = detailQuery.data;
+  const focusedArea = new URLSearchParams(initialWorkspacePath?.split("?")[1] ?? "").get("workspace");
   const application = project.certification_applications;
   const customer = application?.customers;
   const sourceDossierGroups = dossier.dossiers?.length
@@ -1800,6 +1806,23 @@ export function CertificationProjectDetailScreen({
     return pending ? `${pending} thành phần cần bổ sung` : "Đã hoàn thành";
   };
 
+  const commercialPanel = (
+    <CommercialDocumentsPanel
+        agreement={project.certification_agreements ? {
+          id: project.certification_agreements.id,
+          referenceNumber: project.certification_agreements.agreement_number,
+          signDate: project.certification_agreements.sign_date,
+        } : null}
+        canManage={canManageDocuments}
+        contract={project.contracts ? {
+          id: project.contracts.id,
+          referenceNumber: project.contracts.contract_number,
+          signDate: project.contracts.sign_date,
+        } : null}
+        projectId={project.id}
+      />
+  );
+
   return (
     <div className="project-detail-screen">
       <div className="project-detail-heading">
@@ -1826,6 +1849,19 @@ export function CertificationProjectDetailScreen({
           </Button>
         </Space>
       </div>
+
+      {focusedArea === "commercial" ? commercialPanel : null}
+      {focusedArea === "audit-program" ? (
+        programmeAccess?.read ? (
+          <AuditProgramPanel projectId={project.id} projectCreatedAt={project.created_at}
+            application={application} auditPlans={project.audit_plans} roles={roles}
+            allowManage={programmeAccess.manage} canReadMandays={programmeAccess.readMandays} canReadTeams={programmeAccess.readTeams}
+            onChanged={async () => { await detailQuery.refetch(); }}
+            onOpenTeamAssignment={() => setCoordinationTarget(`project:${projectId}`)}
+            onOpenAuditPlan={(id) => setCoordinationTarget(`appointment:${id}`)}
+            onOpenPlanWorkspace={onOpenAuditWorkspace} />
+        ) : <Alert showIcon type="warning" message="Không có quyền đọc chương trình đánh giá" />
+      ) : null}
 
       <Card
         className="project-detail-card dossier-selector-card dossier-workspace-selector"
@@ -1958,20 +1994,7 @@ export function CertificationProjectDetailScreen({
 
       </Card> : null}
 
-      <CommercialDocumentsPanel
-        agreement={project.certification_agreements ? {
-          id: project.certification_agreements.id,
-          referenceNumber: project.certification_agreements.agreement_number,
-          signDate: project.certification_agreements.sign_date,
-        } : null}
-        canManage={canManageDocuments}
-        contract={project.contracts ? {
-          id: project.contracts.id,
-          referenceNumber: project.contracts.contract_number,
-          signDate: project.contracts.sign_date,
-        } : null}
-        projectId={project.id}
-      />
+      {focusedArea !== "commercial" ? commercialPanel : null}
       <Card
         className="project-detail-card dossier-card"
         extra={<Text type="secondary">{pendingLabel(commonDossierItems)}</Text>}

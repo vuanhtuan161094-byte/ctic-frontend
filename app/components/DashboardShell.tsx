@@ -1246,6 +1246,13 @@ export function DashboardShell({ session, onLogout }: DashboardShellProps) {
               <CertificationProjectDetailScreen
                 initialDossierKey={selectedProjectDossierKey}
                 initialWorkspacePath={selectedProjectWorkspacePath}
+                programmeAccess={{
+                  read: hasPermission("audit_programs.read") && hasRole("ADMIN","STAFF","COORDINATOR","LEAD_AUDITOR","AUDITOR","TECHNICAL_REVIEWER"),
+                  manage: hasPermission("audit_programs.manage") && hasRole("ADMIN","COORDINATOR"),
+                  readMandays: hasPermission("mandays.read") && hasRole("ADMIN","STAFF","COORDINATOR","TECHNICAL_REVIEWER"),
+                  readTeams: hasPermission("audit_teams.read") && hasRole("ADMIN","STAFF","COORDINATOR","LEAD_AUDITOR","AUDITOR","TECHNICAL_REVIEWER"),
+                }}
+                onOpenAuditWorkspace={(id) => openWorkspacePath(`/certifications/${encodeURIComponent(selectedProjectId)}/audits/${encodeURIComponent(id)}`)}
                 onBack={() => {
                   setSelectedProjectWorkspacePath(null);
                   setSelectedProjectArea("overview");

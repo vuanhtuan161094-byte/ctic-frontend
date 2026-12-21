@@ -144,6 +144,9 @@ interface AuditProgramPanelProps {
   application?: ApplicationScheduleSource | null;
   auditPlans?: AuditPlanReference[];
   roles: string[];
+  allowManage?: boolean;
+  canReadMandays?: boolean;
+  canReadTeams?: boolean;
   onChanged?: () => void | Promise<void>;
   onOpenTeamAssignment?: (projectId: string) => void;
   onOpenAuditPlan?: (planId: string) => void;
@@ -346,6 +349,9 @@ export default function AuditProgramPanel({
   application,
   auditPlans = [],
   roles,
+  allowManage = true,
+  canReadMandays = true,
+  canReadTeams = true,
   onChanged,
   onOpenTeamAssignment,
   onOpenAuditPlan,
@@ -365,7 +371,7 @@ export default function AuditProgramPanel({
   const [qmrApproverId, setQmrApproverId] = useState<string | undefined>();
   const [qmrReviewComment, setQmrReviewComment] = useState("");
   const [qmrBusy, setQmrBusy] = useState(false);
-  const canManage = roles.some((role) => manageRoles.has(normalize(role)));
+  const canManage = allowManage && roles.some((role) => manageRoles.has(normalize(role)));
 
   const programsQuery = useQuery({
     queryKey: ["audit-programs", "project", projectId],
@@ -377,6 +383,7 @@ export default function AuditProgramPanel({
 
   const mandayQuery = useQuery({
     queryKey: ["manday-calculations", "project", projectId],
+    enabled: canReadMandays,
     queryFn: async () => {
       const response = await api.get<MandayCalculation[]>(`/manday-calculations/project/${projectId}`);
       return response.data;
@@ -385,6 +392,7 @@ export default function AuditProgramPanel({
 
   const teamAppointmentQuery = useQuery({
     queryKey: ["audit-team-appointment", "project", projectId],
+    enabled: canReadTeams,
     queryFn: async () => {
       try {
         const response = await api.get<ProjectTeamAppointment>(
@@ -455,7 +463,7 @@ export default function AuditProgramPanel({
     staleTime: 60_000,
   });
   const currentQmrStatus = qmrExceptionQuery.data;
-  const qmrAdmin = roles.some((role) => normalize(role) === "admin");
+  const qmrAdmin = canManage && roles.some((role) => normalize(role) === "admin");
   const openQmrDialog = (event: AuditProgramEvent) => {
     setQmrEvent(event);
     const original = dayjs(event.planned_start_date);
@@ -1009,8 +1017,8 @@ export default function AuditProgramPanel({
               }
               onClick={() => void Promise.all([
                 programsQuery.refetch(),
-                mandayQuery.refetch(),
-                teamAppointmentQuery.refetch(),
+                ...(canReadMandays ? [mandayQuery.refetch()] : []),
+                ...(canReadTeams ? [teamAppointmentQuery.refetch()] : []),
               ])}
             >
               Làm mới
@@ -1056,7 +1064,7 @@ export default function AuditProgramPanel({
           />
         ) : null}
 
-        {teamAppointmentQuery.isError ? (
+        {!canReadTeams ? <Alert showIcon type="info" message="Không có quyền đọc chỉ định đoàn" /> : teamAppointmentQuery.isError ? (
           <Alert
             action={<Button onClick={() => void teamAppointmentQuery.refetch()}>Thử lại</Button>}
             description={getErrorMessage(teamAppointmentQuery.error)}
@@ -1094,7 +1102,7 @@ export default function AuditProgramPanel({
           />
         )}
 
-        {!latestCalculation ? (
+        {!canReadMandays ? <Alert showIcon type="info" message="Không có quyền đọc bản tính ngày công" /> : mandayQuery.isError ? <Alert showIcon type="error" message="Không tải được bản tính ngày công" action={<Button size="small" onClick={() => void mandayQuery.refetch()}>Thử lại</Button>} /> : !latestCalculation ? (
           <Alert
             action={canManage ? (
               <Button

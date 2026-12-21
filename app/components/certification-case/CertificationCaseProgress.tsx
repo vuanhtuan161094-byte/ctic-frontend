@@ -24,7 +24,7 @@ export function CertificationCaseProgress({ data, cycle, onOpenAudit, onOpenPath
       <section className="cmp-case-section">
         <SectionHeader
           title={l("Tiến trình")+" · "+cycleLabel(cycle)}
-
+          actions={onOpenPath ? <div className="p09-caseflow-links"><Button onClick={() => onOpenPath(`/certification-projects/${encodeURIComponent(data.identity.id)}?workspace=commercial&dossier_key=${encodeURIComponent(cycle.key)}`)}>{l("Hợp đồng và thỏa thuận")}</Button><Button onClick={() => onOpenPath(`/certification-projects/${encodeURIComponent(data.identity.id)}?workspace=audit-program&dossier_key=${encodeURIComponent(cycle.key)}`)}>{l("Chương trình đánh giá")}</Button></div> : undefined}
         />
         {steps.length ? <div className="cmp-case-lifecycle"><LifecycleStepper steps={steps} /></div> : (
           <Typography.Text type="secondary">Nguồn chưa trả về thành phần tiến trình cho chu kỳ này.</Typography.Text>
