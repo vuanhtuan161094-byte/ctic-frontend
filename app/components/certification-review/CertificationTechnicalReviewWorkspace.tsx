@@ -7,6 +7,7 @@ import type { CertificationCaseWorkspaceProjection } from "../certification-case
 import { cycleLabel } from "../certification-case/case-model";
 import { Breadcrumb, EmptyState, ErrorState, ForbiddenState, LoadingSkeleton } from "../design-system";
 import "./certification-review.css";
+import "../design-system/review-decision-precision.css";
 
 export const reviewSections = ["documents", "preliminary", "technical", "recommendation", "history"] as const;
 export function safeReviewSection(value: string | null | undefined) {
@@ -40,15 +41,16 @@ export function CertificationTechnicalReviewWorkspace({ caseId, planId, reviewId
     return <ErrorState retry={{ label: "Thử lại", onAction: () => { void caseQuery.refetch(); if (validPlan) void query.refetch(); } }} />;
   }
   if (caseQuery.isLoading || (validPlan && query.isLoading)) return <LoadingSkeleton variant="detail" rows={12} />;
-  if (!caseData || caseData.identity.id !== caseId || (planId && !validPlan)) return <ForbiddenState exit={exit} />;
+  if (!caseData || caseData.identity.id !== caseId || (planId && !validPlan) || (!planId && cycleKey && !caseData.cycles.some(item => item.key === cycleKey))) return <ForbiddenState exit={exit} />;
+  const data = query.data;
   const navigate = (nextPlan: string, nextSection = "documents") => {
     const nextCycle = caseData.cycles.find((item) => item.plan_ids.includes(nextPlan));
     const params = new URLSearchParams({ audit_plan_id: nextPlan, section: safeReviewSection(nextSection) });
     if (nextCycle) params.set("cycle", nextCycle.key);
-    if (reviewId && nextPlan === planId) params.set("technical_review_id", reviewId);
+    const sourceReviewId = reviewId ?? data?.review?.id;
+    if (sourceReviewId && nextPlan === planId) params.set("technical_review_id", sourceReviewId);
     onOpenPath(`/certifications/${encodeURIComponent(caseId)}/technical-review?${params}`);
   };
-  const data = query.data;
   if (planId && (!data || !reviewContextMatches(data, caseId, planId, reviewId))) return <ForbiddenState exit={exit} />;
   return <main className="cmp-review-page">
     <Breadcrumb items={[{ key: "registry", label: "Hồ sơ chứng nhận", onNavigate: () => onOpenPath("/certifications") }, { key: "case", label: caseData.identity.case_reference, onNavigate: () => onOpenPath(`/certifications/${encodeURIComponent(caseId)}`) }, { key: "review", label: "Thẩm xét kỹ thuật" }]} />
@@ -62,12 +64,18 @@ export function CertificationTechnicalReviewWorkspace({ caseId, planId, reviewId
         onOpenPath(`/certifications/${encodeURIComponent(caseId)}/decision?${params}`);
       }}>Xem quyết định chứng nhận</Button> : null}
     </div>
-    {data && planId ? <TechnicalReviewWorkspaceModal key={`${caseId}:${planId}:${reviewId ?? "current"}`} open planId={planId} roles={roles} onClose={() => onOpenPath(`/certifications/${encodeURIComponent(caseId)}`)} onChanged={async () => { await query.refetch(); }} page={{
+    {data && planId ? <TechnicalReviewWorkspaceModal key={`${caseId}:${planId}:${data.review?.id ?? "unassigned"}`} open planId={planId} roles={roles} onClose={() => onOpenPath(`/certifications/${encodeURIComponent(caseId)}`)} onChanged={async () => { await query.refetch(); }} page={{
       data, section: safeReviewSection(section), onSection: (key) => navigate(planId, key),
       context: <Space direction="vertical" style={{ width: "100%" }}>
-        <Typography.Text>{cycle ? cycleLabel(cycle) : ""} · {caseData.standards_scope.display_name}</Typography.Text>
+        <div className="p09-review-decision-ledger" data-review-id={data.review?.id ?? ""} data-cycle-key={cycle?.key ?? ""}>
+          <div><span>Chu kỳ đang xem</span><strong>{cycle ? cycleLabel(cycle) : "Chưa xác định"}</strong></div>
+          <div><span>Báo cáo nguồn</span><strong>{data.report?.report_code || "Chưa ghi nhận"}{data.report?.version_no != null ? ` · v${data.report.version_no}` : ""}</strong></div>
+          <div><span>Phân công</span><strong>{data.assignment_status === "ASSIGNED" ? "Đã phân công" : "Chưa phân công"}</strong></div>
+          <div><span>Quyền thực hiện</span><strong>{data.can_perform ? "Thẩm xét theo phân công" : data.can_assign ? "Điều phối phân công" : "Chỉ xem"}</strong></div>
+        </div>
+        <Typography.Text>{caseData.standards_scope.display_name}</Typography.Text>
         <Typography.Paragraph>Phạm vi: {caseData.standards_scope.certification_scope || "Chưa có dữ liệu phạm vi"}</Typography.Paragraph>
-        <Alert showIcon type={data.eligibility_errors.length ? "warning" : "info"} message="Điều kiện báo cáo / HĐKP" description={data.eligibility_errors.join(" · ") || (data.can_start ? "Báo cáo và HĐKP đáp ứng điều kiện đầu vào theo kiểm tra của máy chủ. Điều kiện hoàn tất F.11 được kiểm tra riêng." : "Chưa xác nhận điều kiện đầu vào.")} />
+        <Alert showIcon type={data.eligibility_errors.length ? "warning" : "info"} message="Điều kiện báo cáo / HĐKP" description={data.eligibility_errors.length ? <ul className="p09-review-blockers">{data.eligibility_errors.map((reason,index)=><li key={index}>{reason}</li>)}</ul> : data.can_start ? "Báo cáo và HĐKP đáp ứng điều kiện đầu vào theo kiểm tra của máy chủ. Điều kiện hoàn tất F.11 được kiểm tra riêng." : "Chưa xác nhận điều kiện đầu vào."} />
         <Typography.Text type="secondary">{data.can_perform ? "Máy chủ đã xác nhận phân công/ủy quyền và tính độc lập cho tài khoản hiện tại; quyền được kiểm tra lại khi thao tác." : "Chưa có xác nhận quyền thực hiện thẩm xét cho tài khoản hiện tại."}</Typography.Text>
       </Space>,
     }} /> : <EmptyState title="Chọn cuộc đánh giá" description={caseData.cycles.length ? "Thẩm xét theo báo cáo của từng cuộc đánh giá; không tự chọn hoặc tạo hồ sơ mới." : "Hồ sơ chưa có cuộc đánh giá để thẩm xét."} />}

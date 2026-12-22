@@ -627,8 +627,8 @@ export default function CertificationResultWorkspaceModal({
         >
           <List.Item.Meta
             avatar={file.file_kind === "generated_pdf" ? <FilePdfOutlined /> : <FileWordOutlined />}
-            title={<Space><span>{file.original_name}</span>{file.is_current ? <Tag color="green">Hiện hành</Tag> : null}</Space>}
-            description={`Phiên bản ${file.version_no ?? 1} · ${formatDate(file.created_at)}`}
+            title={<Space wrap><span className="p09-decision-file-name">{file.original_name}</span>{file.is_current ? <Tag color="green">Hiện hành</Tag> : file.is_current === false ? <Tag>Lịch sử</Tag> : null}</Space>}
+            description={`Phiên bản ${file.version_no ?? "chưa ghi nhận"} · ${formatDate(file.created_at)}`}
           />
         </List.Item>
       )}
@@ -679,7 +679,7 @@ export default function CertificationResultWorkspaceModal({
         <>
           {page ? <><PageHeader title="Quyết định chứng nhận" description={workspace.defaults.organization_name} metadata={<DomainStatusBadge domain="decisionResult" code={workspace.decision?.decision_result ?? "pending"} label={!workspace.decision ? "Chưa ban hành" : undefined} />} />{page.context}{!canDecision && !workspace.decision ? <ReadOnlyState reason={workspace.independence === "CONFLICT" ? "Tài khoản hiện tại có xung đột độc lập với thẩm xét hoặc đoàn đánh giá." : "Chưa có xác nhận quyền ban hành cho tài khoản hiện tại. Máy chủ kiểm tra lại quyền và điều kiện khi thao tác."} /> : null}</> : null}
           <Tabs activeKey={activeTab} items={page ? tabs.filter(tab => tab.key !== "notification") : tabs} onChange={(key) => setActiveTab(key as FocusTab)} />
-          {page ? <><Space style={{ marginBottom: 16 }}>
+          {page ? <><Space wrap style={{ marginBottom: 16 }}>
             {activeTab === "overview" && !workspace.decision && canDecision ? <Button type="primary" onClick={() => setActiveTab("decision")}>Lập quyết định chứng nhận</Button> : null}
             <Button onClick={() => setDocumentsOpen(true)}>Tài liệu và lịch sử</Button>
           </Space><Drawer title="Tài liệu đầu vào và lịch sử quyết định" open={documentsOpen} onClose={() => setDocumentsOpen(false)} width={560}>
@@ -806,7 +806,8 @@ export default function CertificationResultWorkspaceModal({
                 {!page ? <Card title="Lịch sử tài liệu quyết định">{renderHistory(workspace.decision_history)}</Card> : null}
               </Space>
             ) : (
-              <Card title="Lập quyết định chứng nhận">
+              <Card title="Lập quyết định chứng nhận" className={page ? "p09-decision-editor" : undefined}>
+                {page ? <div className="p09-decision-source"><Text type="secondary">Kiến nghị thẩm xét nguồn (không phải quyết định)</Text><Text strong>{resultLabel(workspace.technical_review?.recommendation)}</Text><Text>{workspace.technical_review?.recommendation_comment || "Chưa ghi nhận nhận xét"}</Text></div> : null}
                 <Form form={decisionForm} disabled={Boolean(page && !canDecision)} layout="vertical" onFinish={submitDecision}>
                   <div className="certification-result-form-grid">
                     <Form.Item label="Số quyết định" name="decision_number" rules={[{ required: true }]}><Input /></Form.Item>
@@ -909,8 +910,8 @@ export default function CertificationResultWorkspaceModal({
                     style={{ marginBottom: 16 }}
                   />
                   <Form.Item label="Ghi chú" name="note"><Input.TextArea autoSize={{ minRows: 2, maxRows: 4 }} /></Form.Item>
-                  <Button disabled={!workspace.can_issue_decision || !canDecision} htmlType="submit" loading={decisionMutation.isPending} type="primary" icon={<SafetyCertificateOutlined />}>Ban hành quyết định</Button>
-                  {!canDecision ? <Text type="secondary" style={{ marginLeft: 12 }}>Chỉ người ra quyết định chứng nhận được ban hành.</Text> : null}
+                  <div className={page ? "p09-decision-submit" : undefined}><Button disabled={!workspace.can_issue_decision || !canDecision} htmlType="submit" loading={decisionMutation.isPending} type="primary" icon={<SafetyCertificateOutlined />}>Ban hành quyết định</Button>
+                  {!canDecision ? <Text type="secondary">Chỉ người ra quyết định chứng nhận được ban hành.</Text> : null}</div>
                 </Form>
               </Card>
             )
