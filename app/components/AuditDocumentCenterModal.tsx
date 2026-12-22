@@ -224,7 +224,7 @@ export default function AuditDocumentCenterModal({
       const scheduleRows = values.schedule_rows ?? supplemental?.schedule_rows ?? [];
       const attendanceRows = values.attendance_rows ?? supplemental?.attendance_rows ?? [];
       const checklists = values.checklists ?? supplemental?.checklists ?? [];
-      const auditNotes = values.audit_note_rows ?? supplemental?.audit_note_rows ?? [];
+      const auditNotes = focus?.documentType === "audit_plan_f05" ? supplemental?.audit_note_rows ?? [] : values.audit_note_rows ?? supplemental?.audit_note_rows ?? [];
       const openingDate = values.opening_date ?? dayjs(supplemental?.opening_date);
       const closingDate = values.closing_date ?? dayjs(supplemental?.closing_date);
       return (
@@ -737,6 +737,7 @@ export default function AuditDocumentCenterModal({
                 />
               )}
               </> : null}
+              {!isF05 ? <>
               <Divider>F.08 — Ghi chép đánh giá</Divider>
               <Text type="secondary">
                 Ghi nhận điều khoản, nội dung quan sát và phát hiện theo từng dòng. Đây là dữ liệu hồ sơ;
@@ -777,6 +778,7 @@ export default function AuditDocumentCenterModal({
                   </Space>
                 )}
               </Form.List>
+              </> : null}
             </Form>
           </Card>
 

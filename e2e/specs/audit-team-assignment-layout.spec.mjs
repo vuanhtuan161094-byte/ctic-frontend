@@ -138,9 +138,11 @@ const session = {
   },
 };
 
-test("project team assignment form fits desktop and mobile workspaces", async ({ page }, testInfo) => {
+async function installF04ProjectFixture(page,allowDraft=false){
   const runtime = watchRuntimeIssues(page);
   const unexpectedWrites = [];
+  const submissions = [];
+  let savedDraft = null;
   await page.addInitScript((value) => {
     window.sessionStorage.setItem("ctic_cmp_session", JSON.stringify(value));
   }, session);
@@ -153,6 +155,11 @@ test("project team assignment form fits desktop and mobile workspaces", async ({
     if (request.method() === "POST" && path === `/audit-team-appointments/project/${projectId}/ensure-context`) {
       await route.fulfill({ status: 200, contentType: "application/json; charset=utf-8", body: JSON.stringify(projectTeamPlan) });
       return;
+    }
+    if (allowDraft && request.method() === "POST" && path === "/audit-team-appointments") {
+      const payload=request.postDataJSON(); submissions.push(payload);
+      savedDraft={...payload,id:"fixture-saved-f04",status:"draft",members:payload.members.map((member,index)=>({...member,id:"fixture-member-"+index,experts:experts.find(e=>e.id===member.expert_id)}))};
+      await route.fulfill({status:200,json:savedDraft});return;
     }
     if (request.method() !== "GET") {
       unexpectedWrites.push(`${request.method()} ${path}`);
@@ -185,7 +192,9 @@ test("project team assignment form fits desktop and mobile workspaces", async ({
     } else if (path === "/audit-plans") {
       body = [];
     } else if (path === "/audit-team-appointments") {
-      body = [];
+      body = savedDraft ? [savedDraft] : [];
+    } else if (savedDraft && (path === `/audit-team-appointments/project/${projectId}` || path === "/audit-team-appointments/plan/project-team-plan")) {
+      body = savedDraft;
     } else if (path === "/experts") {
       body = experts;
     } else if (path === "/audit-team-appointments/plan/project-team-plan/available-scopes") {
@@ -205,6 +214,11 @@ test("project team assignment form fits desktop and mobile workspaces", async ({
     await route.fulfill({ status: 200, contentType: "application/json; charset=utf-8", body: JSON.stringify(body) });
   });
 
+  return {runtime,unexpectedWrites,submissions};
+}
+
+test("project team assignment form fits desktop and mobile workspaces", async ({ page }, testInfo) => {
+  const {runtime,unexpectedWrites}=await installF04ProjectFixture(page);
   await page.goto(`/certification-projects/${projectId}?dossier_key=initial_certification`);
   await expect(page.getByRole("heading", { name: project.project_code })).toBeVisible();
   if (testInfo.project.name === "mobile-390x844") {
@@ -420,7 +434,7 @@ test("P09 evidence: F03 programme", async ({page}, info) => {
 
 
 // Independent native readbacks: synthetic API data, not a DEV route or approval.
-async function installP09AuditFixture(page,info){
+async function installP09AuditFixture(page,info,allowF05Writes=false){
   const harness=await installP09CommercialFixture(page,info);
   const { DEV_CERTIFICATION_AUDIT_CASE_WORKSPACE: base, DEV_AUDIT_EXECUTION_WORKSPACE: execution, DEV_AUDIT_DOCUMENTS: documents }=await import("../../app/components/certification-audit/dev-certification-audit-fixture.ts");
   const planId=execution.plan.id;
@@ -428,11 +442,12 @@ async function installP09AuditFixture(page,info){
   const appointment={...execution.appointment,members:execution.appointment.members.map((m,i)=>i===2?{...m,planned_mandays:null}:m)};
   const cycle={...base.cycles[0],key:dossierGroup.dossier_key,plan_ids:[planId],plan_codes:[plan.plan_code]};
   const projection={...base,identity:{...base.identity,id:projectId,case_reference:project.project_code},cycles:[cycle],current_cycle:{key:cycle.key,label:cycle.label},allowed_actions:[],next_action:null};
-  const preview={...documents,plan:{...documents.plan,id:planId},supplemental_data:{...documents.supplemental_data,audit_language:"Tiếng Việt",schedule_rows:[
+  const auditNote={clause:"8.5.1",content:"Ghi chép F08 mẫu phải được bảo toàn",finding:""};
+  let preview={...documents,plan:{...documents.plan,id:planId},supplemental_data:{...documents.supplemental_data,audit_language:"Tiếng Việt",audit_note_rows:[auditNote],schedule_rows:[
     {time:"08:00–08:30",content:"Họp khai mạc và xác nhận phạm vi đánh giá",auditor:"Trưởng đoàn mẫu",auditee:"Ban lãnh đạo"},
     {time:"08:30–10:30",content:"Đánh giá quá trình sản xuất và kiểm soát chất lượng",auditor:"Đánh giá viên mẫu",auditee:"Phòng sản xuất"},
     {time:"15:30–16:00",content:"Tổng hợp phát hiện và họp kết thúc",auditor:"Trưởng đoàn mẫu",auditee:"Ban lãnh đạo"}]},
-    documents:documents.documents.filter(d=>d.document_type==="audit_plan_f05").map(d=>({...d,can_generate:false,missing_fields:["Điều kiện phát hành F.05 chưa hoàn tất"],history:d.history.map(h=>({...h,original_name:"F05_Ke_hoach_danh_gia_v2.pdf"}))}))};
+    documents:documents.documents.filter(d=>d.document_type==="audit_plan_f05").map(d=>({...d,can_generate:allowF05Writes,missing_fields:allowF05Writes?[]:["Điều kiện phát hành F.05 chưa hoàn tất"],history:d.history.map(h=>({...h,original_name:"F05_Ke_hoach_danh_gia_v2.pdf"}))}))};
   const records=new Map([
     [`/certification-cases/${projectId}/workspace`,projection],
     [`/certification-projects/${projectId}`,{...project,audit_plans:[plan]}],
@@ -443,12 +458,28 @@ async function installP09AuditFixture(page,info){
     [`/audit-team-appointments/${appointment.id}/readiness`,{ready_to_issue:false,reasons:[{code:"FIXTURE_PENDING",severity:"BLOCK",message:"Chưa xác nhận đủ thành viên"}]}],
     [`/audit-documents/plan/${planId}`,preview]
   ]);
+  const mutations=[];
   await page.route("http://127.0.0.1:3000/**",async route=>{
-    const req=route.request(),value=records.get(new URL(req.url()).pathname);
+    const req=route.request(),url=new URL(req.url()),value=records.get(url.pathname);
+    if(allowF05Writes && req.method()==="PATCH" && url.pathname===`/audit-documents/plan/${planId}/data`){
+      const payload=req.postDataJSON();mutations.push({kind:"save",payload});
+      preview={...preview,supplemental_data:{...preview.supplemental_data,...payload}};records.set(`/audit-documents/plan/${planId}`,preview);
+      await route.fulfill({status:200,json:preview});return;
+    }
+    if(allowF05Writes && req.method()==="POST" && url.pathname===`/audit-documents/plan/${planId}/generate`){
+      const format=url.searchParams.get("format"),documentType=url.searchParams.get("documentType");mutations.push({kind:"generate",format,documentType});
+      const file={id:"fixture-f05-"+format,original_name:"F05_TEST_ONLY."+format,file_kind:format==="pdf"?"generated_pdf":"generated_docx",version_no:3,is_current:true,created_at:"2026-12-22T01:00:00Z",download_url:`/fixture-f05-download/${format}`};
+      preview={...preview,documents:preview.documents.map(d=>({...d,history:[file,...d.history.map(h=>({...h,is_current:false}))]}))};records.set(`/audit-documents/plan/${planId}`,preview);
+      await route.fulfill({status:200,json:{format,document_type:documentType,form_code:"F.05",label:"Fixture only",missing_fields:[],document:file}});return;
+    }
+    if(allowF05Writes && req.method()==="GET" && url.pathname.startsWith("/fixture-f05-download/")){
+      // Deliberately not an official PDF/DOCX. Verify the browser download contract only.
+      await route.fulfill({status:200,contentType:"application/octet-stream",body:"F05 TEST ONLY - NOT A DOCUMENT"});return;
+    }
     if(req.method()!=="GET"||value===undefined){await route.fallback();return;}
     await route.fulfill({status:200,json:value});
   });
-  return {...harness,planId};
+  return {...harness,planId,mutations,auditNote};
 }
 
 test("P09 evidence: F04 native team readback",async({page},info)=>{
@@ -473,11 +504,63 @@ test("P09 evidence: F05 native plan and editor",async({page},info)=>{
   const editor=page.locator(".p09-f05-editor");
   await expect(editor).toBeVisible();
   await expect(editor.locator(".p09-f05-schedule-row")).toHaveCount(3);
+  await expect(editor.getByText("F.08 — Ghi chép đánh giá",{exact:true})).toHaveCount(0);
   await expect(editor.getByRole("button",{name:"Lưu dữ liệu",exact:true})).toBeVisible();
   await expect(editor.getByRole("button",{name:/Xuất Word/})).toBeDisabled();
   await expect(editor.getByRole("button",{name:/Xuất PDF/})).toBeDisabled();
   await expect(editor.getByText("F05_Ke_hoach_danh_gia_v2.pdf",{exact:false})).toBeVisible();
   await capture(editor.locator(".p09-f05-schedule-row").first(),"native-f05-editor-schedule");
-  await capture(editor.getByText("Điều kiện phát hành F.05 chưa hoàn tất",{exact:true}),"native-f05-editor-document");
+  await capture(editor.getByText("F05_Ke_hoach_danh_gia_v2.pdf",{exact:false}),"native-f05-editor-document");
+  assertClean();
+});
+
+
+test("P09 evidence: F04 draft submission fixture",async({page},info)=>{
+  const {runtime,unexpectedWrites,submissions}=await installF04ProjectFixture(page,true);
+  await page.goto(`/certification-projects/${projectId}?dossier_key=initial_certification`);
+  await page.locator(".dossier-next-action-button").click();
+  const dialog=page.locator(".appointment-editor-modal");
+  await expect(dialog.locator(".p09-f04-context")).toContainText("F.04 · Cấp hồ sơ");
+  const member=dialog.locator(".appointment-member-form").first();
+  await member.getByRole("combobox").first().click();
+  await page.getByRole("option",{name:/Chuyên gia đánh giá 01/}).click();
+  const save=dialog.getByRole("button",{name:/Tạo dự thảo chỉ định/});
+  await expect(save).toBeEnabled();
+  await captureVisualBaseline(page,info,"native-f04-ready-draft",{fullPage:false});
+  await save.click();
+  await expect.poll(()=>submissions.length).toBe(1);
+  expect(submissions[0].audit_plan_id).toBe(projectTeamPlan.id);
+  expect(submissions[0].members).toHaveLength(1);
+  expect(submissions[0].members[0]).toMatchObject({expert_id:"expert-1",team_role:"TEAM_LEADER",scopes:[{project_scope_id:scope.project_scope_id,coverage_type:"full"}]});
+  expect(submissions[0].members[0]).not.toHaveProperty("planned_mandays");
+  await expect(dialog).toHaveCount(0);
+  expect(unexpectedWrites).toEqual([]);
+  runtime.assertClean();
+});
+
+test("P09 evidence: F05 save and download fixture",async({page},info)=>{
+  const {capture,assertClean,planId,mutations,auditNote}=await installP09AuditFixture(page,info,true);
+  await page.goto(`/certification-projects/${projectId}?workspace=audit-plan&audit_plan_id=${planId}&dossier_key=${dossierGroup.dossier_key}`);
+  const editor=page.locator(".p09-f05-editor");
+  await expect(editor.locator(".p09-f05-schedule-row")).toHaveCount(3);
+  await expect(editor.getByText("F.08 — Ghi chép đánh giá",{exact:true})).toHaveCount(0);
+  const field=editor.locator(".p09-f05-schedule-row").first().getByRole("textbox",{name:"Nội dung",exact:true});
+  await field.fill("Lịch trình đã cập nhật trong fixture");
+  await editor.getByRole("button",{name:"Lưu dữ liệu",exact:true}).click();
+  await expect.poll(()=>mutations.filter(m=>m.kind==="save").length).toBe(1);
+  expect(mutations[0].payload.schedule_rows[0].content).toBe("Lịch trình đã cập nhật trong fixture");
+  expect(mutations[0].payload.audit_note_rows).toEqual([auditNote]);
+  await expect(field).toHaveValue("Lịch trình đã cập nhật trong fixture");
+  for(const [name,format] of [["Xuất Word","docx"],["Xuất PDF","pdf"]]){
+    const download=page.waitForEvent("download");
+    await editor.getByRole("button",{name:new RegExp(name)}).click();
+    const file=await download;
+    expect(file.suggestedFilename()).toBe("F05_TEST_ONLY."+format);
+    expect(mutations.at(-1)).toEqual({kind:"generate",format,documentType:"audit_plan_f05"});
+  }
+  expect(mutations.filter(m=>m.kind==="save")).toHaveLength(3);
+  for(const item of mutations.filter(m=>m.kind==="save"))expect(item.payload.audit_note_rows).toEqual([auditNote]);
+  await expect(editor.getByText("F05_TEST_ONLY.pdf",{exact:false})).toBeVisible();
+  await capture(editor.getByText("F05_TEST_ONLY.pdf",{exact:false}),"native-f05-download-fixture");
   assertClean();
 });
