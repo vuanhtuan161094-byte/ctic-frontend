@@ -121,10 +121,7 @@ test("CAP review rejects a replaced attachment and reloads without carrying the 
   await dlg
     .locator("textarea")
     .fill("Đã kiểm tra tài liệu của phiên bản thứ nhất.");
-  await p.screenshot({
-    path: info.outputPath("cap-review.png"),
-    animations: "disabled",
-  });
+  await captureVisualBaseline(p,info,"native-f10-review-evidence-conflict",{fullPage:false});
   await dlg.getByRole("button", { name: "Ghi nhận kết quả" }).click();
   await expect(dlg).toBeHidden();
   assert.equal(received.length, 1);

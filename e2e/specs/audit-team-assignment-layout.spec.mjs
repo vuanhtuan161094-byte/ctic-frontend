@@ -572,23 +572,35 @@ test("P09 evidence: F05 save and download fixture",async({page},info)=>{
 
 
 // UX05 evidence uses the native route with the existing synthetic audit fixture.
-async function installP09ExecutionReadback(page,info){
+async function installP09ExecutionReadback(page,info,scenario="readback"){
   const harness=await installP09AuditFixture(page,info);
-  const {DEV_AUDIT_EXECUTION_WORKSPACE: execution}=await import("../../app/components/certification-audit/dev-certification-audit-fixture.ts");
-  const report=execution.reports[0];
+  const {DEV_AUDIT_EXECUTION_WORKSPACE: execution,DEV_CERTIFICATION_AUDIT_CASE_WORKSPACE: base}=await import("../../app/components/certification-audit/dev-certification-audit-fixture.ts");
+  const writable=scenario!=="readback";
+  let report={...execution.reports[0],...(scenario==="complete"?{status:"corrective_action_required"}:{}),...(writable?{form_data:{recommendation:{result:"certification_recommended"},stage2_report:{audit_team_recommendation:"Kiến nghị mẫu",client_recommendation:""}}}:{})};
+  let plan={...execution.plan,project_id:projectId};
+  const mutations=[];
+  const cycle={...base.cycles[0],key:dossierGroup.dossier_key,plan_ids:[harness.planId],plan_codes:[plan.plan_code]};
+  const projection={...base,identity:{...base.identity,id:projectId,case_reference:project.project_code},cycles:[cycle],current_cycle:{key:cycle.key,label:cycle.label},next_action:null,allowed_actions:writable?base.allowed_actions:[]};
   const findings=[
     {id:"fixture-nc-001",report_id:report.id,finding_code:"NC-MAU-001",finding_type:"minor_nc",clause:"10.2",description:"Thiếu bằng chứng xác minh hiệu lực hành động khắc phục.",objective_evidence:"Biên bản mẫu",status:"response_submitted",due_date:"2026-12-30"},
     {id:"fixture-ofi-001",report_id:report.id,finding_code:"OFI-MAU-001",finding_type:"ofi",clause:"8.5",description:"Cải tiến truy xuất hồ sơ sản xuất.",status:"open"}
   ];
   await page.route("http://127.0.0.1:3000/**",async route=>{
-    const request=route.request(),path=new URL(request.url()).pathname;
-    if(request.method()!=="GET"){await route.fallback();return;}
+    const request=route.request(),path=new URL(request.url()).pathname,method=request.method();
+    if(writable && method==="GET" && path===`/certification-cases/${projectId}/workspace`){await route.fulfill({status:200,json:projection});return;}
+    if(writable && method==="GET" && path===`/audit-plans/${harness.planId}`){await route.fulfill({status:200,json:plan});return;}
+    if(writable && method==="GET" && path===`/audit-team-appointments/plan/${harness.planId}`){await route.fulfill({status:200,json:execution.appointment});return;}
+    if(scenario==="submit" && method==="PATCH" && path===`/reports/${report.id}`){const payload=request.postDataJSON();mutations.push({kind:"save",payload});report={...report,...payload};await route.fulfill({status:200,json:report});return;}
+    if(scenario==="submit" && method==="POST" && path===`/reports/${report.id}/submit`){mutations.push({kind:"submit",payload:request.postDataJSON()});report={...report,status:"corrective_action_required",form_data:{...report.form_data,workflow:{submitted_at:"2026-12-22T00:00:00Z"}}};await route.fulfill({status:200,json:report});return;}
+    if(scenario==="finding" && method==="POST" && path==="/audit-findings"){const payload=request.postDataJSON();mutations.push({kind:"finding",payload});const item={...payload,id:"fixture-created-finding",finding_code:"OFI-MAU-002",status:"open"};findings.push(item);await route.fulfill({status:201,json:item});return;}
+    if(scenario==="complete" && method==="POST" && path===`/audit-plans/${harness.planId}/complete`){const payload=request.postDataJSON();mutations.push({kind:"complete",payload});plan={...plan,status:"completed",audit_event:{...plan.audit_event,actual_mandays:payload.member_actuals.reduce((n,m)=>n+m.actual_mandays,0)}};await route.fulfill({status:200,json:plan});return;}
+    if(method!=="GET"){await route.fallback();return;}
     if(path===`/reports/plan/${harness.planId}`){await route.fulfill({status:200,json:[report]});return;}
     if(path===`/audit-findings/report/${report.id}`){await route.fulfill({status:200,json:findings});return;}
     if(path===`/document-files/entity/report/${report.id}`){await route.fulfill({status:200,json:[]});return;}
     await route.fallback();
   });
-  return {...harness,report};
+  return {...harness,report,mutations};
 }
 
 test("P09 evidence: F09 native report readback",async({page},info)=>{
@@ -617,5 +629,61 @@ test("P09 evidence: F10 native findings readback",async({page},info)=>{
   await expect(ofi.getByRole("button",{name:"Mở HĐKP"})).toHaveCount(0);
   await expect(panel.getByRole("button",{name:/Thêm phát hiện/})).toBeDisabled();
   await capture(panel.locator(".p09-execution-context"),"native-f10-findings-readback",true);
+  assertClean();
+});
+
+
+test("P09 evidence: F09 save and submit fixture",async({page},info)=>{
+  const {capture,assertClean,planId,mutations}=await installP09ExecutionReadback(page,info,"submit");
+  await page.goto(`/certifications/${projectId}/audits/${planId}?section=execution&view=report`);
+  const panel=page.locator(".p09-execution-report");
+  await expect(panel.locator(".p09-execution-context")).toContainText("Cập nhật dự thảo");
+  const recommendation=panel.getByRole("textbox",{name:/Nội dung kiến nghị ghi trên F.09-02/});
+  await recommendation.fill("Kiến nghị cập nhật trong fixture");
+  await panel.getByRole("button",{name:/Lưu dự thảo/}).click();
+  await expect.poll(()=>mutations.length).toBe(1);
+  expect(mutations[0].payload.form_data.stage2_report.audit_team_recommendation).toBe("Kiến nghị cập nhật trong fixture");
+  await expect(recommendation).toHaveValue("Kiến nghị cập nhật trong fixture");
+  await panel.getByRole("button",{name:/Nộp báo cáo/}).click();
+  const confirm=page.getByRole("dialog").filter({hasText:"Nộp báo cáo Giai đoạn 2?"});
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole("button",{name:"Nộp báo cáo",exact:true}).click();
+  await expect.poll(()=>mutations.map(m=>m.kind)).toEqual(["save","save","submit"]);
+  await expect(panel.locator(".p09-execution-context")).toContainText("Đã khóa nội dung");
+  await expect(panel.getByRole("button",{name:/Lưu dự thảo/})).toHaveCount(0);
+  await capture(panel.locator(".p09-execution-context"),"native-f09-submitted-fixture",true);
+  assertClean();
+});
+
+test("P09 evidence: F10 create finding fixture",async({page},info)=>{
+  const {capture,assertClean,planId,mutations,report}=await installP09ExecutionReadback(page,info,"finding");
+  await page.goto(`/certifications/${projectId}/audits/${planId}?section=findings`);
+  const panel=page.locator(".p09-execution-findings");
+  await panel.getByRole("button",{name:/Thêm phát hiện/}).click();
+  const dialog=page.getByRole("dialog").filter({hasText:"Thêm phát hiện đánh giá"});
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("textbox",{name:/Mô tả phát hiện/}).fill("OFI mới trong fixture");
+  await dialog.getByRole("textbox",{name:/Bằng chứng khách quan/}).fill("Bằng chứng thử nghiệm");
+  await dialog.getByRole("button",{name:"Ghi nhận phát hiện",exact:true}).click();
+  await expect.poll(()=>mutations.length).toBe(1);
+  expect(mutations[0].payload).toMatchObject({report_id:report.id,finding_type:"ofi",description:"OFI mới trong fixture",objective_evidence:"Bằng chứng thử nghiệm"});
+  expect(mutations[0].payload).not.toHaveProperty("due_date");
+  await expect(panel.locator(".cmp-audit-finding-row").filter({hasText:"OFI-MAU-002"})).toBeVisible();
+  await capture(panel.locator(".cmp-audit-finding-row").filter({hasText:"OFI-MAU-002"}),"native-f10-created-fixture");
+  assertClean();
+});
+
+test("P09 evidence: F09 complete audit fixture",async({page},info)=>{
+  const {capture,assertClean,planId,mutations}=await installP09ExecutionReadback(page,info,"complete");
+  await page.goto(`/certifications/${projectId}/audits/${planId}?section=execution&view=complete`);
+  await page.getByRole("button",{name:/Xác nhận ngày công và hoàn thành/}).click();
+  const dialog=page.getByRole("dialog").filter({hasText:"Xác nhận ngày công thực tế"});
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("spinbutton")).toHaveCount(3);
+  await dialog.getByRole("button",{name:"Hoàn thành cuộc đánh giá",exact:true}).click();
+  await expect.poll(()=>mutations.length).toBe(1);
+  expect(mutations[0].payload.member_actuals.map(m=>m.actual_mandays)).toEqual([4,3,0]);
+  await expect(page.getByText("Cuộc đánh giá đã hoàn thành",{exact:true}).last()).toBeVisible();
+  await capture(page.getByText("Cuộc đánh giá đã hoàn thành",{exact:true}).last(),"native-f09-completed-fixture");
   assertClean();
 });

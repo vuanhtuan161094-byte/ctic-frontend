@@ -7,6 +7,11 @@ export const LanguageContext = createContext<{ language: Language; change: (lang
 
 // Only static interface copy. Never translate API values or controlled document text.
 const messages = {
+  "Chỉ xem phiên bản lịch sử": ["Historical version — read only","历史版本（只读）"],
+  "Về bản hiện hành để tiếp tục xử lý.": ["Return to the current version to continue.","返回当前版本以继续处理。"],
+  "Nội dung và bằng chứng của phiên bản này được giữ nguyên.": ["The content and evidence of this version are preserved.","此版本的内容和证据保持不变。"],
+  "Không xác định được phiên bản": ["Version could not be identified","无法确定版本"],
+  "Chọn phiên bản": ["Select version","选择版本"],
   "Điều hành": ["Executive", "概览"],
   "Kinh doanh": ["Commercial", "业务"],
   "Nguồn lực": ["Resources", "资源"],

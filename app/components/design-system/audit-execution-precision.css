@@ -9,3 +9,6 @@
 .p09-finding-actions{text-align:right;display:grid;align-content:start;justify-items:end;gap:4px;}
 .p09-execution-findings .ant-list-item{padding:12px 14px;}
 @media(max-width:680px){.p09-execution-context{grid-template-columns:1fr;}.p09-findings-heading{flex-wrap:wrap;}.p09-finding-actions{text-align:left;justify-items:start;}.p09-report-version-select{width:100%;min-width:0;}}
+
+.p09-report-date-readback { display:grid;gap:5px;margin-top:14px;padding:9px 12px;border:1px solid var(--cmp-caseflow-line,#d8e1ec);border-radius:6px;background:var(--cmp-caseflow-subtle,#f4f7fa); }
+.p09-report-date-readback strong {color:var(--cmp-caseflow-navy,#17334c);font-weight:600;}

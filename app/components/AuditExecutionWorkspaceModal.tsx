@@ -278,6 +278,11 @@ const statusLabels: Record<string, string> = {
   ready_for_stage2: "Sẵn sàng GĐ2",
   not_ready_for_stage2: "Chưa sẵn sàng GĐ2",
   recorded: "Đã ghi nhận",
+  response_submitted: "Đã gửi HĐKP",
+  revision_required: "Yêu cầu bổ sung",
+  action_accepted: "Đã chấp nhận HĐKP",
+  response_accepted: "Đã chấp nhận HĐKP",
+  closed: "Đã đóng",
 };
 
 function normalize(value?: string | null) {
@@ -491,10 +496,8 @@ export default function AuditExecutionWorkspaceModal({
     && !reportLocked;
 
   useEffect(() => {
-    if (!selectedReport) {
-      reportForm.resetFields();
-      return;
-    }
+    // Only hydrate a mounted report form. The findings/complete routes do not mount it.
+    if (!workspaceVisible || (focusedTab ?? activeTab) !== "report" || !selectedReport) return;
 
     const start = dayjs(selectedReport.audit_start_date ?? plan?.planned_start_date);
     const end = dayjs(selectedReport.audit_end_date ?? plan?.planned_end_date ?? selectedReport.audit_start_date ?? plan?.planned_start_date);
@@ -538,7 +541,7 @@ export default function AuditExecutionWorkspaceModal({
       audit_team_recommendation: nestedText(selectedReport.form_data, "stage2_report", "audit_team_recommendation"),
       client_recommendation: nestedText(selectedReport.form_data, "stage2_report", "client_recommendation"),
     });
-  }, [isStage1Report, plan?.planned_end_date, plan?.planned_start_date, reportForm, selectedReport]);
+  }, [workspaceVisible, focusedTab, activeTab, isStage1Report, plan?.planned_end_date, plan?.planned_start_date, reportForm, selectedReport]);
 
   const refreshWorkspace = async () => {
     await queryClient.invalidateQueries({ queryKey: ["audit-execution", planId] });
@@ -830,7 +833,7 @@ export default function AuditExecutionWorkspaceModal({
                 <Card size="small"><Statistic prefix={<ClockCircleOutlined />} title="Trạng thái" value={statusLabel(plan.status)} /></Card>
                 <Card size="small"><Statistic prefix={<TeamOutlined />} title="Đoàn đánh giá" value={appointment?.members?.length ?? 0} suffix="người" /></Card>
                 <Card size="small"><Statistic prefix={<FileDoneOutlined />} title="Báo cáo" value={reports.length} /></Card>
-                <Card size="small"><Statistic prefix={<WarningOutlined />} title="NC chưa đóng" value={unresolvedNc.length} /></Card>
+                <Card size="small"><Statistic prefix={<WarningOutlined />} title="NC chưa đóng" value={findingsKnown ? unresolvedNc.length : "Chưa xác định"} /></Card>
               </div>
 
               <Card title="Thông tin cuộc đánh giá" size="small">
@@ -840,7 +843,7 @@ export default function AuditExecutionWorkspaceModal({
                   <Descriptions.Item label="Khách hàng">{plan.certification_projects?.certification_applications?.customers?.company_name || "—"}</Descriptions.Item>
                   <Descriptions.Item label="Tiêu chuẩn">{plan.certification_projects?.standard_name || plan.audit_criteria || "—"}</Descriptions.Item>
                   <Descriptions.Item label="Thời gian">{formatDate(plan.planned_start_date)} – {formatDate(plan.planned_end_date)}</Descriptions.Item>
-                  <Descriptions.Item label="Man-day kế hoạch">{numberValue(plan.audit_event?.planned_mandays).toFixed(1)} MD</Descriptions.Item>
+                  <Descriptions.Item label="Man-day kế hoạch">{plan.audit_event?.planned_mandays == null || String(plan.audit_event.planned_mandays).trim() === "" ? "Chưa ghi nhận" : `${numberValue(plan.audit_event.planned_mandays).toFixed(1)} MD`}</Descriptions.Item>
                   {stage2LifecycleGate?.applicable ? (
                     <Descriptions.Item label="Điều kiện GĐ2">
                       <Tag color={stage2LifecycleGate.allowed ? "success" : "error"}>
@@ -986,14 +989,14 @@ export default function AuditExecutionWorkspaceModal({
                     <Descriptions.Item label="Tiêu chuẩn">{plan.certification_projects?.standard_name || plan.audit_criteria || "—"}</Descriptions.Item>
                     <Descriptions.Item label="Phạm vi">{plan.audit_scope || "—"}</Descriptions.Item>
                   </Descriptions>
-                  <Form.Item
+                  {canEditReport ? <Form.Item
                     name="actual_dates"
                     label="Ngày đánh giá thực tế"
                     rules={[{ required: true, message: "Chọn ngày đánh giá thực tế" }]}
                     style={{ marginTop: 16, marginBottom: 0 }}
                   >
-                    <RangePicker allowClear={false} disabled={!canEditReport} format="DD/MM/YYYY" style={{ width: "100%" }} />
-                  </Form.Item>
+                    <RangePicker allowClear={false} format="DD/MM/YYYY" style={{ width: "100%" }} />
+                  </Form.Item> : <div className="p09-report-date-readback"><Text type="secondary">Ngày đánh giá thực tế</Text><strong>{selectedReport.audit_start_date ? formatDate(selectedReport.audit_start_date) : "Chưa ghi nhận"} – {selectedReport.audit_end_date ? formatDate(selectedReport.audit_end_date) : "Chưa ghi nhận"}</strong></div>}
                 </Card>
 
                 {isStage1Report ? (
