@@ -146,9 +146,18 @@ test("P09 evidence: F11 assignment fixture",async({page},info)=>{
   const panel=page.locator(".cmp-review-page");
   await panel.getByRole("button",{name:/Phân công người thẩm xét/}).click();
   const dialog=page.getByRole("dialog",{name:"Phân công người thẩm xét"});
-  await dialog.getByRole("combobox").click();
-  await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({hasText:"Người thẩm xét mẫu · Đủ điều kiện · Độc lập"}).click();
+  const picker=dialog.getByRole("combobox");
+  await picker.click();
+  await picker.fill("Người thẩm xét mẫu");
+  const option=page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({hasText:"Người thẩm xét mẫu · Đủ điều kiện · Độc lập"});
+  await expect(option).toBeVisible();
+  // Normal keyboard selection avoids a transient mobile dropdown position.
+  await picker.press("Enter");
+  const selected=dialog.locator(".ant-select-selection-item");
+  await expect(selected).toHaveText("Người thẩm xét mẫu · Đủ điều kiện · Độc lập");
+  await expect(picker).toHaveAttribute("aria-expanded","false");
   await captureReviewDecision(page,info,"native-f11-assignment");
+  await expect(selected).toHaveText("Người thẩm xét mẫu · Đủ điều kiện · Độc lập");
   await dialog.getByRole("button",{name:"Phân công",exact:true}).click();
   await expect.poll(()=>x.mutations.length).toBe(1);
   expect(x.mutations[0]).toMatchObject({kind:"assign",payload:{reviewer_id:"fixture-reviewer"}});

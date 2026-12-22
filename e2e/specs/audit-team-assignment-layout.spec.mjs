@@ -649,7 +649,11 @@ test("P09 evidence: F09 save and submit fixture",async({page},info)=>{
   await expect.poll(()=>mutations.length).toBe(1);
   expect(mutations[0].payload.form_data.stage2_report.audit_team_recommendation).toBe("Kiến nghị cập nhật trong fixture");
   await expect(recommendation).toHaveValue("Kiến nghị cập nhật trong fixture");
-  await panel.getByRole("button",{name:/Nộp báo cáo/}).click();
+  const submit=panel.getByRole("button",{name:/Nộp báo cáo/});
+  // Ant Button loading suppresses clicks without the disabled attribute.
+  await expect(submit).not.toHaveClass(/ant-btn-loading/);
+  await expect(submit).toBeEnabled();
+  await submit.click();
   const confirm=page.getByRole("dialog").filter({hasText:"Nộp báo cáo Giai đoạn 2?"});
   await expect(confirm).toBeVisible();
   await confirm.getByRole("button",{name:"Nộp báo cáo",exact:true}).click();

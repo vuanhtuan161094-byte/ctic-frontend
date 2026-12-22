@@ -6,6 +6,7 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/dependency-audit.yml'
+      - 'docs/ux/P09_RELEASE_CANDIDATE.md'
   workflow_dispatch:
 permissions:
   contents: read
