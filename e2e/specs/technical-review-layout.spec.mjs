@@ -147,7 +147,7 @@ test("P09 evidence: F11 assignment fixture",async({page},info)=>{
   await panel.getByRole("button",{name:/Phân công người thẩm xét/}).click();
   const dialog=page.getByRole("dialog",{name:"Phân công người thẩm xét"});
   await dialog.getByRole("combobox").click();
-  await page.getByRole("option",{name:/Người thẩm xét mẫu.*Đủ điều kiện.*Độc lập/}).click();
+  await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({hasText:"Người thẩm xét mẫu · Đủ điều kiện · Độc lập"}).click();
   await captureReviewDecision(page,info,"native-f11-assignment");
   await dialog.getByRole("button",{name:"Phân công",exact:true}).click();
   await expect.poll(()=>x.mutations.length).toBe(1);

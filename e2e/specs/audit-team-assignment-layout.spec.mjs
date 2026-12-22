@@ -681,10 +681,10 @@ test("P09 evidence: F09 complete audit fixture",async({page},info)=>{
   await expect(dialog).toBeVisible();
   const mandays=dialog.getByRole("spinbutton");
   await expect(mandays).toHaveCount(3);
-  for(const [index,value] of ["4","3","0"].entries())await expect(mandays.nth(index)).toHaveValue(value);
-  const starts=dialog.getByPlaceholder("Ngày bắt đầu",{exact:true});
-  await expect(starts).toHaveCount(3);
-  for(const field of await starts.all())await expect(field).not.toHaveValue("");
+  for(const [index,value] of ["4","3","0"].entries())await expect(mandays.nth(index)).toHaveAttribute("aria-valuenow",value);
+  const dates=dialog.locator(".ant-picker-range input");
+  await expect(dates).toHaveCount(6);
+  for(const field of await dates.all())await expect(field).not.toHaveValue("");
   await dialog.getByRole("button",{name:"Hoàn thành cuộc đánh giá",exact:true}).click();
   await expect.poll(()=>mutations.length).toBe(1);
   expect(mutations[0].payload.member_actuals.map(m=>m.actual_mandays)).toEqual([4,3,0]);

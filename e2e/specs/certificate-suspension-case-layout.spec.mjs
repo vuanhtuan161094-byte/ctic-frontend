@@ -125,3 +125,19 @@ test("suspended certificate shows 3+3 review, F11 evidence and independent decis
   expect(writes).toEqual([]);
   runtime.assertClean();
 });
+
+
+test("P09 evidence: certificate canonical suspension and terminal status",async({page},info)=>{
+  await page.goto("/__dev/certificate-workspace?actor=suspended");
+  const panel=page.locator(".cmp-certificate-page");
+  const ledger=panel.locator(".p09-certificate-ledger");
+  await expect(ledger).toContainText("Đình chỉ");
+  await expect(panel.getByRole("region",{name:"Xem xét đình chỉ 3 cộng 3 tháng"})).toBeVisible();
+  const suspension=panel.locator(".p09-certificate-suspension");
+  await expect(suspension).toContainText("10/12/2026");
+  await expect(suspension).toContainText("10/03/2027");
+  await expect(suspension).toContainText("Thẩm xét hồ sơ không tự làm thay đổi chứng chỉ");
+  await expect(panel.getByRole("link",{name:"Mở PDF công khai",exact:true})).toHaveCount(0);
+  const sizes=info.project.name==="desktop-1440x900"?[{width:1440,height:900},{width:1366,height:768}]:[{width:390,height:844}];
+  for(const size of sizes){await page.setViewportSize(size);await suspension.scrollIntoViewIfNeeded();await expectNoHorizontalOverflow(page);await captureVisualBaseline(page,info,"native-certificate-suspended-"+size.width+"x"+size.height,{fullPage:false});}
+});

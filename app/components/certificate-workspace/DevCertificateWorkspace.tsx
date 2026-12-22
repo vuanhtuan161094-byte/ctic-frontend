@@ -8,7 +8,7 @@ const key = "cmp-certificate-isolated-qa";
 const entry = location.pathname === "/__dev/certificate-workspace";
 if (entry) sessionStorage.setItem(key, new URLSearchParams(location.search).get("actor") || "issuer");
 const mode = sessionStorage.getItem(key) || "issuer";
-const issuance = ["pending", "amend", "recertify", "submit-denied"].includes(mode);
+const issuance = ["pending", "amend", "recertify", "maintain", "submit-denied"].includes(mode);
 const roles: Record<string, string[]> = { admin: ["ADMIN"], readonly: ["STAFF"], reviewer: ["TECHNICAL_REVIEWER"], auditor: ["AUDITOR"], customer: ["CUSTOMER"] };
 const session: AuthSession = { access_token: "isolated-fixture-not-a-credential", user: { id: "qa-issuer", username: "qa-issuer", roles: roles[mode] || ["DECISION_MAKER"] } };
 const requests: string[] = [];
@@ -23,15 +23,15 @@ function workspace(id: string) {
   const cert = issuance && issued ? versions[0] : versions.find(item => item.id === id)!;
   const valid = cert.status === "active";
   return { case_id: mode === "mismatch" ? "other-case" : "qa-case", certificate_id: id, is_historical: cert.id !== versions[0].id, can_upload_pdf: cert.id === versions[0].id && ["issuer", "submit-denied"].includes(mode), versions_truncated: false,
-    plan: { id: "qa-plan", project_id: "qa-case", project_code: "HS-MAU-0042", plan_code: "KH-MAU-0042" }, report: { id: "qa-report", report_code: "BC-MAU-0042", status: "technical_review_completed", version_no: 1 }, technical_review: { id: "qa-review", status: "completed" },
-    decision: { ...versions[0], id: "qa-decision", decision_number: "QD-MAU-0042", decision_date: "2026-09-10", decision_type: mode === "recertify" ? "RECERTIFY" : mode === "amend" ? "AMEND" : "GRANT", decision_result: "approved", status: "issued" },
+    plan: { id: "qa-plan", project_id: "qa-case", project_code: "HS-MAU-0042", plan_code: "KH-MAU-0042" }, report: { id: "qa-report", report_code: "BC-MAU-0042", status: "technical_review_completed", version_no: 1 }, technical_review: { id: cert.technical_review_id, status: "completed" },
+    decision: { ...versions[0], id: "qa-decision", decision_number: "QD-MAU-0042", decision_date: "2026-09-10", decision_type: mode === "maintain" ? "MAINTAIN" : mode === "recertify" ? "RECERTIFY" : mode === "amend" ? "AMEND" : "GRANT", decision_result: "approved", status: "issued" },
     notification: { id: "qa-notification", notification_number: "TB-MAU-0042", status: "sent", notification_result: "certification_granted" },
-    certificate: issuance && !issued ? null : cert, current_certificate: mode === "pending" && !issued ? null : versions[0], current_series: { id: "qa-series", series_code: "SER-MAU-0042", status: "active" },
+    certificate: issuance && !issued && mode !== "maintain" ? null : cert, current_certificate: mode === "pending" && !issued ? null : versions[0], current_series: { id: "qa-series", series_code: "SER-MAU-0042", status: "active" },
     version_timeline: versions.map(item => ({ ...item, is_current: item.id === versions[0].id, official_pdf_available: documents.some(file => file.entity_id === item.id), documents: documents.filter(file => file.entity_id === item.id), certification_decision: { decision_type: item.version_no === 1 ? "GRANT" : mode === "recertify" && item.version_no === 3 ? "RECERTIFY" : "AMEND", decision_number: "QD-MAU", decision_date: "2026-09-10" } })),
     documents: documents.filter(file => file.entity_id === cert.id), history: [{ id: "qa-history", from_status: "active", to_status: state, reason: "Nguồn quyết định mô phỏng", effective_date: "2026-09-10", created_at: "2026-09-10", certification_decision: { decision_number: "QD-MAU", decision_type: state === "suspended" ? "SUSPEND" : state === "withdrawn" ? "WITHDRAW" : "RESTORE" } }], status_history: [],
     public_verification: { available: true, is_valid: valid, path: `/public/certificates/${cert.verification_code}`, pdf_path: valid ? `/public/certificates/${cert.verification_code}/pdf` : null, qr_path: `/public/certificates/${cert.verification_code}/qr` },
-    allowed_status_actions: [], can_issue_status_decision: false, can_issue_certificate: issuance && !issued, requires_certificate_issuance: issuance, maintains_current_certificate: false, eligibility_errors: [],
-    issuance_preview: { previous_version: mode === "pending" ? null : versions[0], proposed_version: { ...versions[0], version_no: 3 } }, defaults: { cert_number: "CTIC-SERVER-PROPOSAL", issue_date: "2026-09-10", expire_date: "2029-09-09", change_reason: "Thay đổi theo quyết định" } };
+    allowed_status_actions: [], can_issue_status_decision: false, can_issue_certificate: issuance && mode !== "maintain" && !issued, requires_certificate_issuance: issuance && mode !== "maintain", maintains_current_certificate: mode === "maintain", eligibility_errors: [],
+    issuance_preview: { previous_version: mode === "pending" ? null : versions[0], proposed_version: mode === "maintain" ? null : { ...versions[0], version_no: 3 } }, defaults: { cert_number: "CTIC-SERVER-PROPOSAL", issue_date: "2026-09-10", expire_date: "2029-09-09", change_reason: "Thay đổi theo quyết định" } };
 }
 const adapter: AxiosAdapter = async config => {
   const url = config.url || "", method = (config.method || "get").toUpperCase();
@@ -48,9 +48,10 @@ const adapter: AxiosAdapter = async config => {
     return response(workspace(url.includes("qa-cert-1") ? "qa-cert-1" : "qa-cert-2"));
   }
   if (url === "/certificates/plan/qa-plan/workspace") return response(workspace("qa-cert-2"));
+  if (url === "/certificates/qa-cert-2/suspension-case" && mode === "suspended") return response({certificate:{id:"qa-cert-2",cert_number:versions[0].cert_number,status:"suspended"},suspension:{id:"qa-history",effective_date:"2026-09-10",decision_id:"qa-decision"},deadline:{initial_review_due_at:"2026-12-10",maximum_due_at:"2027-03-10",after_initial:true,after_maximum:false},extension:null,recommendation:null,approved_extension:false,requires_f13:true,legal_status_unchanged:true});
   if (method !== "GET") {
     if (mode === "submit-denied") return fail(403);
-    if (url === "/certificates" && issuance) {
+    if (url === "/certificates" && issuance && mode !== "maintain") {
       const body = typeof config.data === "string" ? JSON.parse(config.data) : config.data;
       versions[0].status = "replaced";
       versions.unshift({ ...record("qa-cert-3", 3, "active"), ...body });

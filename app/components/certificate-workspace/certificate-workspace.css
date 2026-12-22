@@ -5,3 +5,16 @@
 .cmp-certificate-drawer .ant-space-item{min-width:0;max-width:100%}.cmp-certificate-drawer input[type=file]{display:block;width:100%;max-width:100%}.cmp-certificate-drawer .ant-list-item{flex-wrap:wrap;gap:12px;overflow-wrap:anywhere}.cmp-certificate-drawer .ant-list-item>div{min-width:0;max-width:100%}
 @media(max-width:768px){.cmp-certificate-section{padding:14px}.cmp-certificate-page .ant-btn{min-height:44px;white-space:normal;height:auto}.cmp-certificate-page .ant-alert{flex-wrap:wrap;gap:10px}.cmp-certificate-page .ant-descriptions-item-label{white-space:normal}}
 @media(max-width:768px){.cmp-certificate-page .ant-alert-section{flex-basis:calc(100% - 40px);min-width:0}.cmp-certificate-page .ant-alert-actions{margin-left:34px}}
+
+/* UX09-07 — Assurance Precision Ledger for existing certificate surfaces. */
+.p09-certificate-ledger{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:14px;border:1px solid var(--cmp-caseflow-line,#d8e1ec);border-radius:10px;background:var(--cmp-caseflow-subtle,#f4f7fa);min-width:0;}
+.p09-certificate-ledger>div{display:grid;gap:5px;min-width:0;align-content:start;overflow-wrap:anywhere;}
+.p09-certificate-ledger span,.p09-certificate-ledger small{font-size:12px;color:var(--cmp-caseflow-muted,#52687c);}
+.p09-certificate-ledger strong{font-size:14px;color:var(--cmp-caseflow-navy,#17334c);line-height:1.45;}
+.p09-issuance-ledger{margin-top:14px;}
+.p09-lifecycle-context{display:grid;gap:6px;padding:12px;margin-top:14px;border:1px solid var(--cmp-caseflow-line,#d8e1ec);border-radius:8px;background:var(--cmp-caseflow-subtle,#f4f7fa);}
+.p09-certificate-suspension .certificate-detail-section{border:0;padding:0;}
+.p09-certificate-suspension .certificate-section-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;}
+.p09-certificate-suspension .certificate-section-heading>div{display:grid;gap:5px;min-width:0;}
+@media(max-width:1050px){.p09-certificate-ledger{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:540px){.p09-certificate-ledger{grid-template-columns:1fr;}}
