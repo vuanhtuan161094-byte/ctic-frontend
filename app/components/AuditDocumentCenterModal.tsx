@@ -40,6 +40,7 @@ import { useEffect, useMemo } from "react";
 
 import { api, getErrorMessage } from "../lib/api";
 import { downloadDocumentFile } from "../lib/document-file-client";
+import "./design-system/audit-planning-precision.css";
 
 const { Text, Title } = Typography;
 
@@ -352,7 +353,8 @@ export default function AuditDocumentCenterModal({
     });
   }, [focus, previewQuery.data?.documents]);
 
-  const showSchedule = !focus || focus.documentType === "audit_plan_f05";
+  const isF05 = focus?.documentType === "audit_plan_f05";
+  const showSchedule = !focus || isF05;
   const showAttendance = !focus || focus.documentType === "audit_attendance_f07";
   const showChecklists = !focus || focus.documentType === "audit_checklist_f06";
   const workspaceTitle = focus?.title
@@ -361,8 +363,10 @@ export default function AuditDocumentCenterModal({
 
   return (
     <Modal
+      className={isF05 ? "p09-f05-editor" : undefined}
+      centered={isF05}
       destroyOnHidden
-      footer={null}
+      footer={isF05 ? <Space wrap><Button onClick={onClose}>Đóng</Button>{previewQuery.data && !previewQuery.isError ? <Button aria-label="Lưu dữ liệu" disabled={readOnly} icon={<SaveOutlined />} loading={saveMutation.isPending} onClick={() => form.submit()} type="primary">Lưu dữ liệu</Button> : null}</Space> : null}
       maskClosable={false}
       onCancel={onClose}
       open={open}
@@ -381,6 +385,7 @@ export default function AuditDocumentCenterModal({
         />
       ) : previewQuery.data ? (
         <Space direction="vertical" size={16} style={{ width: "100%" }}>
+          {isF05 ? <div className="p09-planning-context"><div><span>Mã kế hoạch</span><strong>{previewQuery.data.plan.plan_code ?? "Chưa cấp mã"}</strong></div><div><span>Khung ngày kế hoạch</span><strong>{[previewQuery.data.plan.planned_start_date,previewQuery.data.plan.planned_end_date].map(value=>value && dayjs(value).isValid() ? dayjs(value).format("DD/MM/YYYY") : "Chưa ghi nhận").join(" – ")}</strong></div><div><span>Chế độ</span><strong>{readOnly ? "Chỉ xem" : "Cập nhật dữ liệu F.05"}</strong></div></div> : null}
           <Alert
             description={readOnly
               ? "Bạn đang xem hồ sơ ở chế độ chỉ đọc. Dữ liệu, tài liệu và lịch sử phiên bản vẫn có thể được xem/tải, nhưng không thể lưu hoặc sinh phiên bản mới."
@@ -393,7 +398,7 @@ export default function AuditDocumentCenterModal({
           />
 
           <Card
-            extra={(
+            extra={isF05 ? null : (
               <Button
                 disabled={readOnly}
                 icon={<SaveOutlined />}
@@ -465,9 +470,10 @@ export default function AuditDocumentCenterModal({
                             type="text"
                           />
                         )}
+                        className={isF05 ? "p09-f05-schedule-row" : undefined}
                         key={field.key}
                         size="small"
-                        title={`Dòng ${index + 1}`}
+                        title={isF05 ? `Dòng ${index + 1} / ${fields.length}` : `Dòng ${index + 1}`}
                       >
                         <Row gutter={10}>
                           <Col md={6} xs={24}>
@@ -785,7 +791,7 @@ export default function AuditDocumentCenterModal({
 
           <Row gutter={[12, 12]}>
             {visibleDocuments.map((document) => (
-              <Col key={document.card_key ?? `${document.document_type}:${document.entity_id}`} lg={8} md={12} xs={24}>
+              <Col key={document.card_key ?? `${document.document_type}:${document.entity_id}`} lg={isF05 ? 24 : 8} md={isF05 ? 24 : 12} xs={24}>
                 <Card
                   extra={<Tag color={document.can_generate ? "blue" : "default"}>{document.form_code}</Tag>}
                   style={{ height: "100%" }}
@@ -805,7 +811,7 @@ export default function AuditDocumentCenterModal({
                         type={document.can_generate ? "warning" : "error"}
                       />
                     ) : (
-                      <Alert message="Đủ dữ liệu để sinh tài liệu" showIcon type="success" />
+                      <Alert message={isF05 && !document.can_generate ? "Chưa đủ điều kiện sinh tài liệu" : "Đủ dữ liệu để sinh tài liệu"} showIcon type={isF05 && !document.can_generate ? "warning" : "success"} />
                     )}
 
                     <Space wrap>
@@ -847,7 +853,7 @@ export default function AuditDocumentCenterModal({
                               ]}
                             >
                               <List.Item.Meta
-                                description={`${item.file_kind === "generated_pdf" ? "PDF" : "Word"} - ${formatDateTime(item.created_at)}`}
+                                description={isF05 ? `${item.original_name} · ${formatDateTime(item.created_at)}` : `${item.file_kind === "generated_pdf" ? "PDF" : "Word"} - ${formatDateTime(item.created_at)}`}
                                 title={(
                                   <span>
                                     Phiên bản {item.version_no ?? 1}

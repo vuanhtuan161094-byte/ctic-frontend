@@ -10,6 +10,9 @@ on:
       - "app/components/CertificationProjectDetailScreen.tsx"
       - "app/components/CommercialDocumentsPanel.tsx"
       - "app/components/AuditProgramPanel.tsx"
+      - "app/components/ScheduleResourcesScreen.tsx"
+      - "app/components/AuditDocumentCenterModal.tsx"
+      - "app/components/design-system/audit-planning-precision.css"
       - "app/components/certification-case/CertificationCaseProgress.tsx"
       - "app/components/design-system/commercial-programme-precision.css"
       - "app/components/DashboardShell.tsx"
@@ -69,7 +72,7 @@ jobs:
             p09-navigation) files=(specs/audit-team-assignment-layout.spec.mjs); args+=(--grep 'P09 evidence: native case progress');;
             p09-history) files=(specs/audit-team-assignment-layout.spec.mjs); args+=(--grep 'P09 evidence: document history');;
             p09-programme) files=(specs/audit-team-assignment-layout.spec.mjs); args+=(--grep 'P09 evidence: F03 programme');;
-            p09-f04-f05) files=(specs/audit-workspace-layout.spec.mjs specs/audit-team-assignment-layout.spec.mjs); args+=(--grep 'project team assignment|audit team section|audit plan section');;
+            p09-f04-f05) files=(specs/audit-workspace-layout.spec.mjs specs/audit-team-assignment-layout.spec.mjs); args+=(--grep 'project team assignment|audit team section|audit plan section|P09 evidence: F04|P09 evidence: F05');;
             *) echo "Unknown evidence scope"; exit 2;;
           esac
           ./node_modules/.bin/playwright test "${files[@]}" "${args[@]}"

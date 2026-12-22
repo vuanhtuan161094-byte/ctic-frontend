@@ -63,6 +63,7 @@ import { invalidatePersonalWorkflowQueries } from "../lib/workspace-query-cache"
 import { IntegratedMandayAllocationPanel } from "./IntegratedMandayAllocationPanel";
 import { ResponsiveCardList, type ResponsiveCardItem } from "./design-system";
 import { EmptyWorkspaceIllustration } from "./design-system/EmptyWorkspaceIllustration";
+import "./design-system/audit-planning-precision.css";
 
 dayjs.locale("vi");
 
@@ -3064,6 +3065,11 @@ export function ScheduleResourcesScreen({
                 : `Điều phối Giai đoạn 2 — ${selectedDisplayCode ?? ""}`}
         width={920}
       >
+        <div className="p09-planning-context p09-f04-context">
+          <div><span>Phạm vi nghiệp vụ</span><strong>{selectedIsProjectContext ? "F.04 · Cấp hồ sơ" : selectedIsFormalEventAppointment ? "F.04 · Từng đợt" : "Điều phối GĐ1/GĐ2"}</strong></div>
+          <div><span>Tham chiếu</span><strong>{selectedDisplayCode ?? "Chưa có mã"}</strong></div>
+          <div><span>Chế độ</span><strong>{selectedAppointmentLocked ? "Chỉ xem" : selectedAppointment ? "Dự thảo / điều phối" : "Lập mới"}</strong></div>
+        </div>
         {selectedAppointmentLocked && selectedAppointment ? (
           <div className="appointment-issued-view">
             <Alert

@@ -1,0 +1,8 @@
+# UX09-04 — Audit Team & Planning F.04/F.05
+Baseline UX03 LOCK at frontend 1e376460 / backend 6d910557. Existing Harness V3 verification/P09 guidance read via connector; no local CLI receipt. P.09 v1.3 §4.2 and F.04/F.05 inventory trace inherited, controlled original not freshly reviewed; no new compliance conclusion.
+- F04.01 native audit team: context by audit, planned MD source, localized appointment states, unknown member MD distinct from 0; use existing readiness and role projections.
+- F04.02 existing F04 editor: distinguish project-level appointment, event appointment and GĐ1/GĐ2 coordination; show reference and read-only/draft context. Existing allocation, suitability, date/manday constraints, issue/lock and mutations untouched.
+- F05.01 audit plan readback: planned MD, cycle and form context, same authorized routes.
+- F05.02 existing focused F05 editor: bounded scroll, persistent close/save footer, source plan dates and schedule row counts, full-width document section, actual filename and explicit generation blocking even when missing_fields empty. Existing supplemental form validation, API save/generate, permission rules preserved; non-F05 document screens retain prior layout.
+- Independent native team and native plan→F05 editor test cases in existing spec, use synthetic read-only API fixture, test missing MD, blocking readiness and blocked Word/PDF, no writes. Existing project F04 editor test augmented by one context assertion. Extend existing focused scope triggers, no new workflow/suite.
+Source implementation only; exact-SHA CI/visual acceptance pending, no official F04/F05 issue/SQL UAT claim.

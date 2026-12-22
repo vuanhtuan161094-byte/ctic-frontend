@@ -47,6 +47,7 @@ import {
 } from "../design-system";
 
 import "./certification-audit.css";
+import "../design-system/audit-planning-precision.css";
 import { auditAction, auditActionSections, auditBelongsToCase, auditExecutionAction, teamDateRange } from "./audit-model";
 
 export type CertificationAuditSection =
@@ -110,6 +111,11 @@ function normalize(value?: string | null) {
 function auditTypeLabel(value?: string | null) {
   const key = normalize(value).replaceAll("-", "_");
   return auditTypeLabels[key] ?? value?.replaceAll("_", " ") ?? "Cuộc đánh giá";
+}
+
+function plannedMdLabel(value?: string | number | null) {
+  return value == null || String(value).trim() === "" || !Number.isFinite(Number(value))
+    ? "Chưa ghi nhận" : Number(value).toFixed(1) + " MD";
 }
 
 function teamRoleLabel(value?: string | null) {
@@ -296,12 +302,13 @@ export function CertificationAuditWorkspaceView({
     planCompatibilityPath(caseId, auditId, workspaceName, cycle?.key);
 
   const content = section === "team" ? (
-    <section className="cmp-audit-section">
+    <section className="cmp-audit-section p09-f04-readback">
       <SectionHeader
         title="Đoàn đánh giá và ngày công"
         description="Thành viên, thời gian tham gia và điều kiện sẵn sàng của đoàn đánh giá."
         actions={<Button onClick={() => onOpenCompatibility(compatibilityPath("audit-team"))}>Mở bố trí đoàn tương thích</Button>}
       />
+      <div className="p09-planning-context"><div><span>Cuộc đánh giá</span><strong>{plan.plan_code ?? "Chưa cấp mã"}</strong></div><div><span>Ngày công theo chương trình</span><strong>{plannedMdLabel(plan.audit_event?.planned_mandays)}</strong></div><div><span>Phạm vi bố trí</span><strong>{auditTypeLabel(plan.audit_type)}</strong></div></div>
       {!appointment ? (
         <EmptyState title="Chưa có bố trí đoàn" description="Kế hoạch này chưa có quyết định bố trí đoàn đánh giá." />
       ) : (
@@ -309,7 +316,7 @@ export function CertificationAuditWorkspaceView({
           <div className="cmp-audit-summary-grid">
             <EntitySummary compact title="Quyết định bố trí" items={[
               { label: "Số quyết định", value: appointment.appointment_number ?? "Chưa cấp số" },
-              { label: "Trạng thái", value: appointment.status ?? "Chưa cập nhật" },
+              { label: "Trạng thái", value: ({issued:"Đã ban hành",confirmed:"Đã xác nhận",draft:"Dự thảo",cancelled:"Đã hủy",canceled:"Đã hủy"} as Record<string,string>)[normalize(appointment.status)] ?? appointment.status ?? "Chưa cập nhật" },
               { label: "Trưởng đoàn", value: teamLead?.experts?.full_name ?? "Chưa phân công" },
             ]} />
             <EntitySummary compact title="Ngày công" items={[
@@ -330,7 +337,7 @@ export function CertificationAuditWorkspaceView({
                 <List.Item>
                   <List.Item.Meta
                     title={member.experts?.full_name ?? "Thành viên chưa xác định"}
-                    description={`${teamRoleLabel(member.team_role)} · ${Number(member.planned_mandays ?? 0).toFixed(1)} MD · ${formatCaseDate(member.planned_start_date)} – ${formatCaseDate(member.planned_end_date)}`}
+                    description={`${teamRoleLabel(member.team_role)} · ${plannedMdLabel(member.planned_mandays)} · ${formatCaseDate(member.planned_start_date)} – ${formatCaseDate(member.planned_end_date)}`}
                   />
                   <Tag color={assignmentStatus.color}>{assignmentStatus.label}</Tag>
                 </List.Item>
@@ -341,12 +348,13 @@ export function CertificationAuditWorkspaceView({
       )}
     </section>
   ) : section === "plan" ? (
-    <section className="cmp-audit-section">
+    <section className="cmp-audit-section p09-f05-readback">
       <SectionHeader
         title="Kế hoạch cuộc đánh giá"
         description="Mục tiêu, phạm vi, tiêu chí và các điều kiện cần hoàn tất trước đánh giá."
         actions={<Button onClick={() => onOpenCompatibility(compatibilityPath("audit-plan"))}>Mở workspace kế hoạch tương thích</Button>}
       />
+      <div className="p09-planning-context"><div><span>Ngày công theo chương trình</span><strong>{plannedMdLabel(plan.audit_event?.planned_mandays)}</strong></div><div><span>Chu kỳ</span><strong>{cycle ? cycleLabel(cycle) : "Chưa xác định"}</strong></div><div><span>Biểu mẫu kế hoạch</span><strong>F.05</strong></div></div>
       <EntitySummary title={plan.plan_code ?? "Kế hoạch chưa có mã"} items={[
         { label: "Loại đánh giá", value: auditTypeLabel(plan.audit_type) },
         { label: "Thời gian dự kiến", value: `${formatCaseDate(plan.planned_start_date)} – ${formatCaseDate(plan.planned_end_date)}` },

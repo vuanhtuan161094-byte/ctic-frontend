@@ -221,6 +221,7 @@ test("project team assignment form fits desktop and mobile workspaces", async ({
   await page.locator(".dossier-next-action-button").click();
   const dialog = page.locator(".appointment-editor-modal");
   await expect(dialog).toBeVisible({ timeout: 15_000 });
+  await expect(dialog.locator(".p09-f04-context")).toContainText("F.04 · Cấp hồ sơ");
   await expect(dialog.getByText("Thành viên đoàn đánh giá", { exact: true })).toBeVisible();
   await expect(dialog.locator(".appointment-member-form")).toHaveCount(1);
   const modalBody = dialog.locator(".ant-modal-body");
@@ -414,5 +415,69 @@ test("P09 evidence: F03 programme", async ({page}, info) => {
   await expect(ledger.getByRole("button",{name:"Ban hành",exact:true})).toBeDisabled();
   await capture(ledger.locator(".ant-card-head").first(),"native-programme");
   await capture(ledger.locator(".ant-table-thead"),"native-programme-events",true);
+  assertClean();
+});
+
+
+// Independent native readbacks: synthetic API data, not a DEV route or approval.
+async function installP09AuditFixture(page,info){
+  const harness=await installP09CommercialFixture(page,info);
+  const { DEV_CERTIFICATION_AUDIT_CASE_WORKSPACE: base, DEV_AUDIT_EXECUTION_WORKSPACE: execution, DEV_AUDIT_DOCUMENTS: documents }=await import("../../app/components/certification-audit/dev-certification-audit-fixture.ts");
+  const planId=execution.plan.id;
+  const plan={...execution.plan,project_id:projectId,version_no:1};
+  const appointment={...execution.appointment,members:execution.appointment.members.map((m,i)=>i===2?{...m,planned_mandays:null}:m)};
+  const cycle={...base.cycles[0],key:dossierGroup.dossier_key,plan_ids:[planId],plan_codes:[plan.plan_code]};
+  const projection={...base,identity:{...base.identity,id:projectId,case_reference:project.project_code},cycles:[cycle],current_cycle:{key:cycle.key,label:cycle.label},allowed_actions:[],next_action:null};
+  const preview={...documents,plan:{...documents.plan,id:planId},supplemental_data:{...documents.supplemental_data,audit_language:"Tiếng Việt",schedule_rows:[
+    {time:"08:00–08:30",content:"Họp khai mạc và xác nhận phạm vi đánh giá",auditor:"Trưởng đoàn mẫu",auditee:"Ban lãnh đạo"},
+    {time:"08:30–10:30",content:"Đánh giá quá trình sản xuất và kiểm soát chất lượng",auditor:"Đánh giá viên mẫu",auditee:"Phòng sản xuất"},
+    {time:"15:30–16:00",content:"Tổng hợp phát hiện và họp kết thúc",auditor:"Trưởng đoàn mẫu",auditee:"Ban lãnh đạo"}]},
+    documents:documents.documents.filter(d=>d.document_type==="audit_plan_f05").map(d=>({...d,can_generate:false,missing_fields:["Điều kiện phát hành F.05 chưa hoàn tất"],history:d.history.map(h=>({...h,original_name:"F05_Ke_hoach_danh_gia_v2.pdf"}))}))};
+  const records=new Map([
+    [`/certification-cases/${projectId}/workspace`,projection],
+    [`/certification-projects/${projectId}`,{...project,audit_plans:[plan]}],
+    [`/certification-projects/${projectId}/dossier`,{...dossier,dossiers:[{...dossierGroup,plan_ids:[planId]}]}],
+    [`/audit-plans/${planId}`,plan],
+    [`/audit-team-appointments/plan/${planId}`,appointment],
+    [`/reports/plan/${planId}`,[]],
+    [`/audit-team-appointments/${appointment.id}/readiness`,{ready_to_issue:false,reasons:[{code:"FIXTURE_PENDING",severity:"BLOCK",message:"Chưa xác nhận đủ thành viên"}]}],
+    [`/audit-documents/plan/${planId}`,preview]
+  ]);
+  await page.route("http://127.0.0.1:3000/**",async route=>{
+    const req=route.request(),value=records.get(new URL(req.url()).pathname);
+    if(req.method()!=="GET"||value===undefined){await route.fallback();return;}
+    await route.fulfill({status:200,json:value});
+  });
+  return {...harness,planId};
+}
+
+test("P09 evidence: F04 native team readback",async({page},info)=>{
+  const {capture,assertClean,planId}=await installP09AuditFixture(page,info);
+  await page.goto(`/certifications/${projectId}/audits/${planId}?section=team`);
+  const panel=page.locator(".p09-f04-readback");
+  await expect(panel).toBeVisible();
+  await expect(panel.locator(".p09-planning-context")).toContainText("8.5 MD");
+  await expect(panel.locator(".cmp-audit-team-list")).toContainText("Chưa ghi nhận");
+  await expect(panel).toContainText("Chưa xác nhận đủ thành viên");
+  await capture(panel.locator(".p09-planning-context"),"native-f04-team-readback",true);
+  assertClean();
+});
+
+test("P09 evidence: F05 native plan and editor",async({page},info)=>{
+  const {capture,assertClean,planId}=await installP09AuditFixture(page,info);
+  await page.goto(`/certifications/${projectId}/audits/${planId}?section=plan`);
+  const panel=page.locator(".p09-f05-readback");
+  await expect(panel).toBeVisible();
+  await capture(panel.locator(".p09-planning-context"),"native-f05-plan-readback",true);
+  await panel.getByRole("button",{name:"Mở workspace kế hoạch tương thích",exact:true}).click();
+  const editor=page.locator(".p09-f05-editor");
+  await expect(editor).toBeVisible();
+  await expect(editor.locator(".p09-f05-schedule-row")).toHaveCount(3);
+  await expect(editor.getByRole("button",{name:"Lưu dữ liệu",exact:true})).toBeVisible();
+  await expect(editor.getByRole("button",{name:/Xuất Word/})).toBeDisabled();
+  await expect(editor.getByRole("button",{name:/Xuất PDF/})).toBeDisabled();
+  await expect(editor.getByText("F05_Ke_hoach_danh_gia_v2.pdf",{exact:false})).toBeVisible();
+  await capture(editor.locator(".p09-f05-schedule-row").first(),"native-f05-editor-schedule");
+  await capture(editor.getByText("Điều kiện phát hành F.05 chưa hoàn tất",{exact:true}),"native-f05-editor-document");
   assertClean();
 });

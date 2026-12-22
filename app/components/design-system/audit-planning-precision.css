@@ -1,0 +1,16 @@
+/* P09 UX04: scoped F04/F05, shared Assurance tokens. */
+.p09-planning-context { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:12px;border:1px solid var(--cmp-caseflow-line,#d8e1ec);border-radius:8px;background:var(--cmp-caseflow-subtle,#f4f7fa); }
+.p09-planning-context > div { display:grid;gap:4px;min-width:0; }
+.p09-planning-context span { font-size:12px;color:var(--cmp-caseflow-muted,#52687c); }
+.p09-planning-context strong { font-size:13px;line-height:1.45;overflow-wrap:anywhere;color:var(--cmp-caseflow-navy,#17334c); }
+.p09-f04-context { margin-bottom:12px; }
+.p09-f04-readback .cmp-audit-team-list .ant-list-item-meta-description { line-height:1.55;overflow-wrap:anywhere; }
+.p09-f05-editor .ant-modal-container { display:flex;flex-direction:column;max-height:calc(100dvh - 32px);overflow:hidden; }
+.p09-f05-editor .ant-modal-header,.p09-f05-editor .ant-modal-footer { flex:0 0 auto; }
+.p09-f05-editor .ant-modal-body { min-height:0;flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain; }
+.p09-f05-editor .ant-modal-footer { padding-top:10px;border-top:1px solid var(--cmp-caseflow-line,#d8e1ec); }
+.p09-f05-editor .ant-space,.p09-f05-editor .ant-space-item { min-width:0;max-width:100%; }
+.p09-f05-editor .p09-f05-schedule-row .ant-card-head { background:var(--cmp-caseflow-subtle,#f4f7fa); }
+.p09-f05-editor .p09-f05-schedule-row .ant-form-item { margin-bottom:12px; }
+.p09-f05-editor .ant-list-item-meta { min-width:0;overflow-wrap:anywhere; }
+@media(max-width:680px){.p09-planning-context{grid-template-columns:1fr;} .p09-f05-editor .ant-card-head-title{white-space:normal;overflow-wrap:anywhere;}}
