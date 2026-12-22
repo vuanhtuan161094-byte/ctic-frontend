@@ -618,6 +618,7 @@ export default function CertificateIssuanceWorkspaceModal({
                     style={{ marginBottom: 16 }}
                   />
                   <Button
+                    aria-label={isRecertification ? "Phát hành chứng chỉ tái chứng nhận" : isReissue ? "Phát hành phiên bản chứng chỉ mới" : "Phát hành chứng chỉ"}
                     disabled={!workspace.can_issue_certificate || !canIssue}
                     htmlType="submit"
                     icon={<SafetyCertificateOutlined />}

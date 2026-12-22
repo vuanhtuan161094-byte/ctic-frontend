@@ -14,3 +14,8 @@ Exact 4416bbcf/back 6d910557 quality 50998784038 PASS. Focused 50998784037 54 PA
 
 ## UX07 parallel checkpoint — 2026-12-22
 3ed8e11e Quality 51000390519 FAIL obsolete literal candidate-label static check; Focused 51000390526 59 PASS/5 FAIL, F11 save/complete and F13 issue exact review PASS both projects; F11 assignment clicks hidden virtual option despite correct accessible label. Preserve truthful eligibility flags and stable positive label; click visible option with same full label. Full Browser 51000390616 in progress at inspection. UX06 OPEN pending exact action and gates. Prior F11 readiness and independence/route proof retained; no official UAT. Separate desktop F04 layout failure recorded, no changes to locked F04 surfaces.
+
+## Total P09 closure — functional evidence accepted
+
+Exact frontend e361e9d31fb41813a5474e8f4e394f7815e1c195/backend 6d910557. Focused 51004005225 76/78 PASS, 0 flaky, light 17524965454 sha256 790894fdf39b427dcafe434dac7ec94cfd626efb6878946e546a9ecd4b52b75e exact manifest 142/142 image hashes and bytes verified. Quality 51004005284 512/513, single unrelated-to-UX05/06 certificate publicState alias static regex failure. Only two focused failures recertification button locator. Full Browser 51004005204 in progress when inspected. Prior F04 layout regression candidate not reproduced: desktop and mobile pass, no F04 source change.
+F11 assignment, save/complete, F13 exact issue, independence and route roundtrip PASS both projects. Scoped technical function acceptance at e361e9d3; final LOCK subject to full exact-SHA gates. No official issue or generated F11/F13 UAT claim. No UX06 source changes.

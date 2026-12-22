@@ -19,3 +19,8 @@ Exact 4416bbcf / backend 6d910557: focused 50998784037 54 PASS/4 FAIL, 103/103 i
 
 ## UX07 parallel checkpoint — 2026-12-22
 3ed8e11e Focused 51000390526 59 PASS/5 FAIL; light 17522897786 sha256 8a6c677ece919edfd84e9ec06a1c83b39e7f893e15e918e8ac7032f2abd30d2e verified 110 image digests/lengths. CAP response/upload PASS both viewports; completion now prefilled 4.0 with aria-valuenow=4 but test expected literal 4, did not submit. Correct numeric assertion and verify six date fields, keep exact payload assertion. No new UX05 production changes. UX05 OPEN. Historical SQL retained.
+
+## Total P09 closure — functional evidence accepted
+
+Exact frontend e361e9d31fb41813a5474e8f4e394f7815e1c195/backend 6d910557. Focused 51004005225 76/78 PASS, 0 flaky, light 17524965454 sha256 790894fdf39b427dcafe434dac7ec94cfd626efb6878946e546a9ecd4b52b75e exact manifest 142/142 image hashes and bytes verified. Quality 51004005284 512/513, single unrelated-to-UX05/06 certificate publicState alias static regex failure. Only two focused failures recertification button locator. Full Browser 51004005204 in progress when inspected. Prior F04 layout regression candidate not reproduced: desktop and mobile pass, no F04 source change.
+Completion exact [4,3,0] payload and 7.0 MD completed readback PASS both projects. All existing scoped UX05 focused tests pass; previous CAP evidence retained. Scoped technical function acceptance recorded at e361e9d3; final LOCK subject to full exact-SHA quality/browser gates. No official UAT/first-report/GĐ1 output claim. No source changes to UX05.

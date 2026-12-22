@@ -57,7 +57,7 @@ test("P09 evidence: certificate exact version and public validity",async({page},
   await expect(ledger).toHaveAttribute("data-version-context","historical");
   await expect(ledger).toContainText("Không xác nhận hiệu lực");
   await expect(ledger).toContainText("Chung-chi-V1.pdf");
-  await expect(panel.getByRole("button",{name:"Mở PDF công khai",exact:true})).toHaveCount(0);
+  await expect(panel.getByRole("link",{name:"Mở PDF công khai",exact:true})).toHaveCount(0);
   await panel.getByRole("button",{name:"Tài liệu & tải PDF",exact:true}).click();
   const drawer=page.locator(".cmp-certificate-drawer");
   await expect(drawer.getByText(/Chung-chi-V1.pdf/)).toBeVisible();
@@ -88,10 +88,34 @@ test("P09 evidence: certificate recertification issuance fixture",async({page},i
   await expect(modal.locator(".p09-issuance-ledger")).toContainText("Dự kiến v3");
   const submit=modal.getByRole("button",{name:"Phát hành chứng chỉ tái chứng nhận",exact:true});
   await expect(submit).toBeEnabled();
+  await expect(modal.getByLabel("Số chứng chỉ",{exact:false})).toHaveValue("CTIC-SERVER-PROPOSAL");
   await captureCertificateScope(page,info,"certificate-recertification-ready",modal.locator(".p09-issuance-ledger"));
   await submit.click();
   await expect(modal.getByText("Phiên bản chứng chỉ mới đã phát hành",{exact:true})).toBeVisible();
   await expect(modal.locator(".p09-issuance-ledger")).toContainText("Đã phát hành");
   await expect(submit).toHaveCount(0);
   await captureCertificateScope(page,info,"certificate-recertification-issued",modal.locator(".p09-issuance-ledger"));
+});
+
+
+test("P09 evidence: certificate first issuance and exact PDF upload fixture",async({page},info)=>{
+  await page.goto("/__dev/certificate-workspace?actor=pending");
+  const modal=page.locator(".certificate-issuance-workspace-modal");
+  const ledger=modal.locator(".p09-issuance-ledger");
+  await expect(ledger).toContainText("Dự kiến v1");
+  await expect(modal.getByLabel("Số chứng chỉ",{exact:false})).toHaveValue("CTIC-SERVER-PROPOSAL");
+  const submit=modal.getByRole("button",{name:"Phát hành chứng chỉ",exact:true});
+  await expect(submit).toBeEnabled();
+  await submit.click();
+  await expect(modal.getByText("Giấy chứng nhận đã cấp",{exact:true})).toBeVisible();
+  await expect(ledger).toContainText("Đã phát hành");
+  await expect(submit).toHaveCount(0);
+  await expect(modal.getByText("Chưa có PDF chứng chỉ chính thức",{exact:true})).toBeVisible();
+  await expect(modal.getByRole("link",{name:"Mở PDF công khai",exact:true})).toHaveCount(0);
+  const pdf=modal.locator(".certificate-pdf-upload-row");
+  await pdf.locator('input[type=file]').setInputFiles({name:"CERT_TEST_ONLY.pdf",mimeType:"application/pdf",buffer:Buffer.from("CERTIFICATE TEST ONLY — NOT AN OFFICIAL PDF")});
+  await pdf.getByRole("button",{name:"Tải PDF lên",exact:true}).click();
+  await expect(modal.getByText("PDF hiện hành: CERT_TEST_ONLY.pdf",{exact:true})).toBeVisible();
+  await expect(modal.getByRole("link",{name:"Mở PDF công khai",exact:true})).toBeVisible();
+  await captureCertificateScope(page,info,"certificate-first-issue-pdf-fixture",modal.locator(".certificate-pdf-upload-row"));
 });

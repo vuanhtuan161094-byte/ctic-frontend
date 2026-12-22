@@ -141,3 +141,20 @@ test("P09 evidence: certificate canonical suspension and terminal status",async(
   const sizes=info.project.name==="desktop-1440x900"?[{width:1440,height:900},{width:1366,height:768}]:[{width:390,height:844}];
   for(const size of sizes){await page.setViewportSize(size);await suspension.scrollIntoViewIfNeeded();await expectNoHorizontalOverflow(page);await captureVisualBaseline(page,info,"native-certificate-suspended-"+size.width+"x"+size.height,{fullPage:false});}
 });
+
+
+test("P09 evidence: withdrawn certificate readback has no public PDF or suspension action",async({page},info)=>{
+  await page.goto("/__dev/certificate-workspace?actor=withdrawn");
+  const panel=page.locator(".cmp-certificate-page");
+  const ledger=panel.locator(".p09-certificate-ledger");
+  await expect(ledger).toContainText("Đã thu hồi");
+  await expect(ledger).toContainText("Không xác nhận hiệu lực");
+  await expect(panel.getByRole("link",{name:"Mở PDF công khai",exact:true})).toHaveCount(0);
+  await expect(panel.locator(".p09-certificate-suspension")).toHaveCount(0);
+  await panel.getByRole("button",{name:"Lịch sử trạng thái",exact:true}).click();
+  const drawer=page.locator(".cmp-certificate-drawer");
+  await expect(drawer).toContainText("Đang hiệu lực → Đã thu hồi");
+  await expect(drawer).toContainText("Thu hồi");
+  const sizes=info.project.name==="desktop-1440x900"?[{width:1440,height:900},{width:1366,height:768}]:[{width:390,height:844}];
+  for(const size of sizes){await page.setViewportSize(size);await expectNoHorizontalOverflow(page);await captureVisualBaseline(page,info,"native-certificate-withdrawn-"+size.width+"x"+size.height,{fullPage:false});}
+});

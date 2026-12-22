@@ -22,16 +22,18 @@ let issued = false;
 function workspace(id: string) {
   const cert = issuance && issued ? versions[0] : versions.find(item => item.id === id)!;
   const valid = cert.status === "active";
+  const officialPdf = documents.some(file => file.entity_id === cert.id && file.is_current);
+  const firstPending = mode === "pending" && !issued;
   return { case_id: mode === "mismatch" ? "other-case" : "qa-case", certificate_id: id, is_historical: cert.id !== versions[0].id, can_upload_pdf: cert.id === versions[0].id && ["issuer", "submit-denied"].includes(mode), versions_truncated: false,
     plan: { id: "qa-plan", project_id: "qa-case", project_code: "HS-MAU-0042", plan_code: "KH-MAU-0042" }, report: { id: "qa-report", report_code: "BC-MAU-0042", status: "technical_review_completed", version_no: 1 }, technical_review: { id: cert.technical_review_id, status: "completed" },
     decision: { ...versions[0], id: "qa-decision", decision_number: "QD-MAU-0042", decision_date: "2026-09-10", decision_type: mode === "maintain" ? "MAINTAIN" : mode === "recertify" ? "RECERTIFY" : mode === "amend" ? "AMEND" : "GRANT", decision_result: "approved", status: "issued" },
     notification: { id: "qa-notification", notification_number: "TB-MAU-0042", status: "sent", notification_result: "certification_granted" },
     certificate: issuance && !issued && mode !== "maintain" ? null : cert, current_certificate: mode === "pending" && !issued ? null : versions[0], current_series: { id: "qa-series", series_code: "SER-MAU-0042", status: "active" },
-    version_timeline: versions.map(item => ({ ...item, is_current: item.id === versions[0].id, official_pdf_available: documents.some(file => file.entity_id === item.id), documents: documents.filter(file => file.entity_id === item.id), certification_decision: { decision_type: item.version_no === 1 ? "GRANT" : mode === "recertify" && item.version_no === 3 ? "RECERTIFY" : "AMEND", decision_number: "QD-MAU", decision_date: "2026-09-10" } })),
-    documents: documents.filter(file => file.entity_id === cert.id), history: [{ id: "qa-history", from_status: "active", to_status: state, reason: "Nguồn quyết định mô phỏng", effective_date: "2026-09-10", created_at: "2026-09-10", certification_decision: { decision_number: "QD-MAU", decision_type: state === "suspended" ? "SUSPEND" : state === "withdrawn" ? "WITHDRAW" : "RESTORE" } }], status_history: [],
-    public_verification: { available: true, is_valid: valid, path: `/public/certificates/${cert.verification_code}`, pdf_path: valid ? `/public/certificates/${cert.verification_code}/pdf` : null, qr_path: `/public/certificates/${cert.verification_code}/qr` },
+    version_timeline: (firstPending ? [] : versions).map(item => ({ ...item, is_current: item.id === versions[0].id, official_pdf_available: documents.some(file => file.entity_id === item.id), documents: documents.filter(file => file.entity_id === item.id), certification_decision: { decision_type: item.version_no === 1 ? "GRANT" : mode === "recertify" && item.version_no === 3 ? "RECERTIFY" : "AMEND", decision_number: "QD-MAU", decision_date: "2026-09-10" } })),
+    documents: firstPending ? [] : documents.filter(file => file.entity_id === cert.id), history: [{ id: "qa-history", from_status: "active", to_status: state, reason: "Nguồn quyết định mô phỏng", effective_date: "2026-09-10", created_at: "2026-09-10", certification_decision: { decision_number: "QD-MAU", decision_type: state === "suspended" ? "SUSPEND" : state === "withdrawn" ? "WITHDRAW" : "RESTORE" } }], status_history: [],
+    public_verification: { available: true, is_valid: valid, path: `/public/certificates/${cert.verification_code}`, pdf_path: valid && officialPdf ? `/public/certificates/${cert.verification_code}/pdf` : null, qr_path: `/public/certificates/${cert.verification_code}/qr` },
     allowed_status_actions: [], can_issue_status_decision: false, can_issue_certificate: issuance && mode !== "maintain" && !issued, requires_certificate_issuance: issuance && mode !== "maintain", maintains_current_certificate: mode === "maintain", eligibility_errors: [],
-    issuance_preview: { previous_version: mode === "pending" ? null : versions[0], proposed_version: mode === "maintain" ? null : { ...versions[0], version_no: 3 } }, defaults: { cert_number: "CTIC-SERVER-PROPOSAL", issue_date: "2026-09-10", expire_date: "2029-09-09", change_reason: "Thay đổi theo quyết định" } };
+    issuance_preview: { previous_version: mode === "pending" ? null : versions[0], proposed_version: mode === "maintain" ? null : { ...versions[0], version_no: mode === "pending" ? 1 : 3, cert_number: "CTIC-SERVER-PROPOSAL" } }, defaults: { cert_number: "CTIC-SERVER-PROPOSAL", issue_date: "2026-09-10", expire_date: "2029-09-09", change_reason: "Thay đổi theo quyết định" } };
 }
 const adapter: AxiosAdapter = async config => {
   const url = config.url || "", method = (config.method || "get").toUpperCase();
@@ -53,9 +55,16 @@ const adapter: AxiosAdapter = async config => {
     if (mode === "submit-denied") return fail(403);
     if (url === "/certificates" && issuance && mode !== "maintain") {
       const body = typeof config.data === "string" ? JSON.parse(config.data) : config.data;
-      versions[0].status = "replaced";
-      versions.unshift({ ...record("qa-cert-3", 3, "active"), ...body });
+      if (body.technical_review_id !== "qa-review-2" || body.cert_number !== "CTIC-SERVER-PROPOSAL" || body.issue_date !== "2026-09-10" || body.expire_date !== "2029-09-09") return fail(400);
+      if (mode === "pending") { versions.splice(0, versions.length); documents.splice(0, documents.length); versions.push({ ...record("qa-issued-first", 1, "active"), ...body }); }
+      else { versions[0].status = "replaced"; versions.unshift({ ...record("qa-cert-3", 3, "active"), ...body }); }
       issued = true; return response(versions[0]);
+    }
+    if (method === "POST" && mode === "pending" && issued && url === `/certificates/${versions[0].id}/pdf`) {
+      const uploaded = config.data instanceof FormData ? config.data.get("file") : null;
+      if (!(uploaded instanceof File) || uploaded.name !== "CERT_TEST_ONLY.pdf" || uploaded.type !== "application/pdf") return fail(400);
+      const file = { id: "qa-uploaded-pdf", entity_id: versions[0].id, document_type: "certificate_pdf", file_kind: "signed_scan", original_name: uploaded.name, version_no: 1, mime_type: "application/pdf", is_current: true, created_at: "2026-09-10" };
+      documents.push(file); return response(file);
     }
     return fail(501);
   }
