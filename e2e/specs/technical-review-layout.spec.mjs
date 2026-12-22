@@ -153,11 +153,11 @@ test("P09 evidence: F11 assignment fixture",async({page},info)=>{
   await expect(option).toBeVisible();
   // Normal keyboard selection avoids a transient mobile dropdown position.
   await picker.press("Enter");
-  const selected=dialog.locator(".ant-select-selection-item");
-  await expect(selected).toHaveText("Người thẩm xét mẫu · Đủ điều kiện · Độc lập");
+  const selected=dialog.locator(".ant-select-content-has-value");
+  await expect(selected).toHaveAttribute("title","Người thẩm xét mẫu · Đủ điều kiện · Độc lập");
   await expect(picker).toHaveAttribute("aria-expanded","false");
   await captureReviewDecision(page,info,"native-f11-assignment");
-  await expect(selected).toHaveText("Người thẩm xét mẫu · Đủ điều kiện · Độc lập");
+  await expect(selected).toHaveAttribute("title","Người thẩm xét mẫu · Đủ điều kiện · Độc lập");
   await dialog.getByRole("button",{name:"Phân công",exact:true}).click();
   await expect.poll(()=>x.mutations.length).toBe(1);
   expect(x.mutations[0]).toMatchObject({kind:"assign",payload:{reviewer_id:"fixture-reviewer"}});
