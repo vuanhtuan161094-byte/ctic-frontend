@@ -403,7 +403,7 @@ export default function AuditExecutionWorkspaceModal({
     reportId: string | null;
   } | null>(null);
   const [findingOpen, setFindingOpen] = useState(false);
-  const [completeOpen, setCompleteOpen] = useState(false);
+  const [completionDraft, setCompletionDraft] = useState<CompleteFormValues | null>(null);
   const [documentPreview, setDocumentPreview] = useState<ReportDocumentPreview | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [tabSelection, setTabSelection] = useState<{
@@ -767,7 +767,7 @@ export default function AuditExecutionWorkspaceModal({
     },
     onSuccess: async () => {
       message.success("Đã hoàn thành và khóa cuộc đánh giá.");
-      setCompleteOpen(false);
+      setCompletionDraft(null);
       await refreshWorkspace();
     },
     onError: (error) => message.error(getErrorMessage(error)),
@@ -777,7 +777,7 @@ export default function AuditExecutionWorkspaceModal({
     if (!appointment?.members?.length || !selectedReport) return;
     const reportStart = dayjs(selectedReport.audit_start_date ?? plan?.planned_start_date);
     const reportEnd = dayjs(selectedReport.audit_end_date ?? plan?.planned_end_date);
-    completeForm.setFieldsValue({
+    setCompletionDraft({
       member_actuals: appointment.members.map((member) => {
         const start = dayjs(member.actual_start_date ?? member.planned_start_date ?? reportStart);
         const end = dayjs(member.actual_end_date ?? member.planned_end_date ?? reportEnd);
@@ -794,7 +794,6 @@ export default function AuditExecutionWorkspaceModal({
       }),
       completion_note: "",
     });
-    setCompleteOpen(true);
   };
 
   const findingType = Form.useWatch("finding_type", findingForm);
@@ -1504,20 +1503,21 @@ export default function AuditExecutionWorkspaceModal({
         </Form>
       </Modal>
 
-      <Modal
+      {completionDraft ? <Modal
         cancelText="Hủy"
-        destroyOnHidden
         maskClosable={false}
         okButtonProps={{ loading: completeMutation.isPending }}
         okText="Hoàn thành cuộc đánh giá"
-        onCancel={() => setCompleteOpen(false)}
+        onCancel={() => setCompletionDraft(null)}
         onOk={() => completeForm.submit()}
-        open={completeOpen}
+        open
         title="Xác nhận ngày công thực tế"
         width={860}
       >
         <Form<CompleteFormValues>
           form={completeForm}
+          initialValues={completionDraft}
+          clearOnDestroy
           layout="vertical"
           onFinish={(values) => completeMutation.mutate(values)}
         >
@@ -1559,7 +1559,7 @@ export default function AuditExecutionWorkspaceModal({
             <Input.TextArea rows={3} />
           </Form.Item>
         </Form>
-      </Modal>
+      </Modal> : null}
     </>
   );
 }

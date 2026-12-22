@@ -68,7 +68,9 @@ test("action controls and mutations consume authoritative projected permissions"
   for (const action of ["respond", "review", "close", "upload_evidence"]) assert.ok(legacy.includes(`page.data.allowed_actions.${action}`));
   assert.doesNotMatch(view, /roles\.includes|hasPermission/);
   assert.equal((view.match(/type="primary"/g) ?? []).length, 1);
-  assert.match(view, /!historical && actions.upload_evidence/);
+  assert.match(view, /const versionReadOnly = historical \|\| versionUnavailable/);
+  assert.match(view, /const primary = editing \|\| versionReadOnly \? null/);
+  assert.match(view, /!versionReadOnly && actions.upload_evidence && selected.status === "submitted" && finding.status === "response_submitted"/);
 });
 test("deadline and status display use server fields rather than calculating new policy", () => {
   assert.match(view, /finding\.due_date/); assert.match(view, /finding\.is_overdue/);
