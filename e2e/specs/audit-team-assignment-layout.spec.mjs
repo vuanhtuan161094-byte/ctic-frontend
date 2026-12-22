@@ -518,8 +518,13 @@ test("P09 evidence: F05 native plan and editor",async({page},info)=>{
 test("P09 evidence: F04 draft submission fixture",async({page},info)=>{
   const {runtime,unexpectedWrites,submissions}=await installF04ProjectFixture(page,true);
   await page.goto(`/certification-projects/${projectId}?dossier_key=initial_certification`);
-  await page.locator(".dossier-next-action-button").click();
+  await expect(page.getByRole("heading",{name:project.project_code})).toBeVisible();
+  const nextAction=page.locator(".dossier-next-action-button");
+  await expect(nextAction).toHaveText("Chỉ định đoàn đánh giá");
+  await expect(nextAction).toBeEnabled();
+  await nextAction.click();
   const dialog=page.locator(".appointment-editor-modal");
+  await expect(dialog).toBeVisible({timeout:15000});
   await expect(dialog.locator(".p09-f04-context")).toContainText("F.04 · Cấp hồ sơ");
   const member=dialog.locator(".appointment-member-form").first();
   const expert=member.getByRole("combobox").first();

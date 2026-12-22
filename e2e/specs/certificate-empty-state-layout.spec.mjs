@@ -116,6 +116,8 @@ test("P09 evidence: certificate first issuance and exact PDF upload fixture",asy
   await pdf.locator('input[type=file]').setInputFiles({name:"CERT_TEST_ONLY.pdf",mimeType:"application/pdf",buffer:Buffer.from("CERTIFICATE TEST ONLY — NOT AN OFFICIAL PDF")});
   await pdf.getByRole("button",{name:"Tải PDF lên",exact:true}).click();
   await expect(modal.getByText("PDF hiện hành: CERT_TEST_ONLY.pdf",{exact:true})).toBeVisible();
-  await expect(modal.getByRole("link",{name:"Mở PDF công khai",exact:true})).toBeVisible();
+  const publicPdf=modal.getByRole("link",{name:"Mở PDF công khai",exact:true});
+  await expect(publicPdf).toBeVisible();
+  await expect(publicPdf).toHaveAttribute("href",/\/public\/certificates\/qa-verification-1\/pdf$/);
   await captureCertificateScope(page,info,"certificate-first-issue-pdf-fixture",modal.locator(".certificate-pdf-upload-row"));
 });

@@ -680,7 +680,7 @@ export default function CertificateIssuanceWorkspaceModal({
 
                   <Space wrap>
                     {currentPdf ? <Button icon={<EyeOutlined />} loading={openingDocumentId === currentPdf.id} onClick={() => void openDocument(currentPdf)}>Mở PDF nội bộ</Button> : null}
-                    {publicPdfUrl ? <Button href={publicPdfUrl} icon={<EyeOutlined />} target="_blank">Mở PDF công khai</Button> : null}
+                    {publicPdfUrl ? <Button aria-label="Mở PDF công khai" href={publicPdfUrl} icon={<EyeOutlined />} target="_blank" rel="noopener noreferrer">Mở PDF công khai</Button> : null}
                     {qrUrl ? <Button href={qrUrl} icon={<QrcodeOutlined />} target="_blank" type="primary">Tải QR</Button> : null}
                   </Space>
 
