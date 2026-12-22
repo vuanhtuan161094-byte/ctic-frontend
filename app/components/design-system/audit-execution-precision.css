@@ -1,0 +1,11 @@
+/* UX09-05 — existing audit report/findings workspace only. */
+.p09-execution-context { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:12px;border:1px solid var(--cmp-caseflow-line,#d8e1ec);border-radius:8px;background:var(--cmp-caseflow-subtle,#f4f7fa); }
+.p09-execution-context>div{display:grid;gap:4px;min-width:0;}
+.p09-execution-context span{font-size:12px;color:var(--cmp-caseflow-muted,#52687c);}
+.p09-execution-context strong{font-size:13px;line-height:1.45;color:var(--cmp-caseflow-navy,#17334c);overflow-wrap:anywhere;}
+.p09-execution-report .ant-space,.p09-execution-report .ant-space-item,.p09-execution-findings .ant-space-item{min-width:0;max-width:100%;}
+.p09-report-version-select{width:min(360px,100%);min-width:min(280px,100%);max-width:100%;}
+.p09-execution-findings .cmp-audit-finding-row>div{min-width:0;overflow-wrap:anywhere;}
+.p09-finding-actions{text-align:right;display:grid;align-content:start;justify-items:end;gap:4px;}
+.p09-execution-findings .ant-list-item{padding:12px 14px;}
+@media(max-width:680px){.p09-execution-context{grid-template-columns:1fr;}.p09-findings-heading{flex-wrap:wrap;}.p09-finding-actions{text-align:left;justify-items:start;}.p09-report-version-select{width:100%;min-width:0;}}

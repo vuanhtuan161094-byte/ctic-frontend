@@ -45,6 +45,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { api, getErrorMessage } from "../lib/api";
 import { downloadDocumentFile } from "../lib/document-file-client";
+import "./design-system/audit-execution-precision.css";
 
 const { Text, Title } = Typography;
 const { RangePicker } = DatePicker;
@@ -455,6 +456,8 @@ export default function AuditExecutionWorkspaceModal({
   });
 
   const findings = findingsQuery.data ?? [];
+  const findingsKnown = Boolean(selectedReport) && findingsQuery.isSuccess;
+  const findingsError = findingsQuery.isError;
   const generatedDocumentsQuery = useQuery<GeneratedDocumentFile[]>({
     enabled: workspaceVisible && Boolean(selectedReport?.id),
     queryKey: ["audit-execution", "generated-documents", selectedReport?.id],
@@ -794,6 +797,12 @@ export default function AuditExecutionWorkspaceModal({
   const findingType = Form.useWatch("finding_type", findingForm);
   const isNc = ["major_nc", "minor_nc"].includes(normalize(findingType));
 
+  const findingsUnavailable = findingsError ? (
+    <Alert className="p09-findings-unavailable" showIcon type="error" message="Không tải được danh sách phát hiện"
+      description="Chưa thể xác nhận số NC hoặc OFI của phiên bản báo cáo này."
+      action={<Button size="small" onClick={() => void findingsQuery.refetch()}>Thử lại</Button>} />
+  ) : findingsQuery.isLoading ? <Skeleton active paragraph={{ rows: 3 }} /> : null;
+
   const mainContent = workspaceQuery.isLoading ? (
     <Skeleton active paragraph={{ rows: 14 }} />
   ) : workspaceQuery.isError ? (
@@ -910,7 +919,8 @@ export default function AuditExecutionWorkspaceModal({
           key: "report",
           label: `Báo cáo (${reports.length})`,
           children: selectedReport ? (
-            <Space direction="vertical" size={16} style={{ width: "100%" }}>
+            <Space className="p09-execution-report" direction="vertical" size={16} style={{ width: "100%" }}>
+              <div className="p09-execution-context"><div><span>Biểu mẫu</span><strong>{isStage1Report ? "F.09-01" : "F.09-02"}</strong></div><div><span>Báo cáo đang xem</span><strong>{selectedReport.report_code || "Chưa cấp mã"} · v{selectedReport.version_no ?? "—"}</strong></div><div><span>Chế độ</span><strong>{reportLocked ? "Đã khóa nội dung" : canEditReport ? "Cập nhật dự thảo" : "Chỉ xem"}</strong></div></div>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
                 <Space wrap>
                   <Select
@@ -919,7 +929,7 @@ export default function AuditExecutionWorkspaceModal({
                       value: report.id,
                       label: `${report.report_code || "Báo cáo"} · Phiên bản ${report.version_no ?? 1}`,
                     }))}
-                    style={{ minWidth: 280 }}
+                    className="p09-report-version-select"
                     value={selectedReport.id}
                   />
                   <Tag color={statusColor(selectedReport.status)}>{statusLabel(selectedReport.status)}</Tag>
@@ -1080,7 +1090,7 @@ export default function AuditExecutionWorkspaceModal({
                     <Card title="4. Kết quả phát hiện đánh giá / Finding results" size="small" style={{ marginTop: 16 }}>
                       <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
                         <div>
-                          <Text strong>{findings.length} phát hiện đã ghi nhận</Text>
+                          <Text strong>{findingsKnown ? `${findings.length} phát hiện đã ghi nhận` : "Chưa xác định số phát hiện"}</Text>
                           <div><Text type="secondary">NC và OFI sẽ tự động đổ vào bảng mục 4 của F.09-02.</Text></div>
                         </div>
                         {canEditReport ? (
@@ -1089,7 +1099,7 @@ export default function AuditExecutionWorkspaceModal({
                           </Button>
                         ) : null}
                       </div>
-                      {findings.length ? (
+                      {findingsUnavailable ?? (findings.length ? (
                         <List
                           dataSource={findings}
                           style={{ marginTop: 12 }}
@@ -1104,7 +1114,7 @@ export default function AuditExecutionWorkspaceModal({
                         />
                       ) : (
                         <Empty description="Chưa ghi nhận NC/OFI" image={Empty.PRESENTED_IMAGE_SIMPLE} style={{ marginTop: 12 }} />
-                      )}
+                      ))}
                     </Card>
 
                     <Card title="5. Kiến nghị của đoàn đánh giá / Audit Team Recommendation" size="small" style={{ marginTop: 16 }}>
@@ -1185,6 +1195,8 @@ export default function AuditExecutionWorkspaceModal({
               <Card title="Tài liệu báo cáo đã sinh" size="small">
                 {generatedDocumentsQuery.isLoading ? (
                   <Skeleton active paragraph={{ rows: 2 }} />
+                ) : generatedDocumentsQuery.isError ? (
+                  <Alert type="error" showIcon message="Không tải được tài liệu báo cáo" action={<Button size="small" onClick={() => void generatedDocumentsQuery.refetch()}>Thử lại</Button>} />
                 ) : generatedDocuments.length ? (
                   <List
                     dataSource={generatedDocuments}
@@ -1230,8 +1242,9 @@ export default function AuditExecutionWorkspaceModal({
           key: "findings",
           label: `Phát hiện (${findings.length})`,
           children: selectedReport ? (
-            <Space direction="vertical" size={12} style={{ width: "100%" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+            <Space className="p09-execution-findings" direction="vertical" size={12} style={{ width: "100%" }}>
+              <div className="p09-execution-context"><div><span>Báo cáo nguồn</span><strong>{selectedReport.report_code || "Chưa cấp mã"} · v{selectedReport.version_no ?? "—"}</strong></div><div><span>Tổng phát hiện</span><strong>{findingsKnown ? findings.length : "Chưa xác định"}</strong></div><div><span>NC chưa đóng</span><strong>{findingsKnown ? unresolvedNc.length : "Chưa xác định"}</strong></div></div>
+              <div className="p09-findings-heading" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
                 <div>
                   <Title level={5} style={{ margin: 0 }}>Phát hiện trong cuộc đánh giá</Title>
                   <Text type="secondary">Điểm phù hợp, quan sát, cơ hội cải tiến và điểm không phù hợp.</Text>
@@ -1246,7 +1259,7 @@ export default function AuditExecutionWorkspaceModal({
                 </Button>
               </div>
 
-              {findingsQuery.isLoading ? <Skeleton active paragraph={{ rows: 5 }} /> : (
+              {findingsUnavailable ?? (
                 <List<AuditFinding>
                   bordered
                   dataSource={findings}
@@ -1265,9 +1278,9 @@ export default function AuditExecutionWorkspaceModal({
                           <p style={{ margin: "8px 0 4px" }}>{finding.description}</p>
                           <Text type="secondary">Bằng chứng: {finding.objective_evidence || "—"}</Text>
                         </div>
-                        <div style={{ textAlign: "right" }}>
+                        <div className="p09-finding-actions">
                           <Tag color={statusColor(finding.status)}>{statusLabel(finding.status)}</Tag>
-                          <div><Text type="secondary">Hạn: {formatDate(finding.due_date)}</Text></div>
+                          {finding.due_date || ["major_nc","minor_nc"].includes(normalize(finding.finding_type)) ? <div><Text type="secondary">Hạn: {finding.due_date ? formatDate(finding.due_date) : "Chưa ghi nhận"}</Text></div> : null}
                           {onOpenFinding && ["major_nc", "minor_nc"].includes(normalize(finding.finding_type)) ? (
                             <Button onClick={() => onOpenFinding(finding.id)} size="small" style={{ marginTop: 8 }}>
                               Mở HĐKP
@@ -1305,7 +1318,7 @@ export default function AuditExecutionWorkspaceModal({
 
               {normalize(plan.status) === "completed" ? (
                 <Alert
-                  description={`Man-day thực tế của kỳ đánh giá: ${numberValue(plan.audit_event?.actual_mandays).toFixed(1)} MD.`}
+                  description={`Man-day thực tế của kỳ đánh giá: ${plan.audit_event?.actual_mandays == null || String(plan.audit_event.actual_mandays).trim() === "" ? "Chưa ghi nhận" : `${numberValue(plan.audit_event.actual_mandays).toFixed(1)} MD`}.`}
                   message="Cuộc đánh giá đã hoàn thành"
                   showIcon
                   type="success"
@@ -1322,12 +1335,14 @@ export default function AuditExecutionWorkspaceModal({
                       Xác nhận ngày công và hoàn thành
                     </Button>
                   )}
-                  description={unresolvedNc.length
+                  description={!findingsKnown
+                    ? "Chưa xác nhận được số NC của báo cáo đang xem. Hoàn thành cuộc đánh giá không thay thế việc xử lý NC/CAP."
+                    : unresolvedNc.length
                     ? `Báo cáo còn ${unresolvedNc.length} NC chưa đóng. Cuộc đánh giá có thể hoàn thành về mặt thực hiện và tiếp tục theo dõi NC/CAP.`
                     : "Sau khi hoàn thành, kế hoạch và ngày công thực tế sẽ được khóa để chuyển sang thẩm xét kỹ thuật."}
                   message="Xác nhận kết quả thực hiện"
                   showIcon
-                  type={unresolvedNc.length ? "warning" : "info"}
+                  type={!findingsKnown || unresolvedNc.length ? "warning" : "info"}
                 />
               )}
             </Space>

@@ -569,3 +569,53 @@ test("P09 evidence: F05 save and download fixture",async({page},info)=>{
   await capture(editor.getByText("F05_TEST_ONLY.pdf",{exact:false}),"native-f05-download-fixture");
   assertClean();
 });
+
+
+// UX05 evidence uses the native route with the existing synthetic audit fixture.
+async function installP09ExecutionReadback(page,info){
+  const harness=await installP09AuditFixture(page,info);
+  const {DEV_AUDIT_EXECUTION_WORKSPACE: execution}=await import("../../app/components/certification-audit/dev-certification-audit-fixture.ts");
+  const report=execution.reports[0];
+  const findings=[
+    {id:"fixture-nc-001",report_id:report.id,finding_code:"NC-MAU-001",finding_type:"minor_nc",clause:"10.2",description:"Thiếu bằng chứng xác minh hiệu lực hành động khắc phục.",objective_evidence:"Biên bản mẫu",status:"response_submitted",due_date:"2026-12-30"},
+    {id:"fixture-ofi-001",report_id:report.id,finding_code:"OFI-MAU-001",finding_type:"ofi",clause:"8.5",description:"Cải tiến truy xuất hồ sơ sản xuất.",status:"open"}
+  ];
+  await page.route("http://127.0.0.1:3000/**",async route=>{
+    const request=route.request(),path=new URL(request.url()).pathname;
+    if(request.method()!=="GET"){await route.fallback();return;}
+    if(path===`/reports/plan/${harness.planId}`){await route.fulfill({status:200,json:[report]});return;}
+    if(path===`/audit-findings/report/${report.id}`){await route.fulfill({status:200,json:findings});return;}
+    if(path===`/document-files/entity/report/${report.id}`){await route.fulfill({status:200,json:[]});return;}
+    await route.fallback();
+  });
+  return {...harness,report};
+}
+
+test("P09 evidence: F09 native report readback",async({page},info)=>{
+  const {capture,assertClean,planId,report}=await installP09ExecutionReadback(page,info);
+  await page.goto(`/certifications/${projectId}/audits/${planId}?section=execution&view=report`);
+  const panel=page.locator(".p09-execution-report");
+  await expect(panel.locator(".p09-execution-context")).toContainText("F.09-02");
+  await expect(panel.locator(".p09-execution-context")).toContainText(report.report_code);
+  await expect(panel.locator(".p09-execution-context")).toContainText("Chỉ xem");
+  await expect(panel.getByText("2 phát hiện đã ghi nhận",{exact:true})).toBeVisible();
+  await expect(panel.getByRole("button",{name:"Lưu dự thảo",exact:true})).toHaveCount(0);
+  await capture(panel.locator(".p09-execution-context"),"native-f09-report-readback",true);
+  assertClean();
+});
+
+test("P09 evidence: F10 native findings readback",async({page},info)=>{
+  const {capture,assertClean,planId}=await installP09ExecutionReadback(page,info);
+  await page.goto(`/certifications/${projectId}/audits/${planId}?section=findings`);
+  const panel=page.locator(".p09-execution-findings");
+  await expect(panel.locator(".p09-execution-context")).toContainText("NC chưa đóng");
+  await expect(panel.locator(".p09-execution-context > div").last()).toContainText("1");
+  const nc=panel.locator(".cmp-audit-finding-row").filter({hasText:"NC-MAU-001"});
+  const ofi=panel.locator(".cmp-audit-finding-row").filter({hasText:"OFI-MAU-001"});
+  await expect(nc.getByRole("button",{name:"Mở HĐKP"})).toBeVisible();
+  await expect(ofi.getByText(/Hạn:/)).toHaveCount(0);
+  await expect(ofi.getByRole("button",{name:"Mở HĐKP"})).toHaveCount(0);
+  await expect(panel.getByRole("button",{name:/Thêm phát hiện/})).toBeDisabled();
+  await capture(panel.locator(".p09-execution-context"),"native-f10-findings-readback",true);
+  assertClean();
+});

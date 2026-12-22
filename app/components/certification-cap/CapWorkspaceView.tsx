@@ -19,9 +19,11 @@ export function CapWorkspaceView({ data, section, versionId, editing, onSection,
   const { finding, context, allowed_actions: actions } = data;
   const { latest, selected, versions } = selectedCapVersion(finding, versionId);
   const historical = Boolean(selected && latest && selected.id !== latest.id);
+  const versionUnavailable = Boolean(versionId && !selected);
+  const versionReadOnly = historical || versionUnavailable;
   const portal = data.audience === "customer";
   const auditPath = `/certifications/${encodeURIComponent(context.case_id)}/audits/${encodeURIComponent(context.audit_id)}?section=findings`;
-  const primary = editing || historical ? null : actions.respond ? { label: latest ? t("Gửi phiên bản HĐKP mới") : t("Gửi HĐKP"), run: onRespond }
+  const primary = editing || versionReadOnly ? null : actions.respond ? { label: latest ? t("Gửi phiên bản HĐKP mới") : t("Gửi HĐKP"), run: onRespond }
     : actions.close ? { label: t("Đóng NC"), run: onClose }
       : actions.review && latest?.status === "submitted" ? { label: t("Thẩm xét CAP"), run: () => onReview(latest) } : null;
   const evidence = selected?.evidence_files ?? [];
@@ -37,7 +39,8 @@ export function CapWorkspaceView({ data, section, versionId, editing, onSection,
       <Space wrap><span>{t("Điều khoản:")}{finding.clause || t("Chưa ghi nhận")}</span><Tag color={finding.is_overdue && finding.status !== "closed" ? "red" : undefined}>{finding.status === "closed" ? t("Đã hoàn tất") : finding.is_overdue ? t("Quá hạn") : finding.due_date ? t("Hạn HĐKP") : t("Chưa cấu hình hạn")}: {date(finding.due_date)}</Tag><span>{latest ? `${t("Phiên bản hiện hành:")} ${latest.version_no}` : t("Chưa có phản hồi")}</span></Space>
     </div>
     {finding.status === "revision_required" && latest?.review_comment ? <Alert type="warning" showIcon title={t("Yêu cầu bổ sung/chỉnh sửa")} description={latest.review_comment} /> : null}
-    {!primary && !editing && !actions.upload_evidence ? <ReadOnlyState reason={t("Tài khoản hiện tại chưa có thao tác HĐKP khả dụng cho phát hiện này.")} /> : null}
+    {versionReadOnly ? <Alert className="p09-cap-version-notice" showIcon type={versionUnavailable ? "warning" : "info"} title={versionUnavailable ? t("Phiên bản không còn khả dụng") : t("Chỉ xem phiên bản lịch sử")} description={versionUnavailable ? t("Về bản hiện hành để tiếp tục xử lý.") : t("Nội dung và bằng chứng của phiên bản này được giữ nguyên.")} action={<Button size="small" onClick={() => onVersion(null)}>{t("Về bản hiện hành")}</Button>} /> : null}
+    {!versionReadOnly && !primary && !editing && !actions.upload_evidence ? <ReadOnlyState reason={t("Tài khoản hiện tại chưa có thao tác HĐKP khả dụng cho phát hiện này.")} /> : null}
     <nav className="cmp-cap-nav" aria-label={t("Nội dung HĐKP")}>{Object.entries(capSections).map(([key, label]) => <Button key={key} aria-current={section === key ? "page" : undefined} onClick={() => onSection(key as CapSection)}>{displayLabel(label)}</Button>)}</nav>
     {!(editing && section === "response") ? <section className="cmp-cap-content">
       <SectionHeader title={displayLabel(capSections[section])} />
@@ -50,9 +53,9 @@ export function CapWorkspaceView({ data, section, versionId, editing, onSection,
       ]} /> : null}
       {["response", "evidence", "versions", "review"].includes(section) ? <>
         {section === "evidence" && !portal ? <Button onClick={() => onOpenPath(`/projects/${encodeURIComponent(context.case_id)}?workspace=cap&audit_plan_id=${encodeURIComponent(context.audit_id)}&finding_id=${encodeURIComponent(finding.id)}&compatibility=legacy`)}>{t("Mở biểu mẫu và tài liệu hiện hữu")}</Button> : null}
-        <div className="cmp-cap-version"><Typography.Text strong>{historical ? t("Đang xem phiên bản lịch sử · chỉ đọc") : t("Phản hồi hiện hành")}</Typography.Text>
-          <Select aria-label={t("Phiên bản HĐKP")} value={versionId ?? latest?.id} placeholder={t("Chưa có phiên bản")} onChange={onVersion} options={versions.map((version) => ({ value: version.id, label: `${t("Phiên bản")} ${version.version_no} ${version.id === latest?.id ? t("· Hiện hành") : t("· Lịch sử")}` }))} />
-          {versionId ? <Button onClick={() => onVersion(null)}>{t("Về bản hiện hành")}</Button> : null}
+        <div className="cmp-cap-version" data-version-context={versionUnavailable ? "unavailable" : historical ? "historical" : "current"}><Typography.Text strong>{versionUnavailable ? t("Không xác định được phiên bản") : historical ? t("Đang xem phiên bản lịch sử · chỉ đọc") : t("Phản hồi hiện hành")}</Typography.Text>
+          <Select aria-label={t("Phiên bản HĐKP")} value={selected?.id} placeholder={versionUnavailable ? t("Chọn phiên bản") : t("Chưa có phiên bản")} onChange={onVersion} options={versions.map((version) => ({ value: version.id, label: `${t("Phiên bản")} ${version.version_no} ${version.id === latest?.id ? t("· Hiện hành") : t("· Lịch sử")}` }))} />
+          {versionId && !versionReadOnly ? <Button onClick={() => onVersion(null)}>{t("Về bản hiện hành")}</Button> : null}
         </div>
         {!selected ? <EmptyState title={versionId ? t("Phiên bản không còn khả dụng") : t("Chưa có phản hồi HĐKP")} /> : <>
           <DomainStatusBadge domain="capVersion" code={selected.status} />
@@ -70,7 +73,7 @@ export function CapWorkspaceView({ data, section, versionId, editing, onSection,
                 <Typography.Text strong style={{overflowWrap:"anywhere"}}>{file.original_name}</Typography.Text>
                 <Typography.Text type="secondary">{t("Phiên bản")} {file.version_no ?? "—"} · {date(file.created_at)}</Typography.Text>
               </Space><Button icon={<DownloadOutlined />} onClick={() => onDownload(file)}>{t("Tải xuống")}</Button></List.Item>} /> : <EmptyState title={t("Chưa có bằng chứng cho phiên bản này")} />}
-            {!historical && actions.upload_evidence && selected.status === "submitted" && finding.status === "response_submitted" ? <Button onClick={() => onUpload(selected)}>{t("Tải bằng chứng")}</Button> : null}
+            {!versionReadOnly && actions.upload_evidence && selected.status === "submitted" && finding.status === "response_submitted" ? <Button onClick={() => onUpload(selected)}>{t("Tải bằng chứng")}</Button> : null}
           </> : null}
           {["review", "versions"].includes(section) ? <Descriptions column={1} items={[
             { key: "submitted", label: t("Ngày gửi"), children: date(selected.submitted_at) },

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import assert from "node:assert/strict";
+import {captureVisualBaseline,expectNoHorizontalOverflow} from "../helpers/quality.mjs";
 
 test("CAP review rejects a replaced attachment and reloads without carrying the decision forward", async ({
   page: p,
@@ -132,4 +133,38 @@ test("CAP review rejects a replaced attachment and reloads without carrying the 
   await open.click();
   await expect(dlg).toContainText("Bang-chung-2.pdf");
   assert.equal(await dlg.locator("textarea").inputValue(), "");
+});
+
+
+test("P09 evidence: F10 CAP unavailable version recovery",async({page},info)=>{
+  const user={id:"qa-user",username:"qa",full_name:"Chuyên gia mẫu",roles:["AUDITOR"],permissions:["projects.read","findings.manage","documents.manage"]};
+  const writes=[];
+  const findingId="dev-finding-001",caseId="dev-case-001";
+  const version={id:"fixture-current-v2",version_no:2,status:"submitted",root_cause:"Nguyên nhân phiên bản hiện hành",correction:"Bổ sung hồ sơ mẫu",corrective_action_plan:"Xác minh hiệu lực",evidence_files:[]};
+  const data={contract_version:"1.0",audience:"internal",context:{case_id:caseId,audit_id:"dev-plan-001",plan_code:"KHĐG-MAU-2026",audit_type:"Giám sát",project_code:"HS-MAU-001",customer_name:"Công ty mẫu"},finding:{id:findingId,finding_code:"NC-MAU-001",finding_type:"minor_nc",status:"response_submitted",description:"Thiếu xác minh hiệu lực",objective_evidence:"Biên bản mẫu",clause:"10.2",due_date:"2026-12-30",corrective_actions:[version]},allowed_actions:{respond:false,review:true,close:false,upload_evidence:true}};
+  await page.addInitScript(u=>sessionStorage.setItem("ctic_cmp_session",JSON.stringify({access_token:"browser-fixture-not-a-credential",user:u})),user);
+  await page.route("http://127.0.0.1:3000/**",async route=>{
+    const req=route.request(),path=new URL(req.url()).pathname;
+    if(req.method()!=="GET"){writes.push(path);await route.fulfill({status:405,json:{message:"Read-only fixture"}});return;}
+    let json=[];
+    if(path==="/auth/me")json={user};
+    else if(path.startsWith("/notifications"))json={items:[],summary:{unread:0},unread_count:0};
+    else if(path==="/me/workspace")json={work_summary:{open:0,in_progress:0,overdue:0,due_soon:0,high_priority:0},priority_work_items:[],recent_records:[],role_kpis:[],calendar_items:[]};
+    else if(path===`/audit-findings/${findingId}/workspace`)json=data;
+    await route.fulfill({status:200,json});
+  });
+  await page.goto(`/certifications/${caseId}/findings/${findingId}?section=versions&version=missing-fixture-version`);
+  const panel=page.locator(".cmp-cap-page");
+  const notice=panel.locator(".p09-cap-version-notice");
+  await expect(notice).toBeVisible();
+  await expect(panel.locator(".cmp-cap-version")).toHaveAttribute("data-version-context","unavailable");
+  await expect(panel.getByRole("button",{name:"Thẩm xét CAP",exact:true}).and(panel.locator(".cmp-page-header button"))).toHaveCount(0);
+  const sizes=info.project.name==="desktop-1440x900"?[{width:1440,height:900},{width:1366,height:768}]:[{width:390,height:844}];
+  for(const size of sizes){await page.setViewportSize(size);await expectNoHorizontalOverflow(page);await captureVisualBaseline(page,info,"native-f10-cap-unavailable-"+size.width+"x"+size.height,{fullPage:false});}
+  await notice.getByRole("button",{name:"Về bản hiện hành",exact:true}).click();
+  await expect(panel.locator(".cmp-cap-version")).toHaveAttribute("data-version-context","current");
+  await expect(panel.getByText(version.root_cause,{exact:true})).toBeVisible();
+  await expect(panel.locator(".cmp-page-header").getByRole("button",{name:"Thẩm xét CAP",exact:true})).toBeVisible();
+  for(const size of sizes){await page.setViewportSize(size);await expectNoHorizontalOverflow(page);await captureVisualBaseline(page,info,"native-f10-cap-current-"+size.width+"x"+size.height,{fullPage:false});}
+  expect(writes).toEqual([]);
 });

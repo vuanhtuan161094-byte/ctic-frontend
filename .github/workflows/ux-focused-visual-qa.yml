@@ -7,6 +7,10 @@ on:
     paths:
       - "app/globals.css"
       - "app/components/certification-audit/**"
+      - "app/components/AuditExecutionWorkspaceModal.tsx"
+      - "app/components/certification-cap/**"
+      - "app/components/design-system/audit-execution-precision.css"
+      - "e2e/specs/cap-attachment-review.spec.mjs"
       - "app/components/CertificationProjectDetailScreen.tsx"
       - "app/components/CommercialDocumentsPanel.tsx"
       - "app/components/AuditProgramPanel.tsx"
@@ -27,7 +31,7 @@ on:
       scope:
         description: "Targeted evidence only; full browser quality remains required"
         type: choice
-        options: [all, p09-commercial, p09-navigation, p09-history, p09-programme, p09-f04-f05]
+        options: [all, p09-commercial, p09-navigation, p09-history, p09-programme, p09-f04-f05, p09-f09-f10]
         default: all
 
 permissions:
@@ -67,12 +71,13 @@ jobs:
         run: |
           args=(--workers=1 --retries=0 --reporter=list,html,json)
           case "$EVIDENCE_SCOPE" in
-            all) files=(specs/login-screen-layout.spec.mjs specs/audit-workspace-layout.spec.mjs specs/audit-team-assignment-layout.spec.mjs);;
+            all) files=(specs/login-screen-layout.spec.mjs specs/audit-workspace-layout.spec.mjs specs/audit-team-assignment-layout.spec.mjs specs/cap-attachment-review.spec.mjs);;
             p09-commercial) files=(specs/audit-team-assignment-layout.spec.mjs); args+=(--grep 'P09 evidence: contract and F18');;
             p09-navigation) files=(specs/audit-team-assignment-layout.spec.mjs); args+=(--grep 'P09 evidence: native case progress');;
             p09-history) files=(specs/audit-team-assignment-layout.spec.mjs); args+=(--grep 'P09 evidence: document history');;
             p09-programme) files=(specs/audit-team-assignment-layout.spec.mjs); args+=(--grep 'P09 evidence: F03 programme');;
             p09-f04-f05) files=(specs/audit-workspace-layout.spec.mjs specs/audit-team-assignment-layout.spec.mjs); args+=(--grep 'project team assignment|audit team section|audit plan section|P09 evidence: F04|P09 evidence: F05');;
+            p09-f09-f10) files=(specs/audit-team-assignment-layout.spec.mjs specs/cap-attachment-review.spec.mjs); args+=(--grep 'P09 evidence: F09|P09 evidence: F10|CAP review rejects a replaced attachment');;
             *) echo "Unknown evidence scope"; exit 2;;
           esac
           ./node_modules/.bin/playwright test "${files[@]}" "${args[@]}"
