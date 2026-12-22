@@ -1266,7 +1266,7 @@ export default function TechnicalReviewWorkspaceModal({
               loading={candidatesQuery.isLoading}
               options={(candidatesQuery.data ?? []).map((candidate) => ({
                 value: candidate.id,
-                label: `${candidate.full_name || candidate.username} · Đủ điều kiện · Độc lập`,
+                label: `${candidate.full_name || candidate.username} · ${candidate.eligible ? "Đủ điều kiện" : "Chưa đủ điều kiện"} · ${candidate.independent ? "Độc lập" : "Chưa xác nhận độc lập"}`,
               }))}
               optionFilterProp="label"
               placeholder="Chọn người đủ điều kiện và độc lập"

@@ -221,9 +221,9 @@ test("P09 evidence: F10 CAP response and evidence fixture",async({page},info)=>{
   await panel.getByRole("button",{name:"Gửi HĐKP",exact:true}).click();
   const form=page.locator(".cmp-cap-response");
   await expect(form).toBeVisible();
-  await form.getByRole("textbox",{name:"Nguyên nhân gốc rễ",exact:true}).fill("Nguyên nhân cập nhật fixture");
-  await form.getByRole("textbox",{name:"Hành động sửa chữa tức thời",exact:true}).fill("Sửa chữa cập nhật fixture");
-  await form.getByRole("textbox",{name:"Kế hoạch hành động khắc phục",exact:true}).fill("Xác minh cập nhật fixture");
+  await form.getByRole("textbox",{name:/Nguyên nhân gốc rễ$/}).fill("Nguyên nhân cập nhật fixture");
+  await form.getByRole("textbox",{name:/Hành động sửa chữa tức thời$/}).fill("Sửa chữa cập nhật fixture");
+  await form.getByRole("textbox",{name:/Kế hoạch hành động khắc phục$/}).fill("Xác minh cập nhật fixture");
   await form.getByRole("button",{name:"Lưu và gửi phản hồi",exact:true}).click();
   await expect.poll(()=>mutations.length).toBe(1);
   expect(mutations[0]).toMatchObject({kind:"respond",payload:{root_cause:"Nguyên nhân cập nhật fixture",correction:"Sửa chữa cập nhật fixture",corrective_action_plan:"Xác minh cập nhật fixture"}});

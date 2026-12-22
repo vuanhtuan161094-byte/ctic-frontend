@@ -773,6 +773,10 @@ export default function AuditExecutionWorkspaceModal({
     onError: (error) => message.error(getErrorMessage(error)),
   });
 
+  useEffect(() => {
+    if (completionDraft) completeForm.setFieldsValue(completionDraft);
+  }, [completionDraft, completeForm]);
+
   const openCompletion = () => {
     if (!appointment?.members?.length || !selectedReport) return;
     const reportStart = dayjs(selectedReport.audit_start_date ?? plan?.planned_start_date);
@@ -1503,21 +1507,20 @@ export default function AuditExecutionWorkspaceModal({
         </Form>
       </Modal>
 
-      {completionDraft ? <Modal
+      <Modal
+        forceRender
         cancelText="Hủy"
         maskClosable={false}
         okButtonProps={{ loading: completeMutation.isPending }}
         okText="Hoàn thành cuộc đánh giá"
         onCancel={() => setCompletionDraft(null)}
         onOk={() => completeForm.submit()}
-        open
+        open={Boolean(completionDraft)}
         title="Xác nhận ngày công thực tế"
         width={860}
       >
         <Form<CompleteFormValues>
           form={completeForm}
-          initialValues={completionDraft}
-          clearOnDestroy
           layout="vertical"
           onFinish={(values) => completeMutation.mutate(values)}
         >
@@ -1559,7 +1562,7 @@ export default function AuditExecutionWorkspaceModal({
             <Input.TextArea rows={3} />
           </Form.Item>
         </Form>
-      </Modal> : null}
+      </Modal>
     </>
   );
 }

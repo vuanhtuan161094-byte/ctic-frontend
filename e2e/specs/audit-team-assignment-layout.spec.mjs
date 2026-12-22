@@ -679,7 +679,12 @@ test("P09 evidence: F09 complete audit fixture",async({page},info)=>{
   await page.getByRole("button",{name:/Xác nhận ngày công và hoàn thành/}).click();
   const dialog=page.getByRole("dialog").filter({hasText:"Xác nhận ngày công thực tế"});
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("spinbutton")).toHaveCount(3);
+  const mandays=dialog.getByRole("spinbutton");
+  await expect(mandays).toHaveCount(3);
+  for(const [index,value] of ["4","3","0"].entries())await expect(mandays.nth(index)).toHaveValue(value);
+  const starts=dialog.getByPlaceholder("Ngày bắt đầu",{exact:true});
+  await expect(starts).toHaveCount(3);
+  for(const field of await starts.all())await expect(field).not.toHaveValue("");
   await dialog.getByRole("button",{name:"Hoàn thành cuộc đánh giá",exact:true}).click();
   await expect.poll(()=>mutations.length).toBe(1);
   expect(mutations[0].payload.member_actuals.map(m=>m.actual_mandays)).toEqual([4,3,0]);
