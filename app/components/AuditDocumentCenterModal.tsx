@@ -194,7 +194,7 @@ export default function AuditDocumentCenterModal({
   const [form] = Form.useForm<DocumentDataFormValues>();
   const savedSnapshot = useRef<{planId:string; payload:string; token:string} | null>(null);
   const [dirty,setDirty] = useState(false);
-  useEffect(()=>{savedSnapshot.current=null;setDirty(false);},[planId,open]);
+  useEffect(()=>{savedSnapshot.current=null;let active=true;queueMicrotask(()=>{if(active)setDirty(false);});return()=>{active=false;};},[planId,open]);
 
   const previewQuery = useQuery<AuditDocumentPreview>({
     queryKey: ["audit-documents", planId],

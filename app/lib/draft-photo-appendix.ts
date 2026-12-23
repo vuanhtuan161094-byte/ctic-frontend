@@ -1,6 +1,6 @@
 import { zipSync, strToU8 } from "fflate";
 export interface DraftPhoto { file:File; blob:Blob; sha:string; width:number; height:number; caption:string; }
-const esc=(s:string)=>s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&apos;").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,"");
+const esc=(s:string)=>Array.from(s).filter(ch=>{const n=ch.charCodeAt(0);return n>=32||n===9||n===10||n===13;}).join("").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&apos;");
 export function downloadLocalBytes(bytes:Uint8Array,name:string,type:string){
   const url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type}));const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
