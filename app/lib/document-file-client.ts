@@ -1,4 +1,5 @@
 import { api } from "./api";
+import { zipSync } from "fflate";
 
 export interface DocumentFileLike {
   original_name?: string | null;
@@ -179,4 +180,21 @@ export function documentRequestFromFile(
     filename: file.original_name,
     mimeType: file.mime_type,
   };
+}
+
+/** Download both already-registered documents as one ZIP; no regeneration. */
+export async function downloadDocumentPair(files: { original_name: string; download_url: string }[], filename: string) {
+  if (files.length !== 2 || !files.some(f=>extensionOf(f.original_name)==="docx") || !files.some(f=>extensionOf(f.original_name)==="pdf")) throw new Error("Thiếu cặp Word/PDF đã sinh.");
+  const entries: Record<string, Uint8Array> = {};
+  let total = 0;
+  for (const file of files) {
+    const { blob } = await fetchDocumentBlob({url:file.download_url, filename:file.original_name});
+    total += blob.size;
+    if(total>40*1024*1024) throw new Error("Cặp tài liệu vượt giới hạn tải ZIP. Tải từng tệp từ lịch sử.");
+    entries[file.original_name.replace(/[\\/:*?"<>|]/g,"_")] = new Uint8Array(await blob.arrayBuffer());
+  }
+  const bytes = zipSync(entries,{level:0});
+  const objectUrl = URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:"application/zip"}));
+  const anchor = document.createElement("a"); anchor.href=objectUrl; anchor.download=filename;
+  document.body.appendChild(anchor);anchor.click();anchor.remove();scheduleRevoke(objectUrl,2000);
 }

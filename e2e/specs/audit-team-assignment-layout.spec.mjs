@@ -434,7 +434,7 @@ test("P09 evidence: F03 programme", async ({page}, info) => {
 
 
 // Independent native readbacks: synthetic API data, not a DEV route or approval.
-async function installP09AuditFixture(page,info,allowF05Writes=false){
+async function installP09AuditFixture(page,info,allowF05Writes=false,paired=false){
   const harness=await installP09CommercialFixture(page,info);
   const { DEV_CERTIFICATION_AUDIT_CASE_WORKSPACE: base, DEV_AUDIT_EXECUTION_WORKSPACE: execution, DEV_AUDIT_DOCUMENTS: documents }=await import("../../app/components/certification-audit/dev-certification-audit-fixture.ts");
   const planId=execution.plan.id;
@@ -463,11 +463,17 @@ async function installP09AuditFixture(page,info,allowF05Writes=false){
     const req=route.request(),url=new URL(req.url()),value=records.get(url.pathname);
     if(allowF05Writes && req.method()==="PATCH" && url.pathname===`/audit-documents/plan/${planId}/data`){
       const payload=req.postDataJSON();mutations.push({kind:"save",payload});
-      preview={...preview,supplemental_data:{...preview.supplemental_data,...payload}};records.set(`/audit-documents/plan/${planId}`,preview);
+      preview={...preview,supplemental_data:{...preview.supplemental_data,...payload},documents:preview.documents.map(d=>paired?{...d,snapshot_sha256:"a".repeat(64)}:d)};records.set(`/audit-documents/plan/${planId}`,preview);
       await route.fulfill({status:200,json:preview});return;
     }
     if(allowF05Writes && req.method()==="POST" && url.pathname===`/audit-documents/plan/${planId}/generate`){
       const format=url.searchParams.get("format"),documentType=url.searchParams.get("documentType");mutations.push({kind:"generate",format,documentType});
+      if(paired && format==="both"){
+        expect(url.searchParams.get("expectedSnapshot")).toBe("a".repeat(64));
+        const documents=["docx","pdf"].map(f=>({id:"fixture-f05-"+f,original_name:"F05_TEST_ONLY."+f,file_kind:"generated_"+f,version_no:3,is_current:true,download_url:`/fixture-f05-download/${f}`}));
+        preview={...preview,documents:preview.documents.map(d=>({...d,history:[...documents,...d.history]}))};records.set(`/audit-documents/plan/${planId}`,preview);
+        await route.fulfill({status:200,json:{format,document_type:documentType,form_code:"F.05",label:"Fixture only",missing_fields:[],document:documents[0],documents}});return;
+      }
       const file={id:"fixture-f05-"+format,original_name:"F05_TEST_ONLY."+format,file_kind:format==="pdf"?"generated_pdf":"generated_docx",version_no:3,is_current:true,created_at:"2026-12-22T01:00:00Z",download_url:`/fixture-f05-download/${format}`};
       preview={...preview,documents:preview.documents.map(d=>({...d,history:[file,...d.history.map(h=>({...h,is_current:false}))]}))};records.set(`/audit-documents/plan/${planId}`,preview);
       await route.fulfill({status:200,json:{format,document_type:documentType,form_code:"F.05",label:"Fixture only",missing_fields:[],document:file}});return;
@@ -700,4 +706,42 @@ test("P09 evidence: F09 complete audit fixture",async({page},info)=>{
   await expect(page.getByText("Cuộc đánh giá đã hoàn thành",{exact:true}).last()).toBeVisible();
   await capture(page.getByText("Cuộc đánh giá đã hoàn thành",{exact:true}).last(),"native-f09-completed-fixture");
   assertClean();
+});
+
+
+test("P09 evidence: F05 PP02 saved snapshot and paired export",async({page},info)=>{
+  const {capture,assertClean,planId,mutations,auditNote}=await installP09AuditFixture(page,info,true,true);
+  await page.goto(`/certifications/${projectId}/audits/${planId}?section=plan`);
+  await page.locator(".p09-f05-readback").getByRole("button",{name:"Mở workspace kế hoạch tương thích",exact:true}).click();
+  const editor=page.locator(".p09-f05-editor");
+  await editor.locator(".p09-f05-schedule-row").first().getByRole("textbox",{name:/Nội dung$/}).fill("Lịch trình pilot");
+  await editor.getByRole("button",{name:"Lưu dữ liệu",exact:true}).click();
+  await expect.poll(()=>mutations.length).toBe(1);
+  const both=editor.getByRole("button",{name:"Xuất Word + PDF (ZIP)",exact:true});
+  await expect(both).toBeEnabled();
+  await capture(editor,"native-f05-paired-export",true);
+  const download=page.waitForEvent("download");
+  await both.click();
+  expect((await download).suggestedFilename()).toBe("F05-Word-PDF.zip");
+  expect(mutations.map(m=>m.kind)).toEqual(["save","generate"]);
+  expect(mutations[0].payload.audit_note_rows).toEqual([auditNote]);
+  expect(mutations[1]).toMatchObject({format:"both",documentType:"audit_plan_f05"});
+  await assertClean();
+});
+
+test("P09 evidence: F09 PP03 local image draft",async({page},info)=>{
+  const {capture,assertClean,planId,mutations}=await installP09ExecutionReadback(page,info,"submit");
+  await page.goto(`/certifications/${projectId}/audits/${planId}?section=execution&view=report`);
+  const panel=page.locator(".p09-execution-report");
+  await panel.getByRole("button",{name:"Mở công cụ ảnh"}).click();
+  const png=await page.evaluate(async()=>{const c=document.createElement("canvas");c.width=2400;c.height=1600;const x=c.getContext("2d");x.fillStyle="#e2eced";x.fillRect(0,0,c.width,c.height);x.fillStyle="#112f40";x.font="100px sans-serif";x.fillText("FIXTURE ONLY",100,220);const b=await new Promise(resolve=>c.toBlob(resolve,"image/png"));return Array.from(new Uint8Array(await b.arrayBuffer()));});
+  await panel.getByLabel("Chọn ảnh phụ lục").setInputFiles({name:"TEST-ONLY.png",mimeType:"image/png",buffer:Buffer.from(png)});
+  await expect(panel.getByLabel("Chú thích TEST-ONLY.png")).toBeVisible({timeout:20000});
+  await panel.getByLabel("Chú thích TEST-ONLY.png").fill("Bằng chứng mẫu — chưa phê duyệt");
+  await capture(panel.getByText("Phụ lục ảnh — bản nháp cục bộ",{exact:true}),"native-f09-photo-draft",true);
+  const download=page.waitForEvent("download");
+  await panel.getByRole("button",{name:"Tải phụ lục Word nháp"}).click();
+  expect((await download).suggestedFilename()).toBe("F09-Phu-luc-anh-CHUA-PHE-DUYET.docx");
+  expect(mutations).toHaveLength(0);
+  await assertClean();
 });

@@ -44,7 +44,8 @@ import dayjs from "dayjs";
 import { useEffect, useMemo, useState } from "react";
 
 import { api, getErrorMessage } from "../lib/api";
-import { downloadDocumentFile } from "../lib/document-file-client";
+import { downloadDocumentFile, downloadDocumentPair } from "../lib/document-file-client";
+import { ReportPhotoDraftPanel } from "./ReportPhotoDraftPanel";
 import "./design-system/audit-execution-precision.css";
 
 const { Text, Title } = Typography;
@@ -190,7 +191,8 @@ interface ReportDocumentPreview {
 }
 
 interface GenerateReportDocumentResponse {
-  format: "docx" | "pdf";
+  format: "docx" | "pdf" | "both";
+  documents?: GeneratedDocumentFile[];
   preview: ReportDocumentPreview;
   document: GeneratedDocumentFile;
 }
@@ -693,7 +695,7 @@ export default function AuditExecutionWorkspaceModal({
   });
 
   const generateDocumentMutation = useMutation({
-    mutationFn: async (format: "docx" | "pdf") => {
+    mutationFn: async (format: "docx" | "pdf" | "both") => {
       if (!selectedReport) throw new Error("Chưa có báo cáo đánh giá");
       await saveCurrentDraftBeforeDocument();
       return (
@@ -705,10 +707,12 @@ export default function AuditExecutionWorkspaceModal({
       ).data;
     },
     onSuccess: async (result) => {
-      message.success(result.format === "pdf" ? "Đã sinh báo cáo PDF." : "Đã sinh báo cáo Word.");
+      message.success(result.format === "both" ? "Đã sinh cặp báo cáo Word/PDF." : result.format === "pdf" ? "Đã sinh báo cáo PDF." : "Đã sinh báo cáo Word.");
       await generatedDocumentsQuery.refetch();
       await refreshWorkspace();
-      await downloadGeneratedDocument(result.document);
+      if(result.format==="both"){
+        try{await downloadDocumentPair(result.documents??[],"F09-Word-PDF.zip");}catch(error){message.error(getErrorMessage(error));}
+      }else await downloadGeneratedDocument(result.document);
     },
     onError: (error) => message.error(getErrorMessage(error)),
   });
@@ -944,13 +948,14 @@ export default function AuditExecutionWorkspaceModal({
                 <Space wrap>
                   <Button
                     icon={<EyeOutlined />}
+                    disabled={saveReportMutation.isPending || generateDocumentMutation.isPending || previewDocumentMutation.isPending}
                     loading={previewDocumentMutation.isPending}
                     onClick={() => previewDocumentMutation.mutate()}
                   >
                     Xem trước
                   </Button>
                   <Button
-                    disabled={!canExecute}
+                    disabled={!canExecute || saveReportMutation.isPending || previewDocumentMutation.isPending || generateDocumentMutation.isPending}
                     icon={<FileWordOutlined />}
                     loading={generateDocumentMutation.isPending && generateDocumentMutation.variables === "docx"}
                     onClick={() => generateDocumentMutation.mutate("docx")}
@@ -958,13 +963,14 @@ export default function AuditExecutionWorkspaceModal({
                     Xuất Word
                   </Button>
                   <Button
-                    disabled={!canExecute}
+                    disabled={!canExecute || saveReportMutation.isPending || previewDocumentMutation.isPending || generateDocumentMutation.isPending}
                     icon={<FilePdfOutlined />}
                     loading={generateDocumentMutation.isPending && generateDocumentMutation.variables === "pdf"}
                     onClick={() => generateDocumentMutation.mutate("pdf")}
                   >
                     Xuất PDF
                   </Button>
+                  <Button disabled={!canExecute || saveReportMutation.isPending || previewDocumentMutation.isPending || generateDocumentMutation.isPending} loading={generateDocumentMutation.isPending && generateDocumentMutation.variables==="both"} onClick={()=>generateDocumentMutation.mutate("both")}>Xuất Word + PDF (ZIP)</Button>
                   {canExecute && normalize(plan.status) === "in_progress" && !reportLocked ? (
                     <Button icon={<FileAddOutlined />} loading={createReportMutation.isPending} onClick={() => createReportMutation.mutate()}>
                       Tạo phiên bản mới
@@ -984,7 +990,7 @@ export default function AuditExecutionWorkspaceModal({
                 type="info"
               />
 
-              <Form<ReportFormValues> form={reportForm} layout="vertical">
+              <Form<ReportFormValues> disabled={saveReportMutation.isPending || generateDocumentMutation.isPending || previewDocumentMutation.isPending} form={reportForm} layout="vertical">
                 <Card title="Thông tin chung" size="small">
                   <Descriptions column={2} size="small">
                     <Descriptions.Item label="Khách hàng">{plan.certification_projects?.certification_applications?.customers?.company_name || "—"}</Descriptions.Item>
@@ -1198,6 +1204,7 @@ export default function AuditExecutionWorkspaceModal({
                 ) : null}
               </Form>
 
+              {canEditReport ? <ReportPhotoDraftPanel key={selectedReport.id} reportCode={selectedReport.report_code ?? selectedReport.id}/> : null}
               <Card title="Tài liệu báo cáo đã sinh" size="small">
                 {generatedDocumentsQuery.isLoading ? (
                   <Skeleton active paragraph={{ rows: 2 }} />

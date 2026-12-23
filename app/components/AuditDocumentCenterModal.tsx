@@ -36,10 +36,10 @@ import {
 } from "antd";
 import type { Dayjs } from "dayjs";
 import dayjs from "dayjs";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { api, getErrorMessage } from "../lib/api";
-import { downloadDocumentFile } from "../lib/document-file-client";
+import { downloadDocumentFile, downloadDocumentPair } from "../lib/document-file-client";
 import "./design-system/audit-planning-precision.css";
 
 const { Text, Title } = Typography;
@@ -117,6 +117,7 @@ export interface AuditDocumentCard {
   card_key?: string;
   missing_fields: string[];
   can_generate: boolean;
+  snapshot_sha256?: string | null;
   history: GeneratedDocumentFile[];
 }
 
@@ -157,7 +158,8 @@ interface DocumentDataFormValues {
 }
 
 interface GenerateResponse {
-  format: "docx" | "pdf";
+  format: "docx" | "pdf" | "both";
+  documents?: GeneratedDocumentFile[];
   document_type: string;
   form_code: string;
   label: string;
@@ -190,6 +192,9 @@ export default function AuditDocumentCenterModal({
 }: AuditDocumentCenterModalProps) {
   const { message } = App.useApp();
   const [form] = Form.useForm<DocumentDataFormValues>();
+  const savedSnapshot = useRef<{planId:string; payload:string; token:string} | null>(null);
+  const [dirty,setDirty] = useState(false);
+  useEffect(()=>{savedSnapshot.current=null;setDirty(false);},[planId,open]);
 
   const previewQuery = useQuery<AuditDocumentPreview>({
     queryKey: ["audit-documents", planId],
@@ -217,9 +222,7 @@ export default function AuditDocumentCenterModal({
     });
   }, [form, open, previewQuery.data]);
 
-  const saveMutation = useMutation({
-    mutationFn: async (values: DocumentDataFormValues) => {
-      if (!planId) throw new Error("Chưa chọn kế hoạch đánh giá");
+  const buildSavePayload = (values: DocumentDataFormValues) => {
       const supplemental = previewQuery.data?.supplemental_data;
       const scheduleRows = values.schedule_rows ?? supplemental?.schedule_rows ?? [];
       const attendanceRows = values.attendance_rows ?? supplemental?.attendance_rows ?? [];
@@ -227,8 +230,7 @@ export default function AuditDocumentCenterModal({
       const auditNotes = focus?.documentType === "audit_plan_f05" ? supplemental?.audit_note_rows ?? [] : values.audit_note_rows ?? supplemental?.audit_note_rows ?? [];
       const openingDate = values.opening_date ?? dayjs(supplemental?.opening_date);
       const closingDate = values.closing_date ?? dayjs(supplemental?.closing_date);
-      return (
-        await api.patch<AuditDocumentPreview>(`/audit-documents/plan/${planId}/data`, {
+      return {
           audit_language: values.audit_language.trim(),
           issue_date: values.issue_date.format("YYYY-MM-DD"),
           schedule_rows: scheduleRows.map((row) => ({
@@ -266,10 +268,19 @@ export default function AuditDocumentCenterModal({
               description: row.is_section ? "" : row.description.trim(),
             })),
           })),
-        })
-      ).data;
+        };
+  };
+  const saveMutation = useMutation({
+    mutationFn: async (values:DocumentDataFormValues) => {
+      if(!planId)throw new Error("Chưa chọn kế hoạch đánh giá");
+      const payload=buildSavePayload(values);
+      const result=(await api.patch<AuditDocumentPreview>(`/audit-documents/plan/${planId}/data`,payload)).data;
+      const token=result.documents.find(d=>d.document_type==="audit_plan_f05")?.snapshot_sha256;
+      savedSnapshot.current=token?{planId,payload:JSON.stringify(payload),token}:null;
+      return result;
     },
     onSuccess: async () => {
+      setDirty(false);
       message.success("Đã lưu dữ liệu biểu mẫu.");
       await previewQuery.refetch();
       await onChanged?.();
@@ -297,14 +308,25 @@ export default function AuditDocumentCenterModal({
       findingId,
     }: {
       documentType: AuditDocumentCard["document_type"];
-      format: "docx" | "pdf";
+      format: "docx" | "pdf" | "both";
       memberId?: string | null;
       programKey?: string | null;
       findingId?: string | null;
     }) => {
       if (!planId) throw new Error("Chưa chọn kế hoạch đánh giá");
       const values = await form.validateFields();
-      await saveMutation.mutateAsync(values);
+      const prior=savedSnapshot.current;
+      const f05=documentType==="audit_plan_f05";
+      const same=f05 && prior?.planId===planId && prior.payload===JSON.stringify(buildSavePayload(values));
+      let expectedSnapshot:string | undefined;
+      if(same && prior){
+        const current=previewQuery.data?.documents.find(d=>d.document_type==="audit_plan_f05")?.snapshot_sha256;
+        if(current!==prior.token)throw new Error("Nguồn F.05 đã thay đổi. Kiểm tra lại trước khi xuất.");
+        expectedSnapshot=prior.token;
+      }else{
+        const saved=await saveMutation.mutateAsync(values);
+        if(f05)expectedSnapshot=saved.documents.find(d=>d.document_type==="audit_plan_f05")?.snapshot_sha256??undefined;
+      }
       return (
         await api.post<GenerateResponse>(
           `/audit-documents/plan/${planId}/generate`,
@@ -313,6 +335,7 @@ export default function AuditDocumentCenterModal({
             params: {
               documentType,
               format,
+              ...(expectedSnapshot ? { expectedSnapshot } : {}),
               ...(memberId ? { memberId } : {}),
               ...(programKey ? { programKey } : {}),
               ...(findingId ? { findingId } : {}),
@@ -323,10 +346,12 @@ export default function AuditDocumentCenterModal({
       ).data;
     },
     onSuccess: async (result) => {
-      message.success(`Đã sinh ${result.form_code} ${result.format === "pdf" ? "PDF" : "Word"}.`);
+      message.success(`Đã sinh ${result.form_code} ${result.format === "both" ? "Word/PDF" : result.format === "pdf" ? "PDF" : "Word"}.`);
       await previewQuery.refetch();
       await onChanged?.();
-      await downloadDocument(result.document);
+      if(result.format==="both"){
+        try{await downloadDocumentPair(result.documents??[],"F05-Word-PDF.zip");}catch(error){message.error(getErrorMessage(error));}
+      }else await downloadDocument(result.document);
     },
     onError: (error) => message.error(getErrorMessage(error)),
   });
@@ -366,7 +391,7 @@ export default function AuditDocumentCenterModal({
       className={isF05 ? "p09-f05-editor" : undefined}
       centered={isF05}
       destroyOnHidden
-      footer={isF05 ? <Space wrap><Button onClick={onClose}>Đóng</Button>{previewQuery.data && !previewQuery.isError ? <Button aria-label="Lưu dữ liệu" disabled={readOnly} icon={<SaveOutlined />} loading={saveMutation.isPending} onClick={() => form.submit()} type="primary">Lưu dữ liệu</Button> : null}</Space> : null}
+      footer={isF05 ? <Space wrap><Button onClick={onClose}>Đóng</Button>{previewQuery.data && !previewQuery.isError ? <Button aria-label="Lưu dữ liệu" disabled={readOnly || generateMutation.isPending} icon={<SaveOutlined />} loading={saveMutation.isPending} onClick={() => form.submit()} type="primary">Lưu dữ liệu</Button> : null}</Space> : null}
       maskClosable={false}
       onCancel={onClose}
       open={open}
@@ -412,8 +437,10 @@ export default function AuditDocumentCenterModal({
             size="small"
             title={focus ? `Dữ liệu biểu mẫu - ${workspaceTitle}` : "Dữ liệu bổ sung cho F.05, F.06 và F.07"}
           >
+            {isF05 ? <Text type="secondary" aria-live="polite">{dirty ? "Có thay đổi chưa lưu" : "Không có chỉnh sửa mới trên biểu mẫu"}</Text> : null}
             <Form<DocumentDataFormValues>
-              disabled={readOnly}
+              disabled={readOnly || saveMutation.isPending || generateMutation.isPending}
+              onValuesChange={()=>setDirty(true)}
               form={form}
               layout="vertical"
               onFinish={(values) => { if (!readOnly) saveMutation.mutate(values); }}
@@ -818,7 +845,7 @@ export default function AuditDocumentCenterModal({
 
                     <Space wrap>
                       <Button
-                        disabled={readOnly || !document.can_generate}
+                        disabled={readOnly || !document.can_generate || saveMutation.isPending || generateMutation.isPending}
                         icon={<FileWordOutlined />}
                         loading={isGenerating(document.document_type, "docx", document.member_id, document.program_key, document.finding_id)}
                         onClick={() => generateMutation.mutate({ documentType: document.document_type, format: "docx", memberId: document.member_id, programKey: document.program_key, findingId: document.finding_id })}
@@ -827,13 +854,14 @@ export default function AuditDocumentCenterModal({
                         Xuất Word
                       </Button>
                       <Button
-                        disabled={readOnly || !document.can_generate}
+                        disabled={readOnly || !document.can_generate || saveMutation.isPending || generateMutation.isPending}
                         icon={<FilePdfOutlined />}
                         loading={isGenerating(document.document_type, "pdf", document.member_id, document.program_key, document.finding_id)}
                         onClick={() => generateMutation.mutate({ documentType: document.document_type, format: "pdf", memberId: document.member_id, programKey: document.program_key, findingId: document.finding_id })}
                       >
                         Xuất PDF
                       </Button>
+                      {document.document_type==="audit_plan_f05" ? <Button disabled={readOnly || !document.can_generate || saveMutation.isPending || generateMutation.isPending} loading={isGenerating(document.document_type,"both")} onClick={()=>generateMutation.mutate({documentType:document.document_type,format:"both"})}>Xuất Word + PDF (ZIP)</Button> : null}
                     </Space>
 
                     <div>
