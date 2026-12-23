@@ -34,6 +34,7 @@ import dayjs, { type Dayjs } from "dayjs";
 import { useMemo, useState } from "react";
 
 import { api, getErrorMessage } from "../lib/api";
+import "./design-system/commercial-programme-precision.css";
 
 const { Text } = Typography;
 
@@ -143,6 +144,9 @@ interface AuditProgramPanelProps {
   application?: ApplicationScheduleSource | null;
   auditPlans?: AuditPlanReference[];
   roles: string[];
+  allowManage?: boolean;
+  canReadMandays?: boolean;
+  canReadTeams?: boolean;
   onChanged?: () => void | Promise<void>;
   onOpenTeamAssignment?: (projectId: string) => void;
   onOpenAuditPlan?: (planId: string) => void;
@@ -345,6 +349,9 @@ export default function AuditProgramPanel({
   application,
   auditPlans = [],
   roles,
+  allowManage = true,
+  canReadMandays = true,
+  canReadTeams = true,
   onChanged,
   onOpenTeamAssignment,
   onOpenAuditPlan,
@@ -364,7 +371,7 @@ export default function AuditProgramPanel({
   const [qmrApproverId, setQmrApproverId] = useState<string | undefined>();
   const [qmrReviewComment, setQmrReviewComment] = useState("");
   const [qmrBusy, setQmrBusy] = useState(false);
-  const canManage = roles.some((role) => manageRoles.has(normalize(role)));
+  const canManage = allowManage && roles.some((role) => manageRoles.has(normalize(role)));
 
   const programsQuery = useQuery({
     queryKey: ["audit-programs", "project", projectId],
@@ -376,6 +383,7 @@ export default function AuditProgramPanel({
 
   const mandayQuery = useQuery({
     queryKey: ["manday-calculations", "project", projectId],
+    enabled: canReadMandays,
     queryFn: async () => {
       const response = await api.get<MandayCalculation[]>(`/manday-calculations/project/${projectId}`);
       return response.data;
@@ -384,6 +392,7 @@ export default function AuditProgramPanel({
 
   const teamAppointmentQuery = useQuery({
     queryKey: ["audit-team-appointment", "project", projectId],
+    enabled: canReadTeams,
     queryFn: async () => {
       try {
         const response = await api.get<ProjectTeamAppointment>(
@@ -454,7 +463,7 @@ export default function AuditProgramPanel({
     staleTime: 60_000,
   });
   const currentQmrStatus = qmrExceptionQuery.data;
-  const qmrAdmin = roles.some((role) => normalize(role) === "admin");
+  const qmrAdmin = canManage && roles.some((role) => normalize(role) === "admin");
   const openQmrDialog = (event: AuditProgramEvent) => {
     setQmrEvent(event);
     const original = dayjs(event.planned_start_date);
@@ -897,12 +906,15 @@ export default function AuditProgramPanel({
       render: (value: string) => <strong>{eventLabel(value)}</strong>,
     },
     {
-      title: "Tháng dự kiến",
+      title: "Thời gian dự kiến",
       key: "planned_month",
       render: (_, record) => (
         <Space direction="vertical" size={0}>
-          <strong>{formatPlannedMonth(record)}</strong>
-          <Text type="secondary">Chưa khóa ngày cụ thể</Text>
+          <strong>{record.form_data?.planning_precision === "DATE" && record.planned_start_date
+            ? dayjs(record.planned_start_date).format("DD/MM/YYYY")
+              + (record.planned_end_date && record.planned_end_date !== record.planned_start_date ? " – " + dayjs(record.planned_end_date).format("DD/MM/YYYY") : "")
+            : formatPlannedMonth(record)}</strong>
+          <Text type="secondary">{record.form_data?.planning_precision === "DATE" ? "Ngày dự kiến trong chương trình" : record.form_data?.planning_precision === "MONTH" ? "Dự kiến theo tháng" : "Chưa ghi nhận độ chính xác lịch"}</Text>
         </Space>
       ),
     },
@@ -911,7 +923,7 @@ export default function AuditProgramPanel({
       dataIndex: "planned_mandays",
       key: "planned_mandays",
       width: 120,
-      render: (value) => <strong>{numberValue(value).toFixed(1)} MD</strong>,
+      render: (value) => <strong>{value == null || value === "" ? "Chưa ghi nhận" : `${numberValue(value).toFixed(1)} MD`}</strong>,
     },
     {
       title: "Trạng thái",
@@ -936,7 +948,7 @@ export default function AuditProgramPanel({
       },
     },
     {
-      title: "",
+      title: "Thao tác",
       key: "action",
       width: 220,
       align: "right",
@@ -993,6 +1005,7 @@ export default function AuditProgramPanel({
   return (
     <>
       <Card
+        className="p09-programme-ledger"
         extra={canManage ? (
           <Space wrap>
             <Button
@@ -1004,13 +1017,14 @@ export default function AuditProgramPanel({
               }
               onClick={() => void Promise.all([
                 programsQuery.refetch(),
-                mandayQuery.refetch(),
-                teamAppointmentQuery.refetch(),
+                ...(canReadMandays ? [mandayQuery.refetch()] : []),
+                ...(canReadTeams ? [teamAppointmentQuery.refetch()] : []),
               ])}
             >
               Làm mới
             </Button>
             <Button
+              aria-label={activeProgram ? "Sửa chương trình" : "Tạo chương trình 3 năm"}
               disabled={!projectAppointmentIssued}
               icon={activeProgram ? <EditOutlined /> : <FileAddOutlined />}
               onClick={openEditor}
@@ -1029,6 +1043,7 @@ export default function AuditProgramPanel({
                 title="Ban hành chương trình đánh giá?"
               >
                 <Button
+                  aria-label="Ban hành"
                   disabled={!projectAppointmentIssued}
                   icon={<SendOutlined />}
                   loading={issuing}
@@ -1051,7 +1066,7 @@ export default function AuditProgramPanel({
           />
         ) : null}
 
-        {teamAppointmentQuery.isError ? (
+        {!canReadTeams ? <Alert showIcon type="info" message="Không có quyền đọc chỉ định đoàn" /> : teamAppointmentQuery.isError ? (
           <Alert
             action={<Button onClick={() => void teamAppointmentQuery.refetch()}>Thử lại</Button>}
             description={getErrorMessage(teamAppointmentQuery.error)}
@@ -1089,7 +1104,7 @@ export default function AuditProgramPanel({
           />
         )}
 
-        {!latestCalculation ? (
+        {!canReadMandays ? <Alert showIcon type="info" message="Không có quyền đọc bản tính ngày công" /> : mandayQuery.isError ? <Alert showIcon type="error" message="Không tải được bản tính ngày công" action={<Button size="small" onClick={() => void mandayQuery.refetch()}>Thử lại</Button>} /> : !latestCalculation ? (
           <Alert
             action={canManage ? (
               <Button
@@ -1124,7 +1139,7 @@ export default function AuditProgramPanel({
         </Card>
 
         {latestCalculation && cycleSummary ? (
-          <Descriptions bordered column={{ xs: 1, sm: 2, lg: 4 }} size="small" style={{ marginBottom: 16 }}>
+          <Descriptions className="p09-programme-basis" bordered column={{ xs: 1, sm: 2, lg: 4 }} size="small" style={{ marginBottom: 16 }}>
             <Descriptions.Item label="Bản tính sử dụng">
               {latestCalculation.calculation_code ?? `Phiên bản ${latestCalculation.version_no ?? 1}`}
               {normalize(latestCalculation.status) === "approved" ? <Tag color="green" style={{ marginLeft: 8 }}>Đã duyệt</Tag> : <Tag color="orange" style={{ marginLeft: 8 }}>Mới nhất</Tag>}
@@ -1149,7 +1164,7 @@ export default function AuditProgramPanel({
         {activeProgram ? (
           <>
             <Space align="center" style={{ marginBottom: 12 }} wrap>
-              <Text strong>{activeProgram.program_code}</Text>
+              <Text className="p09-programme-code" strong>{activeProgram.program_code}</Text>
               <Tag>Năm {activeProgram.program_year}</Tag>
               <Tag>Phiên bản {activeProgram.version_no}</Tag>
               {statusTag(activeProgram.status)}
@@ -1159,7 +1174,8 @@ export default function AuditProgramPanel({
               dataSource={[...activeProgram.events].sort((left, right) => left.sequence_no - right.sequence_no)}
               pagination={false}
               rowKey="id"
-              size="middle"
+              size="small"
+              scroll={{ x: 720 }}
             />
             {canManage && activeProgram.events.some((event) => normalize(event.event_type) === "surveillance1") ? (
               <Alert

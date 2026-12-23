@@ -31,7 +31,7 @@ test("configuration keeps canonical and legacy-compatible routes", () => {
 test("configuration navigation is grouped by business purpose without duplicate taxonomy destinations", () => {
   assert.match(shell, /Cấu hình chứng nhận/);
   assert.match(shell, /Dữ liệu phân loại/);
-  assert.match(shell, /label: "Phân loại ngành"/);
+  assert.match(shell, /label: t\("Phân loại ngành"\)/);
   assert.doesNotMatch(shell, /label: "Quy đổi phân loại"/);
   assert.match(shell, /canManageConfiguration = hasPermission\("classifications\.manage"\)/);
   assert.match(shell, /configurationSection[\s\S]*ForbiddenState/);

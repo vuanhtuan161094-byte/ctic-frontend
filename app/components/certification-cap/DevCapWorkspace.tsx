@@ -20,8 +20,8 @@ const data: CapWorkspaceProjection = {
     objective_evidence: "Biên bản kiểm tra hồ sơ quá trình và kết quả phỏng vấn tại hiện trường.", clause: "10.2", requirement: "Lưu bằng chứng về hành động và kết quả khắc phục.",
     detected_date: "2026-09-01T12:00:00+07:00", due_date: "2026-10-01T12:00:00+07:00", is_overdue: false,
     corrective_actions: [
-      { id: "dev-v2", version_no: 2, status: customer ? "revision_required" : "submitted", root_cause: "Nguyên nhân phiên bản 2", correction: "Bổ sung hồ sơ kiểm soát", corrective_action_plan: "Đào tạo và xác minh hiệu lực sau 30 ngày", responsible_person: "Phụ trách chất lượng", submitted_at: "2026-09-04T12:00:00+07:00", review_comment: customer ? "Bổ sung bằng chứng xác nhận hiệu lực." : null, evidence_files: [{ id: "e2", original_name: "Bang-chung-phien-ban-2.pdf", download_url: "/document-files/e2/download" }] },
-      { id: "dev-v1", version_no: 1, status: "revision_required", root_cause: "Nguyên nhân phiên bản 1 — lịch sử bất biến", correction: "Sửa chữa bản 1", corrective_action_plan: "Kế hoạch bản 1", submitted_at: "2026-09-02T12:00:00+07:00", reviewed_at: "2026-09-03T12:00:00+07:00", review_comment: "Cần phân tích sâu nguyên nhân gốc rễ.", evidence_files: [{ id: "e1", original_name: "Bang-chung-phien-ban-1.pdf", download_url: "/document-files/e1/download" }] },
+      { id: "dev-v2", version_no: 2, status: customer ? "revision_required" : "submitted", root_cause: "Nguyên nhân phiên bản 2", correction: "Bổ sung hồ sơ kiểm soát", corrective_action_plan: "Đào tạo và xác minh hiệu lực sau 30 ngày", responsible_person: "Phụ trách chất lượng", submitted_at: "2026-09-04T12:00:00+07:00", review_comment: customer ? "Bổ sung bằng chứng xác nhận hiệu lực." : null, evidence_files: [{ id: "e2", file_kind: "attachment", is_current: true, version_no: 1, original_name: "Bang-chung-phien-ban-2.pdf", download_url: "/document-files/e2/download" }] },
+      { id: "dev-v1", version_no: 1, status: "revision_required", root_cause: "Nguyên nhân phiên bản 1 — lịch sử bất biến", correction: "Sửa chữa bản 1", corrective_action_plan: "Kế hoạch bản 1", submitted_at: "2026-09-02T12:00:00+07:00", reviewed_at: "2026-09-03T12:00:00+07:00", review_comment: "Cần phân tích sâu nguyên nhân gốc rễ.", evidence_files: [{ id: "e1", file_kind: "attachment", is_current: true, version_no: 1, original_name: "Bang-chung-phien-ban-1.pdf", download_url: "/document-files/e1/download" }] },
     ],
   },
   allowed_actions: { respond: customer || mode === "responder", review: mode === "reviewer", close: false, upload_evidence: mode !== "reader" },
@@ -53,7 +53,7 @@ const adapter: AxiosAdapter = async (config) => {
       data.finding.corrective_actions[0].status = body.review_result;
       data.finding.corrective_actions[0].review_comment = body.review_comment;
       data.finding.status = body.review_result === "accepted" ? "action_accepted" : "revision_required";
-      data.allowed_actions.close = body.review_result === "accepted"; data.allowed_actions.review = false;
+      data.allowed_actions.close = body.review_result === "accepted"; data.allowed_actions.review = false; data.allowed_actions.upload_evidence = false;
     }
     if (url.endsWith("/close")) { data.finding.status = "closed"; data.allowed_actions = { respond: false, review: false, close: false, upload_evidence: false }; }
     return response({ id: "fixture-result" });

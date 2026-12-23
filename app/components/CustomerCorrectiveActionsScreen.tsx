@@ -15,7 +15,7 @@ import {
   Button,
   Card,
   Empty,
-  Grid,
+  Grid, Input, Select,
   Pagination,
   Skeleton,
   Space,
@@ -27,6 +27,8 @@ import {
 import dayjs from "dayjs";
 import { useMemo, useState } from "react";
 
+import { recordMatcher } from "../lib/record-search";
+import { useLanguage } from "../lib/ui-language";
 import { api, getErrorMessage } from "../lib/api";
 import { auditTypeLabel } from "../lib/audit-type-label";
 import CorrectiveActionWorkspaceModal from "./CorrectiveActionWorkspaceModal";
@@ -69,15 +71,18 @@ function formatDate(value?: string | null) {
   return parsed.isValid() ? parsed.format("DD/MM/YYYY") : "—";
 }
 
-function customerSafeError(error: unknown) {
+function customerSafeError(error: unknown, denied: string) {
   const status = (error as { response?: { status?: number } })?.response?.status;
   if (status === 403) {
-    return "Bạn không có quyền truy cập không gian khắc phục này.";
+    return denied;
   }
   return getErrorMessage(error);
 }
 
 export function CustomerCorrectiveActionsScreen({ roles, onOpenPath }: CustomerCorrectiveActionsScreenProps) {
+  const { t } = useLanguage();
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("all");
   const breakpoints = Grid.useBreakpoint();
   const useCompactPortalList = !breakpoints.lg;
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
@@ -93,8 +98,14 @@ export function CustomerCorrectiveActionsScreen({ roles, onOpenPath }: CustomerC
   });
 
   const workspaces = useMemo(
-    () => workspacesQuery.data ?? [],
-    [workspacesQuery.data],
+    () => {
+      const matches = recordMatcher(search);
+      return (workspacesQuery.data ?? []).filter((row) =>
+        (status === "all" || (status === "open" ? row.finding_summary.open : row.finding_summary.overdue) > 0) &&
+        matches(row.plan.plan_code, row.project.project_code, row.project.standard_name,
+          row.customer.company_name, row.customer.customer_code, auditTypeLabel(row.plan.audit_type)));
+    },
+    [workspacesQuery.data, search, status],
   );
   const totals = useMemo(() => workspaces.reduce(
     (summary, workspace) => ({
@@ -110,21 +121,22 @@ export function CustomerCorrectiveActionsScreen({ roles, onOpenPath }: CustomerC
 
   const columns: TableColumnsType<CustomerWorkspaceSummary> = [
     {
-      title: "Hồ sơ",
+      title: t("Hồ sơ"),
       key: "project",
       render: (_, workspace) => (
         <div className="table-primary-cell">
           <strong>{workspace.project.project_code}</strong>
-          <small>{workspace.project.standard_name ?? "Chưa xác định tiêu chuẩn"}</small>
+          <small>{workspace.customer.company_name}</small>
+          <small>{workspace.project.standard_name ?? t("Chưa xác định tiêu chuẩn")}</small>
         </div>
       ),
     },
     {
-      title: "Kế hoạch đánh giá",
+      title: t("Kế hoạch đánh giá"),
       key: "plan",
       render: (_, workspace) => (
         <div className="table-primary-cell">
-          <strong>{workspace.plan.plan_code ?? "Chưa cấp mã"}</strong>
+          <strong>{workspace.plan.plan_code ?? t("Chưa cấp mã")}</strong>
           <small>{auditTypeLabel(workspace.plan.audit_type)} · {formatDate(workspace.plan.planned_start_date)}</small>
         </div>
       ),
@@ -135,10 +147,10 @@ export function CustomerCorrectiveActionsScreen({ roles, onOpenPath }: CustomerC
       render: (_, workspace) => (
         <Space wrap>
           <Tag color={workspace.finding_summary.open > 0 ? "orange" : "green"}>
-            {workspace.finding_summary.open} đang xử lý
+            {t("{count} đang xử lý", workspace.finding_summary.open)}
           </Tag>
           {workspace.finding_summary.overdue > 0 ? (
-            <Tag color="red">{workspace.finding_summary.overdue} quá hạn</Tag>
+            <Tag color="red">{t("Quá hạn")} · {workspace.finding_summary.overdue}</Tag>
           ) : null}
         </Space>
       ),
@@ -154,7 +166,7 @@ export function CustomerCorrectiveActionsScreen({ roles, onOpenPath }: CustomerC
           onClick={() => setSelectedPlanId(workspace.plan.id)}
           type={workspace.finding_summary.open > 0 ? "primary" : "default"}
         >
-          Mở khắc phục
+          {t("Mở khắc phục")}
         </Button>
       ),
     },
@@ -168,9 +180,9 @@ export function CustomerCorrectiveActionsScreen({ roles, onOpenPath }: CustomerC
     return (
       <Card>
         <Alert
-          action={<Button icon={<ReloadOutlined />} onClick={() => void workspacesQuery.refetch()}>Thử lại</Button>}
-          description={customerSafeError(workspacesQuery.error)}
-          title="Không tải được hồ sơ khắc phục"
+          action={<Button icon={<ReloadOutlined />} onClick={() => void workspacesQuery.refetch()}>{t("Thử lại")}</Button>}
+          description={customerSafeError(workspacesQuery.error, t("Bạn không có quyền truy cập không gian khắc phục này."))}
+          title={t("Không tải được hồ sơ khắc phục")}
           showIcon
           type="error"
         />
@@ -182,40 +194,56 @@ export function CustomerCorrectiveActionsScreen({ roles, onOpenPath }: CustomerC
     <div className="projects-screen customer-portal-screen">
       <div className="module-page-heading">
         <div>
-          <span className="eyebrow">KHÔNG GIAN KHÁCH HÀNG</span>
-          <Title level={2}>Hành động khắc phục</Title>
+          <span className="eyebrow">{t("Cổng khách hàng")}</span>
+          <Title level={2}>{t("Hành động khắc phục")}</Title>
           <Text type="secondary">
-            Theo dõi điểm không phù hợp, gửi kế hoạch khắc phục và đính kèm bằng chứng của tổ chức bạn.
+            {t("Theo dõi điểm không phù hợp, gửi kế hoạch khắc phục và đính kèm bằng chứng của tổ chức bạn.")}
           </Text>
         </div>
+        <Button icon={<ReloadOutlined />} loading={workspacesQuery.isFetching} onClick={() => void workspacesQuery.refetch()}>{t("Làm mới")}</Button>
       </div>
 
-      <section className="project-summary-grid" aria-label="Tổng hợp hành động khắc phục">
-        <Card><Statistic prefix={<FolderOpenOutlined />} title="Kế hoạch đánh giá" value={workspaces.length} /></Card>
-        <Card><Statistic prefix={<CheckCircleOutlined />} title="Tổng NC" value={totals.findings} /></Card>
-        <Card><Statistic prefix={<ClockCircleOutlined />} title="Đang xử lý" value={totals.open} /></Card>
-        <Card><Statistic prefix={<WarningOutlined />} title="Quá hạn" value={totals.overdue} styles={totals.overdue ? { content: { color: "#cf1322" } } : undefined} /></Card>
+      <section className="project-summary-grid" aria-label={t("Tổng hợp hành động khắc phục")}>
+        <Card><Statistic prefix={<FolderOpenOutlined />} title={t("Kế hoạch đánh giá")} value={workspaces.length} /></Card>
+        <Card><Statistic prefix={<CheckCircleOutlined />} title={t("Tổng NC")} value={totals.findings} /></Card>
+        <Card><Statistic prefix={<ClockCircleOutlined />} title={t("Đang xử lý")} value={totals.open} /></Card>
+        <Card><Statistic prefix={<WarningOutlined />} title={t("Quá hạn")} value={totals.overdue} styles={totals.overdue ? { content: { color: "#cf1322" } } : undefined} /></Card>
       </section>
 
       <Card>
-        {workspaces.length ? (
+        {workspacesQuery.data?.length ? (
+          <div className="customer-records-toolbar">
+            <Input allowClear aria-label={t("Tìm hành động khắc phục")} placeholder={t("Tìm hành động khắc phục")} value={search}
+              onChange={(event) => { setSearch(event.target.value); setWorkspacePage(1); }} />
+            <Select aria-label={t("Trạng thái")} value={status}
+              onChange={(value) => { setStatus(value); setWorkspacePage(1); }}
+              options={[{ value: "all", label: t("Tất cả trạng thái") }, { value: "open", label: t("Đang xử lý") }, { value: "overdue", label: t("Quá hạn") }]} />
+            <span role="status">{t("{count} kết quả", workspaces.length)}</span>
+          </div>
+        ) : null}
+        {!workspaces.length && workspacesQuery.data?.length ? (
+          <Empty description={t("Không có kết quả phù hợp")}>
+            <Button onClick={() => { setSearch(""); setStatus("all"); setWorkspacePage(1); }}>{t("Xóa bộ lọc")}</Button>
+          </Empty>
+        ) : workspaces.length ? (
           useCompactPortalList ? (
             <>
-              <div aria-label="Các kế hoạch có hành động khắc phục" className="portal-mobile-list">
+              <div aria-label={t("Các kế hoạch có hành động khắc phục")} className="portal-mobile-list">
                 {visibleWorkspaces.map((workspace) => (
                   <article className="portal-mobile-card" key={workspace.plan.id}>
                     <div className="portal-mobile-card__heading">
                       <div className="portal-mobile-card__identity">
                         <strong>{workspace.project.project_code}</strong>
-                        <small>{workspace.project.standard_name ?? "Chưa xác định tiêu chuẩn"}</small>
+                        <small>{workspace.project.standard_name ?? t("Chưa xác định tiêu chuẩn")}</small>
                       </div>
-                      <Tag color={workspace.finding_summary.open > 0 ? "orange" : "green"}>{workspace.finding_summary.open} đang xử lý</Tag>
+                      <Tag color={workspace.finding_summary.open > 0 ? "orange" : "green"}>{t("{count} đang xử lý", workspace.finding_summary.open)}</Tag>
                     </div>
                     <div className="portal-mobile-card__meta">
-                      <span><strong>Kế hoạch:</strong> {workspace.plan.plan_code ?? "Chưa cấp mã"} · {auditTypeLabel(workspace.plan.audit_type)}</span>
-                      <span><strong>Thời gian:</strong> {formatDate(workspace.plan.planned_start_date)} – {formatDate(workspace.plan.planned_end_date)}</span>
-                      <span><strong>Tổng NC:</strong> {workspace.finding_summary.total}</span>
-                      {workspace.finding_summary.overdue > 0 ? <span><strong>Quá hạn:</strong> {workspace.finding_summary.overdue}</span> : null}
+                      <span>{workspace.customer.company_name}</span>
+                      <span><strong>{t("Kế hoạch")}:</strong> {workspace.plan.plan_code ?? t("Chưa cấp mã")} · {auditTypeLabel(workspace.plan.audit_type)}</span>
+                      <span><strong>{t("Thời gian")}:</strong> {formatDate(workspace.plan.planned_start_date)} – {formatDate(workspace.plan.planned_end_date)}</span>
+                      <span><strong>{t("Tổng NC")}:</strong> {workspace.finding_summary.total}</span>
+                      {workspace.finding_summary.overdue > 0 ? <span><strong>{t("Quá hạn")}:</strong> {workspace.finding_summary.overdue}</span> : null}
                     </div>
                     <Button
                       block
@@ -225,24 +253,24 @@ export function CustomerCorrectiveActionsScreen({ roles, onOpenPath }: CustomerC
                       size="small"
                       type={workspace.finding_summary.open > 0 ? "primary" : "default"}
                     >
-                      Mở khắc phục
+                      {t("Mở khắc phục")}
                     </Button>
                   </article>
                 ))}
               </div>
-              {workspaces.length > 10 ? <Pagination className="compact-mobile-pagination" current={visibleWorkspacePage} onChange={setWorkspacePage} pageSize={10} responsive showSizeChanger={false} showTotal={(total) => `${total} kế hoạch`} total={workspaces.length} /> : null}
+              {workspaces.length > 10 ? <Pagination className="compact-mobile-pagination" current={visibleWorkspacePage} onChange={setWorkspacePage} pageSize={10} responsive showSizeChanger={false} showTotal={(total) => t("{count} kế hoạch", total)} total={workspaces.length} /> : null}
             </>
           ) : (
             <Table<CustomerWorkspaceSummary>
               columns={columns}
               dataSource={workspaces}
-              pagination={{ pageSize: 10, hideOnSinglePage: true }}
+              pagination={{ current: visibleWorkspacePage, onChange: setWorkspacePage, pageSize: 10, hideOnSinglePage: true, showSizeChanger: false }}
               rowKey={(workspace) => workspace.plan.id}
               scroll={{ x: 760 }}
             />
           )
         ) : (
-          <Empty description="Chưa có kế hoạch đánh giá được gán cho tài khoản này" />
+          <Empty description={t("Chưa có kế hoạch đánh giá được gán cho tài khoản này")} />
         )}
       </Card>
 

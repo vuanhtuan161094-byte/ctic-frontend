@@ -7,6 +7,7 @@ export function capSection(value?: string | null): CapSection {
   return value && Object.hasOwn(capSections, value) ? value as CapSection : "overview";
 }
 export interface CapEvidence {
+  file_kind?: string | null; is_current?: boolean | null;
   id: string; original_name: string; download_url: string; version_no?: number | null; created_at?: string | null;
 }
 export interface CapVersion {

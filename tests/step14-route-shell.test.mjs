@@ -34,12 +34,12 @@ test("internal navigation uses effective permissions from authenticated backend 
 });
 
 test("Step 14 implements the frozen internal information architecture", () => {
-  assert.match(shell, /label: "Công việc"/);
-  assert.match(shell, /label: "Nghiệp vụ"/);
-  assert.match(shell, /label: "Quản trị"/);
-  assert.match(shell, /label: "Chứng nhận", children: certificationChildren/);
-  assert.match(shell, /label: "Hồ sơ chứng nhận"/);
-  assert.match(shell, /label: "Báo cáo điều hành"/);
+  assert.match(shell, /label: t\("Công việc"\)/);
+  assert.match(shell, /label: t\("Nghiệp vụ"\)/);
+  assert.match(shell, /label: t\("Quản trị"\)/);
+  assert.match(shell, /label: t\("Chứng nhận"\), children: certificationChildren/);
+  assert.match(shell, /label: t\("Hồ sơ chứng nhận"\)/);
+  assert.match(shell, /label: t\("Báo cáo điều hành"\)/);
 });
 
 test("Customer Portal has its own audience navigation and an explicit certification-case route", () => {
@@ -47,7 +47,9 @@ test("Customer Portal has its own audience navigation and an explicit certificat
   assert.match(shell, /key: "customer-certifications"/);
   assert.match(nav, /\/portal\/certifications/);
   assert.match(portalCases, /\/customer-portal\/me\/certifications/);
-  assert.match(portalCases, /Không hiển thị dữ liệu thẩm xét nội bộ/);
+  assert.match(portalCases, /row.project.id === selected\?\.id/);
+  assert.doesNotMatch(portalCases, /technical_reviews|audit_logs|internal_comment|technical-review/);
+  assert.doesNotMatch(portalCases, /api.get<[^>]+>\("\/(?!customer-portal\/me\/)/);
 });
 
 test("shell exposes breadcrumb context and separate internal or portal shell identity", () => {

@@ -63,6 +63,12 @@ async function routePortal(page) {
     if (path === "/auth/me") body = { user: { ...session.user, permissions: ["customer_portal.access"] } };
     if (path === "/platform-branding") body = {};
     if (path === "/customer-portal/me/notifications") body = { items: [], summary: { total: 0, unread: 0, critical: 0, warning: 0 } };
+    if (path === "/customer-portal/me/certifications") body = certificates.map((cert, i) => ({
+      id: cert.project.id, project_code: cert.project.project_code, standard_name: cert.standard_name,
+      status: "certification_approved", certification_scope: cert.certification_scope,
+      application: { id: "a" + i, application_code: "SYN-DK-" + i },
+      customer: { id: "customer", company_name: cert.organization_name, customer_code: "SYN-01" },
+    }));
     if (path === "/customer-portal/me/certificates") body = certificates;
     if (path === "/customer-portal/me/results") body = results;
     await route.fulfill({ status: 200, contentType: "application/json; charset=utf-8", body: JSON.stringify(body) });
@@ -97,6 +103,10 @@ test("customer certificates and results stay searchable and compact across targe
     await captureVisualBaseline(page, testInfo, `customer-certificates-${size.width}`);
 
     const certificateSearch = page.getByRole("textbox", { name: "Tìm chứng chỉ" });
+    await certificateSearch.fill("ISO-2026-0001 lap rap");
+    await expect(page.locator(".customer-records-toolbar").getByText("1 chứng chỉ")).toBeVisible();
+    if (size.width >= 992) await page.locator(".ant-table-row-expand-icon").first().click();
+    await expect(page.getByText(/Lắp ráp thiết bị công nghiệp tại cơ sở 1/).first()).toBeVisible();
     await certificateSearch.fill("CERT-2026-0001");
     await expect(page.locator(".customer-records-toolbar").getByText("1 chứng chỉ")).toBeVisible();
     await expect(page.getByRole("button", { name: "PDF chính thức" })).toBeDisabled();
@@ -115,6 +125,10 @@ test("customer certificates and results stay searchable and compact across targe
     await captureVisualBaseline(page, testInfo, `customer-results-${size.width}`);
 
     const resultSearch = page.getByRole("textbox", { name: "Tìm thông báo kết quả" });
+    await resultSearch.fill("AUD-2026-0001 lap rap");
+    await expect(page.locator(".customer-records-toolbar").getByText("1 thông báo")).toBeVisible();
+    if (size.width >= 992) await page.locator(".ant-table-row-expand-icon").first().click();
+    await expect(page.getByText(/Lắp ráp thiết bị công nghiệp tại cơ sở 1/).first()).toBeVisible();
     await resultSearch.fill("TB-2026-0001");
     await expect(page.locator(".customer-records-toolbar").getByText("1 thông báo")).toBeVisible();
     await resultSearch.fill("không tồn tại");
@@ -128,4 +142,81 @@ test("customer certificates and results stay searchable and compact across targe
 
   expect(unexpectedWrites).toEqual([]);
   expect(runtime.issues).toEqual([]);
+});
+
+test("portal notifications, persisted locale and scoped keyboard search", async ({ page }, testInfo) => {
+  const writes = await routePortal(page);
+  await usePortalSession(page);
+  const items = Array.from({ length: 24 }, (_, index) => ({
+    id: String(index), category: "CERTIFICATE_EXPIRING", severity: "WARNING",
+    status: "unread", title: "Thông báo chứng nhận · 测试 " + index,
+    message: "Hồ sơ thử nghiệm SYN-" + index, created_at: "2026-01-01T02:00:00Z",
+    destination_path: index ? "/portal/certificates" : null,
+  }));
+  await page.route("**/customer-portal/me/notifications?*", (route) =>
+    route.fulfill({ json: { items, summary: { total: 24 } } }));
+  await page.goto("/portal/notifications");
+  const screen = page.locator(".notifications-screen");
+  await expect(screen.locator(".notification-list-item")).toHaveCount(10);
+  await expect(screen.locator(".notification-list-item").first().getByText("Mở nội dung")).toHaveCount(0);
+  await screen.getByRole("textbox").fill("thu nghiem SYN-23");
+  const draft = page.waitForEvent("download");
+  await screen.getByRole("button", { name: "Email nháp" }).click();
+  await (await draft).saveAs(testInfo.outputPath("draft.eml"));
+  await expect(screen.locator(".notification-list-item")).toHaveCount(1);
+  await screen.getByText("Đánh dấu tất cả đã đọc").click();
+  await page.getByRole("button", { name: "Hủy", exact: true }).click();
+  const picker = page.locator(".cmp-language");
+  await picker.selectOption("en");
+  await expect(screen.getByRole("textbox")).toHaveValue("thu nghiem SYN-23");
+  await expect(screen.getByText("Results: 1", { exact: false })).toBeVisible();
+  await picker.selectOption("zh-CN");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
+  await expect(screen.getByRole("textbox", { name: "搜索通知" })).toBeVisible();
+  for (const [width, height] of testInfo.project.name.startsWith("desktop")
+    ? [[1440, 900], [1366, 768], [820, 1180]] : [[390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await expectNoHorizontalOverflow(page);
+    expect(await screen.locator(".notification-list-item").first().evaluate((row) => row.clientHeight)).toBeLessThan(265);
+    await captureVisualBaseline(page, testInfo, "portal-notifications-zh-" + width, { fullPage: false });
+  }
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("dialog", { name: "搜索档案和证书" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "搜索关键词" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await picker.selectOption("vi");
+  await expect(screen.getByRole("textbox", { name: "Tìm thông báo" })).toBeVisible();
+  expect(writes).toEqual([]);
+});
+
+test("portal search opens exact case history and certificate version", async ({ page }, testInfo) => {
+  const writes = await routePortal(page);
+  await usePortalSession(page);
+  const internal = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.startsWith("/me/global-search")) internal.push("search");
+  });
+  await page.goto("/portal/certifications");
+  await page.getByRole("textbox", { name: "Lọc hồ sơ" }).fill("SYN-DK-11");
+  await expect(page.getByText("ISO-2026-0012", { exact: true })).toBeVisible();
+  await page.locator(".global-search-trigger").click();
+  await page.getByRole("textbox", { name: "Từ khóa tìm kiếm" }).fill("SYN-DK-11");
+  await page.getByRole("dialog").getByRole("button", { name: "Mở", exact: true }).click();
+  await expect(page).toHaveURL(/portal\/certifications\/project-12/);
+  const history = page.locator(".cmp-case-history");
+  await expect(history).toContainText("TB-2026-0012");
+  await expect(history).toContainText("CERT-2026-0012");
+  await expect(history.locator("li")).toHaveCount(2);
+  await expectNoHorizontalOverflow(page);
+  await captureVisualBaseline(page, testInfo, "portal-case-history", { fullPage: false });
+  await history.getByRole("button").click();
+  await expect(page).toHaveURL(/portal\/certificates\/certificate-12/);
+  await expect(page.locator(".customer-records-toolbar")).toContainText("1 chứng chỉ");
+  await expect(page.getByRole("link", { name: /Tải mã QR CERT-2026-0012/ })).toHaveAttribute("href", /VERIFY-12\/qr$/);
+  await expect(page.getByText("CERT-2026-0012", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Tất cả chứng chỉ" }).click();
+  await expect(page.locator(".customer-records-toolbar")).toContainText("12 chứng chỉ");
+  expect(writes).toEqual([]);
+  expect(internal).toEqual([]);
 });

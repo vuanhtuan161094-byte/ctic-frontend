@@ -40,6 +40,7 @@ import {
   Typography,
 } from "antd";
 import dayjs from "dayjs";
+import { useLanguage } from "../lib/ui-language";
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { api, getErrorMessage } from "../lib/api";
@@ -54,6 +55,7 @@ import type {
   AuditDocumentType,
 } from "./AuditDocumentCenterModal";
 
+const AuditProgramPanel = lazy(() => import("./AuditProgramPanel"));
 const AuditExecutionWorkspaceModal = lazy(() => import("./AuditExecutionWorkspaceModal"));
 const CorrectiveActionWorkspaceModal = lazy(() => import("./CorrectiveActionWorkspaceModal"));
 const TechnicalReviewWorkspaceModal = lazy(() => import("./TechnicalReviewWorkspaceModal"));
@@ -344,6 +346,8 @@ interface CertificationProjectDetailScreenProps {
   roles: string[];
   initialDossierKey?: string | null;
   initialWorkspacePath?: string | null;
+  programmeAccess?: { read: boolean; manage: boolean; readMandays: boolean; readTeams: boolean };
+  onOpenAuditWorkspace?: (id: string) => void;
   onBack: () => void;
 }
 
@@ -819,8 +823,11 @@ export function CertificationProjectDetailScreen({
   roles,
   initialDossierKey,
   initialWorkspacePath,
+  programmeAccess,
+  onOpenAuditWorkspace,
   onBack,
 }: CertificationProjectDetailScreenProps) {
+  const {t:translate,displayLabel:localize}=useLanguage();
   const dossierSelectionContext = `${projectId}:${initialDossierKey ?? ""}`;
   const [dossierSelection, setDossierSelection] = useState<{
     context: string;
@@ -1675,6 +1682,7 @@ export function CertificationProjectDetailScreen({
   }
 
   const { project, dossier, alerts } = detailQuery.data;
+  const focusedArea = new URLSearchParams(initialWorkspacePath?.split("?")[1] ?? "").get("workspace");
   const application = project.certification_applications;
   const customer = application?.customers;
   const sourceDossierGroups = dossier.dossiers?.length
@@ -1700,6 +1708,7 @@ export function CertificationProjectDetailScreen({
   const workflowStages = selectedDossier
     ? buildWorkflowStages(selectedDossier.items, selectedWorkflowStageDefinitions)
     : [];
+  const documentStageAvailable = (index:number) => selectedDossier?.items.some(item=>selectedWorkflowStageDefinitions[index].keys.some(key=>key===item.document_key));
   const allDossierPlanIds = new Set(allDossierGroups.flatMap((group) => group.plan_ids));
   const commonFiles = dossier.files.filter((file) => !allDossierPlanIds.has(file.entity_id));
   const sourceApplication = dossier.source_records?.application ?? application ?? null;
@@ -1797,10 +1806,27 @@ export function CertificationProjectDetailScreen({
     return pending ? `${pending} thành phần cần bổ sung` : "Đã hoàn thành";
   };
 
+  const commercialPanel = (
+    <CommercialDocumentsPanel
+        agreement={project.certification_agreements ? {
+          id: project.certification_agreements.id,
+          referenceNumber: project.certification_agreements.agreement_number,
+          signDate: project.certification_agreements.sign_date,
+        } : null}
+        canManage={canManageDocuments}
+        contract={project.contracts ? {
+          id: project.contracts.id,
+          referenceNumber: project.contracts.contract_number,
+          signDate: project.contracts.sign_date,
+        } : null}
+        projectId={project.id}
+      />
+  );
+
   return (
     <div className="project-detail-screen">
       <div className="project-detail-heading">
-        <Button icon={<ArrowLeftOutlined />} onClick={onBack}>Danh sách hồ sơ</Button>
+        <Button aria-label={focusedArea === "commercial" || focusedArea === "audit-program" ? "Về hồ sơ chứng nhận" : "Danh sách hồ sơ"} icon={<ArrowLeftOutlined />} onClick={onBack}>{focusedArea === "commercial" || focusedArea === "audit-program" ? "Về hồ sơ chứng nhận" : "Danh sách hồ sơ"}</Button>
         <div className="project-detail-title-area">
           <span className="eyebrow">KHÔNG GIAN HỒ SƠ CHỨNG NHẬN</span>
           <div className="project-detail-title-line">
@@ -1824,6 +1850,22 @@ export function CertificationProjectDetailScreen({
         </Space>
       </div>
 
+      {focusedArea === "commercial" ? commercialPanel : null}
+      {focusedArea === "audit-program" ? (
+        programmeAccess?.read ? (
+          <Suspense fallback={<Card loading title="Chương trình đánh giá" />}>
+          <AuditProgramPanel projectId={project.id} projectCreatedAt={project.created_at}
+            application={application} auditPlans={project.audit_plans} roles={roles}
+            allowManage={programmeAccess.manage} canReadMandays={programmeAccess.readMandays} canReadTeams={programmeAccess.readTeams}
+            onChanged={async () => { await detailQuery.refetch(); }}
+            onOpenTeamAssignment={() => setCoordinationTarget(`project:${projectId}`)}
+            onOpenAuditPlan={(id) => setCoordinationTarget(`appointment:${id}`)}
+            onOpenPlanWorkspace={onOpenAuditWorkspace} />
+          </Suspense>
+        ) : <Alert showIcon type="warning" message="Không có quyền đọc chương trình đánh giá" />
+      ) : null}
+
+      {focusedArea !== "commercial" && focusedArea !== "audit-program" && <>
       <Card
         className="project-detail-card dossier-selector-card dossier-workspace-selector"
         extra={selectedDossier ? dossierStatusTag(selectedDossier) : null}
@@ -1895,14 +1937,12 @@ export function CertificationProjectDetailScreen({
           <Alert
             action={(
               <Button className="dossier-next-action-button" disabled={!canPerformNextAction} onClick={() => void openDossierNextAction(selectedDossier)} type="primary">
-                {selectedNextAction.label}
+                {localize(selectedNextAction.label)}
               </Button>
             )}
             className="dossier-next-action"
-            description={canPerformNextAction
-              ? `Phụ trách: ${selectedNextAction.responsibleLabel}. Thao tác mở trực tiếp đúng thành phần hồ sơ của kỳ này.`
-              : `Phụ trách: ${selectedNextAction.responsibleLabel}. Vai trò hiện tại chỉ có thể theo dõi trạng thái.`}
-            message={<span>VIỆC CẦN LÀM TIẾP THEO <strong>{selectedNextAction.label}</strong></span>}
+            message={<strong>{translate("Người xử lý")} · {localize(selectedNextAction.responsibleLabel)}</strong>}
+            description={canPerformNextAction ? undefined : translate("Chỉ xem")}
             showIcon
             style={{ marginBottom: 16 }}
             type={selectedNextAction.code === "REVIEW_CHANGE" ? "warning" : "info"}
@@ -1910,8 +1950,14 @@ export function CertificationProjectDetailScreen({
         ) : null}
 
         <div>
-          <Card className="project-workflow-card dossier-workflow-card" title="Tiến trình của kỳ đánh giá này">
-            <Steps items={workflowStages} responsive size="small" />
+          <Card className="project-workflow-card dossier-workflow-card" title={translate("Tiến trình của kỳ đánh giá này")}>
+            <Steps items={workflowStages.map((stage,index)=>({
+              ...stage,title:localize(stage.title),disabled:!documentStageAvailable(index),
+            }))} onChange={index=>{
+              const section=document.getElementById("dossier-stage-"+index);
+              section?.focus({preventScroll:true});
+              section?.scrollIntoView({block:"start"});
+            }} responsive size="small" />
           </Card>
           <div className="dossier-form-stage-list">
             {selectedWorkflowStageDefinitions.map((stage, stageIndex) => {
@@ -1920,7 +1966,7 @@ export function CertificationProjectDetailScreen({
               const completed = stageItems.filter((item) => ["completed", "not_applicable"].includes(normalize(item.status))).length;
               return (
                 <Card
-                  className="dossier-form-stage-card"
+                  id={"dossier-stage-"+stageIndex} tabIndex={-1} className="dossier-form-stage-card"
                   extra={<Tag color={completed === stageItems.length ? "green" : "blue"}>{completed}/{stageItems.length}</Tag>}
                   key={stage.title}
                   size="small"
@@ -1951,20 +1997,7 @@ export function CertificationProjectDetailScreen({
 
       </Card> : null}
 
-      <CommercialDocumentsPanel
-        agreement={project.certification_agreements ? {
-          id: project.certification_agreements.id,
-          referenceNumber: project.certification_agreements.agreement_number,
-          signDate: project.certification_agreements.sign_date,
-        } : null}
-        canManage={canManageDocuments}
-        contract={project.contracts ? {
-          id: project.contracts.id,
-          referenceNumber: project.contracts.contract_number,
-          signDate: project.contracts.sign_date,
-        } : null}
-        projectId={project.id}
-      />
+      {commercialPanel}
       <Card
         className="project-detail-card dossier-card"
         extra={<Text type="secondary">{pendingLabel(commonDossierItems)}</Text>}
@@ -2013,6 +2046,8 @@ export function CertificationProjectDetailScreen({
       <footer className="project-detail-footer">
         <SafetyCertificateOutlined /> Dữ liệu hồ sơ được tổng hợp trực tiếp từ các nghiệp vụ đã hoàn thành trong hệ thống.
       </footer>
+
+      </>}
 
       <Drawer
         destroyOnHidden
@@ -2102,8 +2137,8 @@ export function CertificationProjectDetailScreen({
           sourceReview ? <div className="source-record-view">
             {sourceReviewMandayCorrection ? (
               <Alert
-                description={`Bản xem xét lịch sử đang lưu Stage 1 / Stage 2 = ${sourceReviewMandayCorrection.sourceStage1} / ${sourceReviewMandayCorrection.sourceStage2}. Khi đồng bộ sang hồ sơ, hệ thống áp dụng ${sourceReviewMandayCorrection.normalizedStage1} / ${sourceReviewMandayCorrection.normalizedStage2} để bảo đảm Stage 1 tối thiểu 0,5 MD và Stage 2 tối thiểu 1 MD.`}
-                message="Phân bổ man-day lịch sử cần chuẩn hóa"
+                description={`Bản xem xét lịch sử đang lưu Stage 1 / Stage 2 = ${sourceReviewMandayCorrection.sourceStage1} / ${sourceReviewMandayCorrection.sourceStage2}. Đề xuất ${sourceReviewMandayCorrection.normalizedStage1} / ${sourceReviewMandayCorrection.normalizedStage2} MD. Điều phối viên cần trình lại để người có thẩm quyền phê duyệt trước khi đồng bộ.`}
+                message="Tạm dừng đồng bộ ngày công"
                 showIcon
                 type="warning"
               />

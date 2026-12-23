@@ -1,11 +1,24 @@
 "use client";
 
+import { useLanguage } from "../lib/ui-language";
 import {
+  ArrowRightOutlined,
   CheckCircleOutlined,
+  DownOutlined,
   ClockCircleOutlined,
-  EyeOutlined,
+  UpOutlined,
+  FolderOpenOutlined,
+  FileSearchOutlined,
+  AuditOutlined,
+  SafetyCertificateOutlined,
+  CalendarOutlined,
+  FileTextOutlined,
+  FilterOutlined,
+  InfoCircleOutlined,
+  LockOutlined,
   ReloadOutlined,
   SearchOutlined,
+  ThunderboltOutlined,
   WarningOutlined,
 } from "@ant-design/icons";
 import { useQuery } from "@tanstack/react-query";
@@ -23,24 +36,18 @@ import {
   Select,
   Skeleton,
   Space,
-  Statistic,
   Table,
   Tag,
+  Tooltip,
   Typography,
   message,
 } from "antd";
 import dayjs from "dayjs";
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { api, getErrorMessage } from "../lib/api";
 
 const { Text, Title } = Typography;
-
-function activateKpiWithKeyboard(event: KeyboardEvent<HTMLDivElement>, activate: () => void) {
-  if (event.key !== "Enter" && event.key !== " ") return;
-  event.preventDefault();
-  activate();
-}
 
 type TaskPriority = "URGENT" | "HIGH" | "NORMAL" | "LOW";
 type TimeFilter = "all" | "overdue" | "due_soon" | "no_due";
@@ -60,6 +67,8 @@ interface WorkTaskItem {
   project_code: string | null;
   organization_name: string | null;
   assignee: string | null;
+  assigned_user_id?: string | null;
+  assigned_role?: string | null;
   due_at: string | null;
   is_overdue: boolean;
   sla_state: string;
@@ -140,6 +149,22 @@ function getWorkTypeLabel(value: string) {
   return workTypeLabels[normalizeWorkType(value)] ?? "Công việc nghiệp vụ";
 }
 
+function TaskTypeIcon({ type }: { type: string }) {
+  switch (normalizeWorkType(type)) {
+    case "CUSTOMER_APPLICATION_INTAKE":
+    case "APPLICATION_REVIEW": return <FileSearchOutlined />;
+    case "AUDIT_PLAN":
+    case "F04_TEAM_APPOINTMENT": return <CalendarOutlined />;
+    case "AUDIT_EXECUTION":
+    case "TECHNICAL_REVIEW":
+    case "REVIEWER_ASSIGNMENT":
+    case "CAP_ACTION_OR_REVIEW": return <AuditOutlined />;
+    case "CERTIFICATION_DECISION":
+    case "CERTIFICATE_ISSUE": return <SafetyCertificateOutlined />;
+    default: return <FileTextOutlined />;
+  }
+}
+
 function getTaskActionLabel(item: Pick<WorkTaskItem, "work_type" | "can_execute">) {
   if (!item.can_execute) return "Xem chi tiết";
 
@@ -202,6 +227,34 @@ function getStatusLabel(value?: string | null) {
   return statusLabels[status] ?? status.replaceAll("_", " ");
 }
 
+// Display known unassigned role codes as role labels, not as person names.
+const taskAssigneeRoleLabels: Record<string, string> = {
+  ADMIN: "Quản trị viên hệ thống",
+  AUDITOR: "Chuyên gia đánh giá",
+  COORDINATOR: "Điều phối viên chứng nhận",
+  DECISION_MAKER: "Người ra quyết định",
+  LEAD_AUDITOR: "Trưởng đoàn đánh giá",
+  SALES: "Kinh doanh",
+  STAFF: "Nhân viên",
+  TECHNICAL_REVIEWER: "Thẩm xét viên kỹ thuật",
+  TECHNICAL_EXPERT: "Chuyên gia kỹ thuật",
+  APPROVER: "Người phê duyệt",
+  CERTIFICATION_MANAGER: "Quản lý chứng nhận",
+  WITNESS_EVALUATOR: "Chuyên gia đánh giá chứng kiến",
+  CUSTOMER: "Khách hàng",
+};
+
+function formatTaskAssignee(item: WorkTaskItem, translate: (label: string) => string) {
+  const assignee = item.assignee || "";
+  if (!assignee) return "—";
+  if (!item.assigned_user_id && (!item.assigned_role || item.assigned_role === assignee)) {
+    const label = Object.prototype.hasOwnProperty.call(taskAssigneeRoleLabels, assignee)
+      ? taskAssigneeRoleLabels[assignee] : undefined;
+    if (label) return translate(label);
+  }
+  return assignee;
+}
+
 function formatDateTime(value?: string | number | null) {
   if (!value) return "—";
   const date = dayjs(value);
@@ -246,8 +299,22 @@ function getDueMeta(value?: string | null) {
     className: "task-due-neutral",
   };
 }
+// Keep the server's SLA label and severity together. Date-only fallback is
+// reserved for records without a recognized server SLA state.
+function getTaskDueMeta(item: Pick<WorkTaskItem, "due_at" | "sla_state" | "sla_label">) {
+  const fallback = getDueMeta(item.due_at);
+  const state = item.sla_state?.toUpperCase();
+  const className = state === "OVERDUE" || state?.startsWith("OVERDUE_L")
+    ? "task-due-overdue"
+    : state === "DUE_SOON" ? "task-due-soon"
+    : state === "ON_TRACK" || state === "COMPLETED" ? "task-due-neutral"
+    : fallback.className;
+  return { label: item.sla_label || fallback.label, className };
+}
+
 
 export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
+  const { t, displayLabel } = useLanguage();
   const [searchTerm, setSearchTerm] = useState("");
   const [timeFilter, setTimeFilter] = useState<TimeFilter>("all");
   const [priorityFilter, setPriorityFilter] = useState("all");
@@ -255,6 +322,11 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ACTIVE");
   const [openingItemId, setOpeningItemId] = useState<string | null>(null);
   const [historyItem, setHistoryItem] = useState<WorkTaskItem | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const deskRef = useRef<HTMLDivElement>(null);
+  const queueRef = useRef<HTMLDivElement>(null);
+  const [deskHeight, setDeskHeight] = useState<number>();
   const [serverPage, setServerPage] = useState(1);
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const pageSize = 20;
@@ -263,7 +335,8 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
     return () => window.clearTimeout(id);
   }, [searchTerm]);
   const screens = Grid.useBreakpoint();
-  const useMobileTaskCards = !screens.md;
+  const useCaseflowDesk = Boolean(screens.xl);
+  const useMobileTaskCards = !screens.lg;
 
   const taskQuery = useQuery({
     queryKey: ["work-tasks", "me", statusFilter, timeFilter, priorityFilter, groupFilter, debouncedSearch, serverPage],
@@ -337,15 +410,13 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
                   <Tag color="purple">
                     Xử lý thay cho {item.delegated_from_user?.full_name || item.delegated_from_user?.username || "người ủy quyền"}
                   </Tag>
-                ) : <Tag color="blue">Được phân công</Tag>}
-                {item.project_code ? (
-                  <Tag className="task-project-code">{item.project_code}</Tag>
-                ) : null}
+                ) : <Text type="secondary" className="operator-record-code">Được phân công</Text>}
               </Space>
-              <p>{item.description}</p>
+              {item.project_code ? <span className="operator-record-code">{item.project_code}</span> : null}
+              {item.description ? <p>{item.description}</p> : null}
               <small>
                 {item.organization_name ?? getWorkTypeLabel(item.work_type)}
-                {item.assignee ? ` · Phụ trách: ${item.assignee}` : ""}
+                {item.assignee ? ` · Phụ trách: ${formatTaskAssignee(item, displayLabel)}` : ""}
               </small>
             </div>
           </div>
@@ -355,45 +426,31 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
         title: "Nhóm nghiệp vụ",
         dataIndex: "work_type",
         key: "group",
-        width: 205,
-        responsive: ["md"],
-        render: (value: string, item) => (
-          <div className="table-primary-cell">
-            <span>{getWorkTypeLabel(value)}</span>
-            <small>{getStatusLabel(item.status)}</small>
+        width: 142,
+        render: (value: string) => <span>{getWorkTypeLabel(value)}</span>,
+      },
+      {
+        title: "Trạng thái / Ưu tiên",
+        key: "state",
+        width: 142,
+        render: (_, item) => (
+          <div className="operator-task-state">
+            <span>{getStatusLabel(item.status)}</span>
+            <span className="operator-priority" data-priority={item.priority}>{priorityMeta[item.priority].label}</span>
           </div>
         ),
-      },
-      {
-        title: "Ưu tiên",
-        dataIndex: "priority",
-        key: "priority",
-        width: 135,
-        responsive: ["lg"],
-        render: (priority: TaskPriority) => (
-          <Tag color={priorityMeta[priority].color}>
-            {priorityMeta[priority].label}
-          </Tag>
-        ),
-      },
-      {
-        title: "Trạng thái",
-        dataIndex: "status",
-        key: "status",
-        width: 145,
-        responsive: ["lg"],
-        render: (status: string) => <Tag>{getStatusLabel(status)}</Tag>,
       },
       {
         title: "Hạn xử lý",
         dataIndex: "due_at",
         key: "due_at",
-        width: 155,
+        width: 132,
         render: (value: string | null, item) => {
-          const due = getDueMeta(value);
+          const due = getTaskDueMeta(item);
           return (
             <Space orientation="vertical" size={2}>
-              <span className={due.className}>{item.sla_label || due.label}</span>
+              <span className={due.className}>{due.label}</span>
+              {value && <small className="operator-due-date">{dayjs(value).format("DD/MM/YYYY")}</small>}
               {item.escalation_level ? (
                 <Tag color={item.escalation_level === 3 ? "red" : "orange"}>
                   Mức cảnh báo {item.escalation_level}
@@ -404,18 +461,18 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
         },
       },
       {
-        title: "",
+        title: "Thao tác",
         key: "action",
-        width: 92,
+        width: 168,
         fixed: "right",
         render: (_, item) => (
           <Button
             disabled={!item.can_execute && !item.can_view}
-            icon={<EyeOutlined />}
+            className="operator-task-action"
             loading={openingItemId === item.id}
             onClick={() => void openTask(item)}
             size="small"
-            type="primary"
+            type={item.can_execute ? "primary" : "default"}
           >
             {getTaskActionLabel(item)}
           </Button>
@@ -423,122 +480,114 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
       },
     ];
 
-  if (taskQuery.isLoading) {
-    return (
-      <div className="my-tasks-screen">
-        <Skeleton active paragraph={{ rows: 10 }} />
-      </div>
-    );
-  }
+  // Keep recovery controls mounted even when the selected server query fails.
+  // A placeholder page does not confirm the currently selected filters.
+  const awaitingResults = taskQuery.isLoading || taskQuery.isPlaceholderData;
+  const showResults = !taskQuery.isError && !awaitingResults;
+  // Resolve selection against the current authorized server projection, never a cached record.
+  const selectedTask = showResults ? (filteredItems.find(item => item.id === selectedTaskId && (item.can_view || item.can_execute))
+    ?? filteredItems.find(item => item.can_view || item.can_execute)) : undefined;
+  const selectedDue = selectedTask ? getTaskDueMeta(selectedTask) : undefined;
+  const activeFilters = Number(timeFilter !== "all") + Number(statusFilter !== "ACTIVE") + Number(priorityFilter !== "all") + Number(groupFilter !== "all");
+  const showAdvancedFilters = filtersOpen || taskQuery.isError;
+  const selectableTasks = filteredItems.filter(item => item.can_view || item.can_execute);
+  const selectedIndex = selectableTasks.findIndex(item => item.id === selectedTask?.id);
+  // Use the actual workspace origin rather than an estimated fixed header height.
+  // Keep the action in view on short desktop screens; natural scrolling on smaller screens.
+  useLayoutEffect(() => {
+    const desk = deskRef.current;
+    if (!desk) return;
+    const measure = () => {
+      const top = desk.getBoundingClientRect().top + window.scrollY;
+      setDeskHeight(Math.max(280, Math.floor(window.innerHeight - top - 42)));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    const observer = new ResizeObserver(measure);
+    const body = desk.parentElement;
+    if (body) for (const child of Array.from(body.children)) if (child !== desk) observer.observe(child);
+    const heading = desk.closest(".caseflow-workspace")?.querySelector(".my-tasks-heading");
+    if (heading) observer.observe(heading);
+    return () => { observer.disconnect(); window.removeEventListener("resize", measure); };
+  }, [showResults, useCaseflowDesk, showAdvancedFilters, activeFilters, searchTerm]);
 
-  if (taskQuery.isError) {
-    return (
-      <Alert
-        action={
-          <Button onClick={() => void taskQuery.refetch()}>Thử lại</Button>
-        }
-        description={getErrorMessage(taskQuery.error)}
-        message="Không thể tải công việc"
-        showIcon
-        type="error"
-      />
-    );
-  }
+  const selectRelative = (direction: number, focusRow = false) => {
+    const next = selectableTasks[selectedIndex + direction];
+    if (!next) return;
+    setSelectedTaskId(next.id);
+    const row = Array.from(queueRef.current?.querySelectorAll<HTMLButtonElement>(".caseflow-task-row") ?? [])
+      .find(button => button.dataset.taskId === next.id);
+    if (row) {
+      row.scrollIntoView({ block: "nearest", inline: "nearest" });
+      if (focusRow) row.focus({ preventScroll: true });
+    }
+  };
 
   return (
-    <div className="my-tasks-screen my-tasks-screen-v2">
+    <div className="my-tasks-screen my-tasks-screen-v2 operator-workspace caseflow-workspace caseflow-assurance" data-filters-open={showAdvancedFilters}>
       <div className="screen-heading-row my-tasks-heading">
         <div>
           <Title level={1}>Công việc</Title>
-          <Text type="secondary">
-            Tổng hợp công việc từ hồ sơ, lịch đánh giá, thẩm xét, NC/CAP và chứng chỉ.
-          </Text>
+          <Text type="secondary">{t("Theo dõi, ưu tiên và xử lý công việc được phân công.")}</Text>
         </div>
-        <Button
-          icon={<ReloadOutlined />}
-          loading={taskQuery.isFetching}
-          onClick={() => void taskQuery.refetch()}
-        >
-          Làm mới
-        </Button>
+        <div className="caseflow-heading-actions">
+          <span className="caseflow-sync-time">{t("Dữ liệu cập nhật lúc")} {formatDateTime(showResults ? taskQuery.data?.generated_at : null)}</span>
+        <Tooltip title={t("Tải lại dữ liệu công việc từ máy chủ")} trigger={["hover", "focus"]}>
+          <Button aria-label={t("Làm mới")} className="caseflow-refresh"
+            icon={<ReloadOutlined />} loading={taskQuery.isFetching}
+            onClick={() => void taskQuery.refetch()}>{t("Làm mới")}</Button>
+        </Tooltip>
+        </div>
       </div>
 
-      <section className="my-tasks-kpi-grid my-tasks-kpi-grid-v2">
-        <Card
-          className={timeFilter === "all" ? "task-kpi-active" : ""}
-          role="button"
-          tabIndex={0}
-          aria-pressed={timeFilter === "all"}
-          onKeyDown={(event) => activateKpiWithKeyboard(event, () => { setTimeFilter("all"); setServerPage(1); })}
-          onClick={() => { setTimeFilter("all"); setServerPage(1); }}
-        >
-          <Statistic
-            prefix={<CheckCircleOutlined />}
-            title="Tổng việc cần xử lý"
-            value={summary.total}
-          />
-        </Card>
-        <Card
-          className={timeFilter === "overdue" ? "task-kpi-active" : ""}
-          role="button"
-          tabIndex={0}
-          aria-pressed={timeFilter === "overdue"}
-          onKeyDown={(event) => activateKpiWithKeyboard(event, () => { setTimeFilter("overdue"); setServerPage(1); })}
-          onClick={() => { setTimeFilter("overdue"); setServerPage(1); }}
-        >
-          <Statistic
-            prefix={<WarningOutlined />}
-            title="Đã quá hạn"
-            value={summary.overdue}
-            styles={summary.overdue ? { content: { color: "#cf1322" } } : undefined}
-          />
-        </Card>
-        <Card
-          className={timeFilter === "due_soon" ? "task-kpi-active" : ""}
-          role="button"
-          tabIndex={0}
-          aria-pressed={timeFilter === "due_soon"}
-          onKeyDown={(event) => activateKpiWithKeyboard(event, () => { setTimeFilter("due_soon"); setServerPage(1); })}
-          onClick={() => { setTimeFilter("due_soon"); setServerPage(1); }}
-        >
-          <Statistic
-            prefix={<ClockCircleOutlined />}
-            title="Đến hạn trong 7 ngày"
-            value={summary.due_soon}
-          />
-        </Card>
-        <Card
-          className={priorityFilter === "important" ? "task-kpi-active" : ""}
-          role="button"
-          tabIndex={0}
-          aria-pressed={priorityFilter === "important"}
-          onKeyDown={(event) => activateKpiWithKeyboard(event, () => { setPriorityFilter(priorityFilter === "important" ? "all" : "important"); setServerPage(1); })}
-          onClick={() =>
-            { setPriorityFilter(priorityFilter === "important" ? "all" : "important"); setServerPage(1); }
-          }
-        >
-          <Statistic
-            prefix={<WarningOutlined />}
-            title="Ưu tiên cao"
-            value={summary.high_priority}
-          />
-        </Card>
-      </section>
-
-      {debouncedSearch ? (
-        <Text type="secondary">Tìm thấy {matchingTotal} công việc trong phạm vi quyền truy cập.</Text>
-      ) : null}
-
-      <Card className="my-tasks-table-card my-tasks-table-card-v2" title="Danh sách công việc">
-        {taskQuery.isFetching ? <Text type="secondary">Đang cập nhật danh sách công việc...</Text> : null}
-        <div className="my-tasks-filters my-tasks-filters-v2">
+      <Card className="my-tasks-table-card my-tasks-table-card-v2 operator-work-surface" variant="borderless">
+        <section className="my-tasks-kpi-grid my-tasks-kpi-grid-v2 operator-work-summary" aria-label={t("Lọc công việc theo chỉ số")}>
+          <Tooltip title={t("Bỏ lọc thời hạn; giữ các điều kiện lọc khác.")} trigger={["hover", "focus"]}>
+            <button type="button" aria-pressed={timeFilter === "all"}
+              onClick={() => { setTimeFilter("all"); setServerPage(1); }}>
+              <CheckCircleOutlined className="caseflow-metric-icon" />
+              <span className="caseflow-metric-copy"><span>{t("Tổng việc cần xử lý")}</span><strong>{showResults ? summary.total : "—"}</strong></span>
+            </button>
+          </Tooltip>
+          <Tooltip title={t("Chỉ hiển thị công việc quá hạn theo SLA máy chủ.")} trigger={["hover", "focus"]}>
+            <button type="button" aria-pressed={timeFilter === "overdue"}
+              onClick={() => { setTimeFilter("overdue"); setServerPage(1); }}>
+              <WarningOutlined className="caseflow-metric-icon" />
+              <span className="caseflow-metric-copy"><span>{t("Đã quá hạn")}</span><strong className={showResults && summary.overdue ? "operator-overdue-count" : undefined}>{showResults ? summary.overdue : "—"}</strong></span>
+            </button>
+          </Tooltip>
+          <Tooltip title={t("Công việc đến hạn trong 7 ngày theo dữ liệu máy chủ.")} trigger={["hover", "focus"]}>
+            <button type="button" aria-pressed={timeFilter === "due_soon"}
+              onClick={() => { setTimeFilter("due_soon"); setServerPage(1); }}>
+              <ClockCircleOutlined className="caseflow-metric-icon" />
+              <span className="caseflow-metric-copy"><span>{t("Đến hạn trong 7 ngày")}</span><strong>{showResults ? summary.due_soon : "—"}</strong></span>
+            </button>
+          </Tooltip>
+          <Tooltip title={t("Lọc mức khẩn cấp và ưu tiên cao; bấm lại để bỏ lọc ưu tiên.")} trigger={["hover", "focus"]}>
+            <button type="button" aria-pressed={priorityFilter === "important"}
+              onClick={() => { setPriorityFilter(priorityFilter === "important" ? "all" : "important"); setServerPage(1); }}>
+              <ThunderboltOutlined className="caseflow-metric-icon" />
+              <span className="caseflow-metric-copy"><span>{t("Ưu tiên cao")}</span><strong>{showResults ? summary.high_priority : "—"}</strong></span>
+            </button>
+          </Tooltip>
+        </section>
+        <div className="caseflow-command-bar">
           <Input
+            aria-label={t("Từ khóa tìm kiếm")}
             allowClear
             onChange={(event) => { setSearchTerm(event.target.value); setServerPage(1); }}
             placeholder="Tìm mã hồ sơ, khách hàng hoặc nội dung công việc..."
             prefix={<SearchOutlined />}
             value={searchTerm}
           />
+          <Tooltip title={t("Lọc theo thời hạn, trạng thái, ưu tiên và nhóm nghiệp vụ")} trigger={["hover", "focus"]}>
+            <Button aria-label={t("Bộ lọc")} aria-expanded={showAdvancedFilters} aria-controls="caseflow-advanced-filters"
+              icon={<FilterOutlined />} className={showAdvancedFilters || activeFilters ? "caseflow-filter-active" : ""}
+              onClick={() => setFiltersOpen(!showAdvancedFilters)}>{t("Bộ lọc")}{activeFilters ? ` (${activeFilters})` : ""}</Button>
+          </Tooltip>
+          <span className="caseflow-result-count" role="status">{taskQuery.isFetching ? t("Đang cập nhật") : showResults ? `${matchingTotal} ${t("Công việc").toLocaleLowerCase()}` : "—"}</span>
+        </div>
+        {showAdvancedFilters ? <div id="caseflow-advanced-filters" className="my-tasks-filters my-tasks-filters-v2 caseflow-advanced-filters">
           <Select
             aria-label="Lọc thời hạn"
             onChange={(value) => { setTimeFilter(value); setServerPage(1); }}
@@ -584,12 +633,131 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
             ]}
             value={groupFilter}
           />
-        </div>
+        </div> : <div id="caseflow-advanced-filters" hidden />}
 
-        {useMobileTaskCards ? (
+        {searchTerm || statusFilter !== "ACTIVE" || [timeFilter, priorityFilter, groupFilter].some((item) => item !== "all") ? (
+          <Button type="link" onClick={() => {
+            setSearchTerm(""); setDebouncedSearch(""); setStatusFilter("ACTIVE"); setServerPage(1);
+            setTimeFilter("all"); setPriorityFilter("all"); setGroupFilter("all");
+          }}>{t("Xóa bộ lọc")}</Button>
+        ) : null}
+
+        {taskQuery.isError ? (
+          <Alert type="error" showIcon title={t("Không thể tải công việc")}
+            description={getErrorMessage(taskQuery.error)}
+            action={<Button loading={taskQuery.isFetching} onClick={() => void taskQuery.refetch()}>{t("Thử lại")}</Button>} />
+        ) : awaitingResults ? (
+          <Skeleton active paragraph={{ rows: 6 }} />
+        ) : useCaseflowDesk ? (
+          <div className="caseflow-desk" ref={deskRef} style={deskHeight === undefined ? undefined : { height: deskHeight }}>
+            <section className="caseflow-queue" aria-label={t("Danh sách xử lý")}>
+              <div className="caseflow-pane-heading"><h3>{t("Danh sách xử lý")}</h3><span>{filteredItems.length}/{matchingTotal}</span></div>
+              <div className="caseflow-queue-scroll" ref={queueRef}>
+                {filteredItems.length ? filteredItems.map(item => {
+                  const due = getTaskDueMeta(item);
+                  return (
+                    <button type="button" className="caseflow-task-row" key={item.id} data-task-id={item.id}
+                      aria-current={selectedTask?.id === item.id ? "true" : undefined}
+                      disabled={!item.can_execute && !item.can_view}
+                      onKeyDown={event => {
+                        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                          event.preventDefault();
+                          const index = selectableTasks.findIndex(task => task.id === item.id);
+                          const next = selectableTasks[index + (event.key === "ArrowDown" ? 1 : -1)];
+                          if (next) {
+                            setSelectedTaskId(next.id);
+                            const row = Array.from(queueRef.current?.querySelectorAll<HTMLButtonElement>(".caseflow-task-row") ?? []).find(button => button.dataset.taskId === next.id);
+                            row?.focus();
+                          }
+                        }
+                      }}
+                      onClick={() => setSelectedTaskId(item.id)}>
+                      <span className="caseflow-task-glyph" data-priority={item.priority}><TaskTypeIcon type={item.work_type} /></span>
+                      <span className="caseflow-task-copy" data-sla={item.sla_state}>
+                        <strong>{getTaskTitle(item)}</strong>
+                        {item.organization_name && <small className="caseflow-organization">{item.organization_name}</small>}
+                        <small className="caseflow-record-id">{item.project_code || getWorkTypeLabel(item.work_type)}</small>
+                        {item.is_delegated && <small className="caseflow-delegated">Xử lý thay cho {item.delegated_from_user?.full_name || item.delegated_from_user?.username || "người ủy quyền"}</small>}
+                      </span>
+                      <span className={due.className}>{due.label}</span>
+                    </button>
+                  );
+                }) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("Không có công việc phù hợp bộ lọc")} />}
+              </div>
+              <div className="caseflow-queue-footer">
+                <Pagination current={serverPage} onChange={setServerPage} pageSize={pageSize}
+                  showSizeChanger={false} size="small" total={matchingTotal} hideOnSinglePage />
+              </div>
+            </section>
+            <section className="caseflow-detail" aria-label={t("Ngữ cảnh công việc")}>
+              {selectedTask ? <>
+                <div className="caseflow-inspector-bar">
+                  <span><FolderOpenOutlined /> {t("Chi tiết hồ sơ")}</span>
+                  <div className="caseflow-inspector-nav">
+                    <small>{selectedIndex + 1}/{selectableTasks.length}</small>
+                    <Tooltip title={t("Công việc trước (↑ trong danh sách)")} trigger={["hover", "focus"]}>
+                      <Button type="text" size="small" aria-label={t("Công việc trước")} icon={<UpOutlined />} disabled={selectedIndex <= 0} onClick={() => selectRelative(-1)} />
+                    </Tooltip>
+                    <Tooltip title={t("Công việc tiếp theo (↓ trong danh sách)")} trigger={["hover", "focus"]}>
+                      <Button type="text" size="small" aria-label={t("Công việc tiếp theo")} icon={<DownOutlined />} disabled={selectedIndex >= selectableTasks.length - 1} onClick={() => selectRelative(1)} />
+                    </Tooltip>
+                  </div>
+                </div>
+                <div className="caseflow-detail-scroll">
+                  <div className="caseflow-record-header">
+                    <div className="caseflow-record-mark"><TaskTypeIcon type={selectedTask.work_type} /></div>
+                    <div className="caseflow-record-heading">
+                      <div className="caseflow-detail-eyebrow"><span>{getWorkTypeLabel(selectedTask.work_type)}</span><span className={selectedDue?.className}>{selectedDue?.label}</span></div>
+                      <h2 className="caseflow-detail-title">{getTaskTitle(selectedTask)}</h2>
+                      <p className="caseflow-detail-org">{selectedTask.organization_name || "—"}</p>
+                      {selectedTask.project_code && <span className="caseflow-record-reference">{selectedTask.project_code}</span>}
+                    </div>
+                  </div>
+                  <dl className="caseflow-facts">
+                    <div><dt>{t("Hạn xử lý")}</dt><dd>{selectedTask.due_at ? dayjs(selectedTask.due_at).format("DD/MM/YYYY") : "—"}</dd></div>
+                    <div><dt>{t("Ưu tiên")}</dt><dd className="operator-priority" data-priority={selectedTask.priority}>{priorityMeta[selectedTask.priority].label}</dd></div>
+                    <div><dt>{t("Trạng thái")}</dt><dd>{getStatusLabel(selectedTask.status)}</dd></div>
+                  </dl>
+                  <div className="caseflow-section-heading">
+                    <h3>{t("Ngữ cảnh công việc")}</h3>
+                    <Tooltip title={t("Dữ liệu lấy từ công việc đang chọn. Quyền thao tác do máy chủ xác định.")} trigger={["hover", "focus", "click"]}>
+                      <Button type="text" size="small" aria-label={t("Giải thích ngữ cảnh công việc")} icon={<InfoCircleOutlined />} />
+                    </Tooltip>
+                  </div>
+                  <dl className="caseflow-context">
+                    <dt>{t("Người phụ trách")}</dt><dd>{formatTaskAssignee(selectedTask, displayLabel)}</dd>
+                    <dt>{t("Phân công")}</dt><dd>{selectedTask.is_delegated ? "Xử lý thay cho " + (selectedTask.delegated_from_user?.full_name || selectedTask.delegated_from_user?.username || "người ủy quyền") : t("Được phân công")}</dd>
+                    {selectedTask.escalation_level ? <><dt>{t("Mức cảnh báo")}</dt><dd>{selectedTask.escalation_level}</dd></> : null}
+                  </dl>
+                  {selectedTask.description && <p className="caseflow-description">{selectedTask.description}</p>}
+                  <details className="caseflow-record-metadata">
+                    <summary>{t("Thông tin bản ghi")}</summary>
+                    <dl className="caseflow-context">
+                      <dt>{t("Ngày tạo")}</dt><dd>{formatDateTime(selectedTask.created_at)}</dd>
+                      <dt>{t("Cập nhật cuối")}</dt><dd>{formatDateTime(selectedTask.updated_at)}</dd>
+                    </dl>
+                  </details>
+                </div>
+                <div className="caseflow-detail-footer">
+                  <div className="caseflow-access-note">
+                    {selectedTask.can_execute ? <FileTextOutlined /> : <LockOutlined />}
+                    <span><strong>{t(selectedTask.can_execute ? "Hồ sơ nguồn" : "Chỉ xem")}</strong>
+                      <small>{t(selectedTask.can_execute ? "Thao tác theo quyền hiện có." : "Không thay đổi dữ liệu nghiệp vụ.")}</small></span>
+                  </div>
+                  <Button className="operator-task-action" type={selectedTask.can_execute ? "primary" : "default"}
+                    disabled={!selectedTask.can_execute && !selectedTask.can_view}
+                    loading={openingItemId === selectedTask.id}
+                    onClick={() => void openTask(selectedTask)}>
+                    {getTaskActionLabel(selectedTask)} <ArrowRightOutlined />
+                  </Button>
+                </div>
+              </> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("Chọn công việc để xem chi tiết")} />}
+            </section>
+          </div>
+        ) : useMobileTaskCards ? (
           <div className="my-task-mobile-list">
             {mobilePageItems.length ? mobilePageItems.map((item) => {
-              const due = getDueMeta(item.due_at);
+              const due = getTaskDueMeta(item);
               return (
                 <article className="my-task-mobile-card" key={item.id}>
                   <div className="my-task-mobile-copy">
@@ -602,32 +770,32 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
                             <Tag color="purple">
                               Xử lý thay cho {item.delegated_from_user?.full_name || item.delegated_from_user?.username || "người ủy quyền"}
                             </Tag>
-                          ) : <Tag color="blue">Được phân công</Tag>}
-                          {item.project_code ? <Tag className="task-project-code">{item.project_code}</Tag> : null}
+                          ) : <Text type="secondary" className="operator-record-code">Được phân công</Text>}
+                          {item.project_code ? <span className="operator-record-code">{item.project_code}</span> : null}
                         </Space>
                       </div>
                     </div>
                     {item.description ? <p>{item.description}</p> : null}
                     <small>
                       {item.organization_name ?? getWorkTypeLabel(item.work_type)}
-                      {item.assignee ? ` · Phụ trách: ${item.assignee}` : ""}
+                      {item.assignee ? ` · Phụ trách: ${formatTaskAssignee(item, displayLabel)}` : ""}
                     </small>
                     <div className="my-task-mobile-meta">
                       <Tag color={priorityMeta[item.priority].color}>{priorityMeta[item.priority].label}</Tag>
                       <Tag>{getStatusLabel(item.status)}</Tag>
                       <span className={due.className}>
-                        {item.sla_label || due.label}
+                        {due.label}
                         {item.due_at ? ` · ${dayjs(item.due_at).format("DD/MM/YYYY")}` : ""}
                       </span>
                     </div>
                   </div>
                   <Button
                     disabled={!item.can_execute && !item.can_view}
-                    icon={<EyeOutlined />}
+                    className="operator-task-action"
                     loading={openingItemId === item.id}
                     onClick={() => void openTask(item)}
                     size="small"
-                    type="primary"
+                    type={item.can_execute ? "primary" : "default"}
                   >
                     {getTaskActionLabel(item)}
                   </Button>
@@ -671,8 +839,8 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
             }}
             rowClassName={(item) => `task-row-priority-${item.priority.toLowerCase()}`}
             rowKey="id"
-            scroll={{ x: 1040 }}
-            size="middle"
+            scroll={{ x: 900 }}
+            size="small"
           />
         )}
       </Card>
@@ -680,7 +848,7 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
       <Modal
         footer={<Button onClick={() => setHistoryItem(null)}>Đóng</Button>}
         onCancel={() => setHistoryItem(null)}
-        open={Boolean(historyItem)}
+        open={showResults && Boolean(historyItem)}
         title={<Space size={8}><span>Chi tiết công việc</span><Tag>Chỉ xem</Tag></Space>}
       >
         {historyItem ? (
@@ -691,7 +859,7 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
             <Descriptions.Item label="Hồ sơ / dự án">
               {historyItem.project_code || historyItem.organization_name || "—"}
             </Descriptions.Item>
-            <Descriptions.Item label="Người phụ trách">{historyItem.assignee || "—"}</Descriptions.Item>
+            <Descriptions.Item label="Người phụ trách">{formatTaskAssignee(historyItem, displayLabel)}</Descriptions.Item>
             <Descriptions.Item label="Hạn xử lý">{formatDateTime(historyItem.due_at)}</Descriptions.Item>
             <Descriptions.Item label="Cập nhật cuối">{formatDateTime(historyItem.updated_at)}</Descriptions.Item>
             <Descriptions.Item label="Mô tả">{historyItem.description || "—"}</Descriptions.Item>
@@ -711,9 +879,7 @@ export function MyTasksScreen({ onOpenPath }: MyTasksScreenProps) {
         />
       </Modal>
 
-      <Text className="my-tasks-updated-at" type="secondary">
-        Dữ liệu cập nhật lúc {formatDateTime(taskQuery.data?.generated_at)}
-      </Text>
+      <Text className="my-tasks-updated-at" type="secondary">{t("Dữ liệu cập nhật lúc")} {formatDateTime(showResults ? taskQuery.data?.generated_at : null)}</Text>
     </div>
   );
 }

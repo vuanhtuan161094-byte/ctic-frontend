@@ -323,18 +323,18 @@ export default function CertificateIssuanceWorkspaceModal({
       file.document_type === "certificate_pdf"
         && file.mime_type === "application/pdf"
         && file.is_current,
-    ) ?? workspace?.documents.find((file) => file.document_type === "certificate_pdf" && file.mime_type === "application/pdf")
+    )
     : undefined;
 
   useEffect(() => {
-    if (!workspace || workspace.certificate || !workspace.requires_certificate_issuance) return;
+    if (page || !workspace || workspace.certificate || !workspace.requires_certificate_issuance) return;
     form.setFieldsValue({
       cert_number: workspace.defaults.cert_number,
       issue_date: dayjs(workspace.defaults.issue_date),
       expire_date: workspace.defaults.expire_date ? dayjs(workspace.defaults.expire_date) : dayjs(workspace.defaults.issue_date).add(3, "year").subtract(1, "day"),
       change_reason: workspace.defaults.change_reason || undefined,
     });
-  }, [form, workspace]);
+  }, [form, workspace, page]);
 
   const refresh = async () => {
     await Promise.all([page ? Promise.resolve() : workspaceQuery.refetch(), onChanged?.()]);
@@ -382,7 +382,7 @@ export default function CertificateIssuanceWorkspaceModal({
       data.append("file", uploadFile);
       await api.post(`/certificates/${documentOwnerCertificate.id}/pdf`, data);
       setUploadFile(null);
-      message.success("Đã tải PDF chứng chỉ. Phiên bản mới trở thành bản hiện hành.");
+      message.success("Đã tải PDF chứng chỉ. Phiên bản tệp PDF mới trở thành bản hiện hành.");
       await refresh();
     } catch (error) {
       setUploadError(getErrorMessage(error));
@@ -425,7 +425,7 @@ export default function CertificateIssuanceWorkspaceModal({
   ];
 
   if (page) return <CertificateResourcePage data={page.data} onOpenPath={page.onOpenPath} onOpenDocument={openDocument}
-    canUpload={canUpload} uploadFile={uploadFile} uploading={uploading} uploadError={uploadError}
+    roles={roles} canUpload={canUpload} uploadFile={uploadFile} uploading={uploading} uploadError={uploadError}
     onSelectFile={file => { setUploadFile(file); setUploadError(null); }} onUpload={() => void uploadCertificatePdf()} />;
 
   return (
@@ -458,6 +458,12 @@ export default function CertificateIssuanceWorkspaceModal({
           <Space direction="vertical" size={16} style={{ width: "100%" }}>
             <Card size="small">
               <Steps responsive size="small" items={workflowItems} />
+              <div className="p09-certificate-ledger p09-issuance-ledger">
+                <div><span>Quyết định nguồn</span><strong>{workspace.decision?.decision_number || "Chưa ghi nhận"}</strong><small>{decisionType ? decisionTypeLabels[decisionType] : "Chưa có loại quyết định"}</small></div>
+                <div><span>Yêu cầu phiên bản</span><strong>{workspace.maintains_current_certificate ? "Duy trì bản hiện hành" : workspace.requires_certificate_issuance ? certificate ? "Đã phát hành" : "Cần phát hành" : "Không yêu cầu phát hành"}</strong><small>{workspace.issuance_preview.proposed_version?.version_no != null ? `Dự kiến v${workspace.issuance_preview.proposed_version.version_no}` : "Không có đề xuất phiên bản"}</small></div>
+                <div><span>Điều kiện cấp</span><strong>{workspace.eligibility_errors.length ? "Chưa đủ điều kiện" : workspace.can_issue_certificate ? "Máy chủ cho phép" : "Không có quyền cấp hiện tại"}</strong><small>{workspace.eligibility_errors.length ? `${workspace.eligibility_errors.length} điều kiện cần xử lý` : "Kiểm tra lại khi xác nhận"}</small></div>
+                <div><span>Quyền tài khoản</span><strong>{canIssue ? "Người ra quyết định" : "Chỉ xem"}</strong><small>Không thay thế kiểm tra máy chủ</small></div>
+              </div>
             </Card>
 
             {workspace.eligibility_errors.length && workspace.requires_certificate_issuance && !certificate ? (
@@ -563,7 +569,7 @@ export default function CertificateIssuanceWorkspaceModal({
                   <Descriptions.Item label="Ngày cấp mới">{formatDate(workspace.issuance_preview.proposed_version?.issue_date)}</Descriptions.Item>
                   <Descriptions.Item label="Ngày hết hạn mới">{formatDate(workspace.issuance_preview.proposed_version?.expire_date)}</Descriptions.Item>
                   <Descriptions.Item label="Số chứng chỉ dự kiến">{workspace.issuance_preview.proposed_version?.cert_number || workspace.defaults.cert_number}</Descriptions.Item>
-                  <Descriptions.Item label="Phiên bản dự kiến">{workspace.issuance_preview.proposed_version?.version_no ?? 1}</Descriptions.Item>
+                  <Descriptions.Item label="Phiên bản dự kiến">{workspace.issuance_preview.proposed_version?.version_no ?? "Chưa ghi nhận"}</Descriptions.Item>
                   <Descriptions.Item label="Địa điểm chứng nhận mới" span="filled">
                     {parseSites(workspace.issuance_preview.proposed_version?.site_snapshot_json).length
                       ? <List
@@ -612,6 +618,7 @@ export default function CertificateIssuanceWorkspaceModal({
                     style={{ marginBottom: 16 }}
                   />
                   <Button
+                    aria-label={isRecertification ? "Phát hành chứng chỉ tái chứng nhận" : isReissue ? "Phát hành phiên bản chứng chỉ mới" : "Phát hành chứng chỉ"}
                     disabled={!workspace.can_issue_certificate || !canIssue}
                     htmlType="submit"
                     icon={<SafetyCertificateOutlined />}
@@ -673,7 +680,7 @@ export default function CertificateIssuanceWorkspaceModal({
 
                   <Space wrap>
                     {currentPdf ? <Button icon={<EyeOutlined />} loading={openingDocumentId === currentPdf.id} onClick={() => void openDocument(currentPdf)}>Mở PDF nội bộ</Button> : null}
-                    {publicPdfUrl ? <Button href={publicPdfUrl} icon={<EyeOutlined />} target="_blank">Tra cứu công khai</Button> : null}
+                    {publicPdfUrl ? <Button aria-label="Mở PDF công khai" href={publicPdfUrl} icon={<EyeOutlined />} target="_blank" rel="noopener noreferrer">Mở PDF công khai</Button> : null}
                     {qrUrl ? <Button href={qrUrl} icon={<QrcodeOutlined />} target="_blank" type="primary">Tải QR</Button> : null}
                   </Space>
 

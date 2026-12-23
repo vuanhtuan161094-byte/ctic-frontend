@@ -1,3 +1,5 @@
+import { useLanguage } from "../../lib/ui-language";
+import { businessDate } from "../../lib/business-date";
 import { Tooltip } from "antd";
 
 import type { SemanticTone, StatusDefinition, StatusDomain } from "./types";
@@ -30,6 +32,8 @@ export const DOMAIN_STATUS_VOCABULARY: StatusVocabulary = {
     EXPIRED: definition("Hết hiệu lực", "inactive"), CANCELLED: definition("Đã hủy", "inactive"),
   },
   case: {
+    in_progress: definition("Đang thực hiện", "info"), completed: definition("Hoàn tất", "positive"),
+    cancelled: definition("Đã hủy", "inactive"), suspended: definition("Đình chỉ", "critical"),
     draft: definition("Hồ sơ mới", "neutral"), certification_approved: definition("Đã chấp thuận chứng nhận", "positive"),
     certification_rejected: definition("Không chấp thuận chứng nhận", "critical"), decision_deferred: definition("Tạm hoãn quyết định", "attention"),
   },
@@ -142,13 +146,13 @@ export function resolveDomainStatus(domain: StatusDomain, code: string): StatusD
 
 export function DomainStatusBadge({ domain, code, label, tone }: DomainStatusBadgeProps) {
   const resolved = resolveDomainStatus(domain, code);
-  const content = label ?? resolved.label;
+  const { displayLabel } = useLanguage();
+  const content = label ?? displayLabel(resolved.label);
   return (
-    <Tooltip title={`${domain}: ${code}`}>
+
       <span className={`cmp-status-badge cmp-tone-${tone ?? resolved.tone}`} data-status-domain={domain} data-status-code={code}>
         {content}
       </span>
-    </Tooltip>
   );
 }
 
@@ -172,11 +176,12 @@ export interface DeadlineSlaBadgeProps {
 export function DeadlineSlaBadge({ state, dueAt, explanation, formattedDueAt }: DeadlineSlaBadgeProps) {
   const effectiveState: DeadlineSlaState = state !== "NOT_APPLICABLE" && !dueAt ? "NOT_CONFIGURED" : state;
   const resolved = SLA_DEFINITIONS[effectiveState];
-  const dateLabel = dueAt ? (formattedDueAt ?? dueAt) : undefined;
-  const tooltip = [dateLabel ? `Hạn: ${dateLabel}` : undefined, explanation].filter(Boolean).join(" · ");
+  const {displayLabel, language} = useLanguage();
+  const dateLabel = dueAt ? (formattedDueAt ?? businessDate(dueAt,language,dueAt.includes("T"))) : undefined;
+  const tooltip = [dateLabel ? `${displayLabel("Hạn")}: ${dateLabel}` : undefined, explanation].filter(Boolean).join(" · ");
   const badge = (
     <span className={`cmp-status-badge cmp-tone-${resolved.tone}`} data-sla-state={effectiveState}>
-      {resolved.label}{dateLabel ? ` · ${dateLabel}` : ""}
+      {displayLabel(resolved.label)}{dateLabel ? ` · ${dateLabel}` : ""}
     </span>
   );
   return tooltip ? <Tooltip title={tooltip}>{badge}</Tooltip> : badge;

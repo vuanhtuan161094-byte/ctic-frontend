@@ -7,13 +7,43 @@ on:
     paths:
       - "app/globals.css"
       - "app/components/certification-audit/**"
+      - "app/components/AuditExecutionWorkspaceModal.tsx"
+      - "app/components/certification-review/**"
+      - "app/components/certification-decision/**"
+      - "app/components/certificate-workspace/**"
+      - "app/components/CertificateIssuanceWorkspaceModal.tsx"
+      - "app/components/CertificateSuspensionCasePanel.tsx"
+      - "e2e/specs/certificate-empty-state-layout.spec.mjs"
+      - "e2e/specs/certificate-suspension-case-layout.spec.mjs"
+      - "app/components/TechnicalReviewWorkspaceModal.tsx"
+      - "app/components/CertificationResultWorkspaceModal.tsx"
+      - "app/components/design-system/review-decision-precision.css"
+      - "e2e/specs/technical-review-layout.spec.mjs"
+      - "app/components/certification-cap/**"
+      - "app/components/design-system/audit-execution-precision.css"
+      - "e2e/specs/cap-attachment-review.spec.mjs"
       - "app/components/CertificationProjectDetailScreen.tsx"
+      - "app/components/CommercialDocumentsPanel.tsx"
+      - "app/components/AuditProgramPanel.tsx"
+      - "app/components/ScheduleResourcesScreen.tsx"
+      - "app/components/AuditDocumentCenterModal.tsx"
+      - "app/components/design-system/audit-planning-precision.css"
+      - "app/components/certification-case/CertificationCaseProgress.tsx"
+      - "app/components/design-system/commercial-programme-precision.css"
+      - "app/components/DashboardShell.tsx"
+      - "e2e/scripts/focused-evidence.mjs"
       - "e2e/specs/audit-workspace-layout.spec.mjs"
       - "e2e/specs/audit-team-assignment-layout.spec.mjs"
       - "e2e/specs/login-screen-layout.spec.mjs"
       - "e2e/helpers/quality.mjs"
       - ".github/workflows/ux-focused-visual-qa.yml"
   workflow_dispatch:
+    inputs:
+      scope:
+        description: "Targeted evidence only; full browser quality remains required"
+        type: choice
+        options: [all, p09-commercial, p09-navigation, p09-history, p09-programme, p09-f04-f05, p09-f09-f10, p09-f11-f13, p09-certificate-lifecycle]
+        default: all
 
 permissions:
   contents: read
@@ -43,8 +73,40 @@ jobs:
         run: npm --prefix e2e ci
       - name: Install Chromium
         run: cd e2e && npx playwright install --with-deps chromium
-      - name: Capture login, dossier, appointment and seven audit sections
-        run: cd e2e && ./node_modules/.bin/playwright test specs/login-screen-layout.spec.mjs specs/audit-workspace-layout.spec.mjs specs/audit-team-assignment-layout.spec.mjs --workers=1 --retries=0
+      - name: Capture independent evidence groups
+        env:
+          EVIDENCE_SCOPE: ${{ inputs.scope || 'all' }}
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/e2e/test-results/focused-results.json
+        working-directory: e2e
+        shell: bash
+        run: |
+          args=(--workers=1 --retries=0 --reporter=list,html,json)
+          case "$EVIDENCE_SCOPE" in
+            all) files=(specs/login-screen-layout.spec.mjs specs/audit-workspace-layout.spec.mjs specs/audit-team-assignment-layout.spec.mjs specs/cap-attachment-review.spec.mjs specs/technical-review-layout.spec.mjs specs/certificate-empty-state-layout.spec.mjs specs/certificate-suspension-case-layout.spec.mjs);;
+            p09-commercial) files=(specs/audit-team-assignment-layout.spec.mjs); args+=(--grep 'P09 evidence: contract and F18');;
+            p09-navigation) files=(specs/audit-team-assignment-layout.spec.mjs); args+=(--grep 'P09 evidence: native case progress');;
+            p09-history) files=(specs/audit-team-assignment-layout.spec.mjs); args+=(--grep 'P09 evidence: document history');;
+            p09-programme) files=(specs/audit-team-assignment-layout.spec.mjs); args+=(--grep 'P09 evidence: F03 programme');;
+            p09-f04-f05) files=(specs/audit-workspace-layout.spec.mjs specs/audit-team-assignment-layout.spec.mjs); args+=(--grep 'project team assignment|audit team section|audit plan section|P09 evidence: F04|P09 evidence: F05');;
+            p09-f09-f10) files=(specs/audit-team-assignment-layout.spec.mjs specs/cap-attachment-review.spec.mjs); args+=(--grep 'P09 evidence: F09|P09 evidence: F10|CAP review rejects a replaced attachment');;
+            p09-f11-f13) files=(specs/technical-review-layout.spec.mjs);;
+            p09-certificate-lifecycle) files=(specs/certificate-empty-state-layout.spec.mjs specs/certificate-suspension-case-layout.spec.mjs);;
+            *) echo "Unknown evidence scope"; exit 2;;
+          esac
+          ./node_modules/.bin/playwright test "${files[@]}" "${args[@]}"
+      - name: Index lightweight exact-SHA evidence
+        if: always()
+        env:
+          EVIDENCE_SCOPE: ${{ inputs.scope || 'all' }}
+        run: node e2e/scripts/focused-evidence.mjs
+      - name: Upload lightweight review images and manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cmp-ux-review-light-${{ github.run_attempt }}
+          path: e2e/focused-review
+          if-no-files-found: error
+          retention-days: 14
       - name: Upload screenshots and reports
         if: always()
         uses: actions/upload-artifact@v4

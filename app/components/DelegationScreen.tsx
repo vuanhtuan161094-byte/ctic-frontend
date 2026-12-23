@@ -2,11 +2,13 @@
 
 import { DeleteOutlined, PlusOutlined, ReloadOutlined } from "@ant-design/icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { App, Button, Card, DatePicker, Form, Input, Modal, Select, Space, Table, Tag, Typography } from "antd";
+import { Alert, Pagination, App, Button, Card, DatePicker, Form, Input, Modal, Select, Space, Table, Tag, Typography } from "antd";
 import type { TableColumnsType } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
+import { ResponsiveCardList } from "./design-system";
+import { useLanguage } from "../lib/ui-language";
 import { api, getErrorMessage } from "../lib/api";
 import { invalidatePersonalWorkflowQueries } from "../lib/workspace-query-cache";
 
@@ -84,7 +86,11 @@ export function DelegationScreen({ roles }: { roles: string[] }) {
   const queryClient = useQueryClient();
   const [form] = Form.useForm<FormValues>();
   const [open, setOpen] = useState(false);
-  const [governanceFilters, setGovernanceFilters] = useState<GovernanceFilters>({});
+  const [governanceFilters, updateFilters] = useState<GovernanceFilters>({});
+  const setGovernanceFilters = (next: Parameters<typeof updateFilters>[0]) => {
+    setPage(1);
+    updateFilters(next);
+  };
   const isAdmin = roles.some((role) => role.trim().toLowerCase() === "admin");
   const scopeType = Form.useWatch("scope_type", form) ?? "ACTION";
   const delegatorUserId = Form.useWatch("delegator_user_id", form);
@@ -140,7 +146,27 @@ export function DelegationScreen({ roles }: { roles: string[] }) {
     onError: (error) => message.error(getErrorMessage(error)),
   });
 
-  const columns = useMemo<TableColumnsType<DelegationRecord>>(() => [
+  const { t } = useLanguage();
+  const [page, setPage] = useState(1);
+  const records = recordsQuery.data ?? [];
+  const current = Math.min(page, Math.max(1, Math.ceil(records.length / 10)));
+  const revokeButton = (item: DelegationRecord) => ["ACTIVE", "SCHEDULED"].includes(item.status) ? (
+        <Button
+          danger
+          aria-label={t("Thu hồi ủy quyền")}
+          icon={<DeleteOutlined />}
+          loading={revokeMutation.isPending && revokeMutation.variables === item.id}
+          onClick={() => modal.confirm({
+            title: "Thu hồi ủy quyền?",
+            content: "Quyền xử lý thay sẽ dừng ngay lập tức; lịch sử vẫn được giữ.",
+            okText: "Thu hồi",
+            okButtonProps: { danger: true },
+            cancelText: "Hủy",
+            onOk: async () => revokeMutation.mutateAsync(item.id),
+          })}
+        />
+      ) : null;
+  const columns: TableColumnsType<DelegationRecord> = [
     {
       title: "Người ủy quyền",
       render: (_, item) => item.delegator.full_name || item.delegator.username,
@@ -176,23 +202,9 @@ export function DelegationScreen({ roles }: { roles: string[] }) {
     {
       title: "",
       width: 90,
-      render: (_, item) => ["ACTIVE", "SCHEDULED"].includes(item.status) ? (
-        <Button
-          danger
-          icon={<DeleteOutlined />}
-          loading={revokeMutation.isPending && revokeMutation.variables === item.id}
-          onClick={() => modal.confirm({
-            title: "Thu hồi ủy quyền?",
-            content: "Quyền xử lý thay sẽ dừng ngay lập tức; lịch sử vẫn được giữ.",
-            okText: "Thu hồi",
-            okButtonProps: { danger: true },
-            cancelText: "Hủy",
-            onOk: async () => revokeMutation.mutateAsync(item.id),
-          })}
-        />
-      ) : null,
+      render: (_, item) => revokeButton(item),
     },
-  ], [modal, revokeMutation]);
+  ];
 
   const candidateOptions = (candidatesQuery.data ?? []).map((candidate) => ({
     value: candidate.id,
@@ -252,13 +264,38 @@ export function DelegationScreen({ roles }: { roles: string[] }) {
         </Card>
       ) : null}
       <Card>
+        {recordsQuery.isError ? <Alert type="error" showIcon message={t("Không tải được danh sách ủy quyền")}
+          action={<Button onClick={() => void recordsQuery.refetch()}>{t("Thử lại")}</Button>} /> : recordsQuery.isLoading
+          ? <Card loading /> : <>
+        <div className="cmp-data-table--responsive">
         <Table
+          pagination={{ current, pageSize: 10, showSizeChanger: false, onChange: setPage }}
           columns={columns}
           dataSource={recordsQuery.data ?? []}
           loading={recordsQuery.isLoading}
           rowKey="id"
           scroll={{ x: 1200 }}
         />
+        </div>
+        <ResponsiveCardList items={records.slice((current - 1) * 10, current * 10).map(item => ({
+          key: item.id,
+          title: item.delegate.full_name || item.delegate.username,
+          status: <Tag>{statusLabels[item.status]}</Tag>,
+          fields: [
+            { key: "from", label: "Người ủy quyền", value: item.delegator.full_name || item.delegator.username },
+            { key: "to", label: "Người xử lý thay", value: item.delegate.full_name || item.delegate.username },
+            { key: "start", label: "Từ", value: dayjs(item.effective_from).format("DD/MM/YYYY HH:mm") },
+            { key: "end", label: "Đến", value: dayjs(item.effective_to).format("DD/MM/YYYY HH:mm") },
+            { key: "scope", label: "Phạm vi", value: item.scope_type === "PROJECT_ACTION" ? item.project?.project_code || "Dự án được chỉ định" : "Toàn hệ thống theo hành động" },
+            { key: "actions", label: "Hành động", value: item.action_codes.map(code => actionLabels.get(code) ?? code).join(", ") },
+            { key: "reason", label: "Lý do", value: item.reason },
+          ],
+          actions: revokeButton(item),
+        }))} />
+        {records.length > 10 && <div className="management-mobile-pagination">
+          <Pagination size="small" current={current} onChange={setPage} total={records.length} pageSize={10} showSizeChanger={false} />
+        </div>}
+        </>}
       </Card>
       <Modal
         cancelText="Hủy"

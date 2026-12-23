@@ -68,6 +68,12 @@ test("customer schedule shows full Vietnamese audit types on desktop, laptop and
   await routeSchedule(page, () => ({ status: 200, body: plans }));
   await page.goto("/portal/calendar");
   await expect(page.getByRole("heading", { name: "Lịch đánh giá" })).toBeVisible();
+  const search = page.getByRole("textbox", { name: "Tìm kế hoạch, địa điểm, tổ chức" });
+  await search.fill("AUD-2026-0012 cong nghiep");
+  await expect(page.locator(".customer-records-toolbar")).toContainText("1 kết quả");
+  await search.fill("unknown-plan");
+  await page.getByRole("button", { name: "Xóa bộ lọc" }).click();
+  await expect(page.locator(".customer-records-toolbar")).toContainText("12 kết quả");
   const sizes = testInfo.project.name === "desktop-1440x900"
     ? [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]
     : [{ width: 390, height: 844 }];

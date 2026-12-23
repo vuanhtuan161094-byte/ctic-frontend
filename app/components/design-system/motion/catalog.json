@@ -1,0 +1,372 @@
+{
+  "version": 1,
+  "status": "PILOT_NOT_ROLLED_OUT",
+  "tokens": {
+    "quick": 120,
+    "normal": 180,
+    "enter": 240,
+    "easing": "cubic-bezier(.2,.75,.25,1)"
+  },
+  "patterns": [
+    {
+      "id": "EM01",
+      "group": "Controls",
+      "name": "Button press",
+      "durationMs": 120,
+      "behavior": "scale .985",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "PILOT_EXAMPLE"
+    },
+    {
+      "id": "EM02",
+      "group": "Controls",
+      "name": "Hover",
+      "durationMs": 120,
+      "behavior": "color/border",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "SPEC_ONLY"
+    },
+    {
+      "id": "EM03",
+      "group": "Controls",
+      "name": "Focus visible",
+      "durationMs": 0,
+      "behavior": "outline",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "SPEC_ONLY"
+    },
+    {
+      "id": "EM04",
+      "group": "Controls",
+      "name": "Disabled",
+      "durationMs": 0,
+      "behavior": "no movement",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "SPEC_ONLY"
+    },
+    {
+      "id": "EM05",
+      "group": "Controls",
+      "name": "Toggle",
+      "durationMs": 180,
+      "behavior": "indicator transform",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "SPEC_ONLY"
+    },
+    {
+      "id": "EM06",
+      "group": "Navigation",
+      "name": "Selected record",
+      "durationMs": 240,
+      "behavior": "opacity + 6px",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "PILOT_EXAMPLE"
+    },
+    {
+      "id": "EM07",
+      "group": "Navigation",
+      "name": "Tab selection",
+      "durationMs": 180,
+      "behavior": "indicator",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "SPEC_ONLY"
+    },
+    {
+      "id": "EM08",
+      "group": "Navigation",
+      "name": "Back navigation",
+      "durationMs": 0,
+      "behavior": "restore focus/filter",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "SPEC_ONLY"
+    },
+    {
+      "id": "EM09",
+      "group": "Navigation",
+      "name": "Disclosure",
+      "durationMs": 180,
+      "behavior": "fade",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "SPEC_ONLY"
+    },
+    {
+      "id": "EM10",
+      "group": "Navigation",
+      "name": "Side panel",
+      "durationMs": 240,
+      "behavior": "existing drawer",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "SPEC_ONLY"
+    },
+    {
+      "id": "EM11",
+      "group": "Search",
+      "name": "Command palette",
+      "durationMs": 240,
+      "behavior": "dialog/focus",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "PILOT_EXAMPLE"
+    },
+    {
+      "id": "EM12",
+      "group": "Search",
+      "name": "Palette selection",
+      "durationMs": 120,
+      "behavior": "background",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "SPEC_ONLY"
+    },
+    {
+      "id": "EM13",
+      "group": "Search",
+      "name": "Search result",
+      "durationMs": 180,
+      "behavior": "reveal",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "PILOT_EXAMPLE"
+    },
+    {
+      "id": "EM14",
+      "group": "Search",
+      "name": "Filter applied",
+      "durationMs": 120,
+      "behavior": "chip color",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "SPEC_ONLY"
+    },
+    {
+      "id": "EM15",
+      "group": "Search",
+      "name": "No result",
+      "durationMs": 0,
+      "behavior": "text",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "SPEC_ONLY"
+    },
+    {
+      "id": "EM16",
+      "group": "Async",
+      "name": "Save pending",
+      "durationMs": 0,
+      "behavior": "disable duplicate submit",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "PILOT_EXAMPLE"
+    },
+    {
+      "id": "EM17",
+      "group": "Async",
+      "name": "Save success",
+      "durationMs": 240,
+      "behavior": "confirmed result only",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "PILOT_EXAMPLE"
+    },
+    {
+      "id": "EM18",
+      "group": "Async",
+      "name": "Save error",
+      "durationMs": 180,
+      "behavior": "preserve input",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "PILOT_EXAMPLE"
+    },
+    {
+      "id": "EM19",
+      "group": "Async",
+      "name": "Skeleton",
+      "durationMs": 1000,
+      "behavior": "only while pending",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "PILOT_EXAMPLE"
+    },
+    {
+      "id": "EM20",
+      "group": "Async",
+      "name": "Retry",
+      "durationMs": 0,
+      "behavior": "explicit action",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "PILOT_EXAMPLE"
+    },
+    {
+      "id": "EM21",
+      "group": "Records",
+      "name": "Row hover",
+      "durationMs": 120,
+      "behavior": "background",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "SPEC_ONLY"
+    },
+    {
+      "id": "EM22",
+      "group": "Records",
+      "name": "Row selected",
+      "durationMs": 120,
+      "behavior": "background/focus",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "PILOT_EXAMPLE"
+    },
+    {
+      "id": "EM23",
+      "group": "Records",
+      "name": "Cell edit",
+      "durationMs": 180,
+      "behavior": "context reveal",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "SPEC_ONLY"
+    },
+    {
+      "id": "EM24",
+      "group": "Records",
+      "name": "Fixed action",
+      "durationMs": 0,
+      "behavior": "no sticky motion",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "SPEC_ONLY"
+    },
+    {
+      "id": "EM25",
+      "group": "Records",
+      "name": "Sort/filter",
+      "durationMs": 0,
+      "behavior": "no stagger",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "SPEC_ONLY"
+    },
+    {
+      "id": "EM26",
+      "group": "Workflow",
+      "name": "Current stage",
+      "durationMs": 240,
+      "behavior": "scaleX actual state",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "PILOT_EXAMPLE"
+    },
+    {
+      "id": "EM27",
+      "group": "Workflow",
+      "name": "Completed stage",
+      "durationMs": 180,
+      "behavior": "label/color",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "SPEC_ONLY"
+    },
+    {
+      "id": "EM28",
+      "group": "Workflow",
+      "name": "Blocked stage",
+      "durationMs": 0,
+      "behavior": "visible reason",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "SPEC_ONLY"
+    },
+    {
+      "id": "EM29",
+      "group": "Workflow",
+      "name": "Audit history",
+      "durationMs": 180,
+      "behavior": "entry reveal",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "SPEC_ONLY"
+    },
+    {
+      "id": "EM30",
+      "group": "Workflow",
+      "name": "Deadline warning",
+      "durationMs": 0,
+      "behavior": "persistent label",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "SPEC_ONLY"
+    },
+    {
+      "id": "EM31",
+      "group": "Feedback",
+      "name": "Tooltip",
+      "durationMs": 150,
+      "behavior": "hover/focus",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "SPEC_ONLY"
+    },
+    {
+      "id": "EM32",
+      "group": "Feedback",
+      "name": "Popover",
+      "durationMs": 180,
+      "behavior": "anchored entry",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "SPEC_ONLY"
+    },
+    {
+      "id": "EM33",
+      "group": "Feedback",
+      "name": "Confirm dialog",
+      "durationMs": 240,
+      "behavior": "focus",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "SPEC_ONLY"
+    },
+    {
+      "id": "EM34",
+      "group": "Feedback",
+      "name": "Toast",
+      "durationMs": 180,
+      "behavior": "readable lifetime",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "SPEC_ONLY"
+    },
+    {
+      "id": "EM35",
+      "group": "Feedback",
+      "name": "Notification update",
+      "durationMs": 180,
+      "behavior": "single badge change",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "SPEC_ONLY"
+    },
+    {
+      "id": "EM36",
+      "group": "Documents",
+      "name": "Upload",
+      "durationMs": 0,
+      "behavior": "measured progress only",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "SPEC_ONLY"
+    },
+    {
+      "id": "EM37",
+      "group": "Documents",
+      "name": "Download ready",
+      "durationMs": 180,
+      "behavior": "actual completion",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "SPEC_ONLY"
+    },
+    {
+      "id": "EM38",
+      "group": "Documents",
+      "name": "Validation error",
+      "durationMs": 0,
+      "behavior": "field focus",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "SPEC_ONLY"
+    },
+    {
+      "id": "EM39",
+      "group": "Documents",
+      "name": "Read-only guard",
+      "durationMs": 0,
+      "behavior": "explicit reason",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "SPEC_ONLY"
+    },
+    {
+      "id": "EM40",
+      "group": "Documents",
+      "name": "Chart update",
+      "durationMs": 240,
+      "behavior": "changed series",
+      "reducedMotion": "instant state; static text and focus",
+      "status": "SPEC_ONLY"
+    }
+  ]
+}

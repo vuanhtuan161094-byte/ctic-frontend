@@ -17,7 +17,11 @@ const dashboardSource = readFileSync(
 const styles = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 
 test("certification project is one operational workspace with cycle selection only", () => {
-  assert.doesNotMatch(detailSource, /activeWorkspaceTab|project-workspace-tabs|AuditProgramPanel|AuditPlanWorkspaceDrawer/);
+  assert.doesNotMatch(detailSource, /activeWorkspaceTab|project-workspace-tabs|AuditPlanWorkspaceDrawer/);
+  // Explicit focused F03 entry is not a second operational dossier or tab.
+  assert.match(detailSource, /focusedArea === "audit-program"[\s\S]*?programmeAccess\?\.read[\s\S]*?<AuditProgramPanel/);
+  assert.match(detailSource, /focusedArea !== "commercial" && focusedArea !== "audit-program" && <>/);
+  assert.equal((detailSource.match(/<AuditProgramPanel\b/g) ?? []).length, 1);
   assert.match(detailSource, /title="Chu kỳ chứng nhận"/);
   assert.match(detailSource, /Hồ sơ chứng nhận lần đầu/);
   assert.match(detailSource, /Hồ sơ dùng chung \/ xuyên chu kỳ/);

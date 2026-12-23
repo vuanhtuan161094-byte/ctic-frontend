@@ -28,6 +28,7 @@ export function DocumentPreviewModal({ file, onClose }: Props) {
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     let nativeUrl: string | null = null;
     if (!file) return undefined;
 
@@ -37,7 +38,7 @@ export function DocumentPreviewModal({ file, onClose }: Props) {
       setError(null);
       setLoading(true);
     });
-    void api.get<Blob>(`/document-files/${file.id}/download`, { responseType: "blob", timeout: 120_000 })
+    void api.get<Blob>(`/document-files/${file.id}/download`, { responseType: "blob", timeout: 120_000, signal: controller.signal })
       .then(async (response) => {
         const mime = inferDocumentMimeType(file.original_name, String(response.headers["content-type"] ?? file.mime_type ?? ""));
         const blob = response.data instanceof Blob && response.data.type === mime
@@ -57,6 +58,7 @@ export function DocumentPreviewModal({ file, onClose }: Props) {
 
     return () => {
       active = false;
+      controller.abort();
       if (nativeUrl) URL.revokeObjectURL(nativeUrl);
     };
   }, [file]);

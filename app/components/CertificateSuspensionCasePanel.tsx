@@ -86,11 +86,13 @@ export function CertificateSuspensionCasePanel({ certificateId, projectId, roles
   });
   const data = recordQuery.data;
   const isLate = data?.deadline.after_maximum ?? false;
+  const availableChoices = choices.filter(choice => !isLate || !["EXTEND_3_MONTHS", "RECOMMEND_RESTORE"].includes(choice.value));
+  const actionAvailable = availableChoices.some(choice => choice.value === action);
   const pending = [data?.extension, data?.recommendation].filter(
     (item): item is CaseRecord => Boolean(item?.status === "pending" && item.evidence),
   );
   const sendRequest = async () => {
-    if (!reviewerId || !/^[0-9a-f-]{36}$/i.test(f11Id.trim()) ||
+    if (!actionAvailable || !reviewerId || !/^[0-9a-f-]{36}$/i.test(f11Id.trim()) ||
         reason.trim().length < 20 || correctiveEvidence.trim().length < 8) return;
     setSaving(true);
     setOperationError(null);
@@ -164,9 +166,9 @@ export function CertificateSuspensionCasePanel({ certificateId, projectId, roles
             <Card size="small" title="Lập đề nghị xem xét đình chỉ">
               <Space orientation="vertical" size="small" style={{ width: "100%" }}>
                 <Text>Loại đề nghị</Text>
-                <Select aria-label="Loại đề nghị đình chỉ" value={action} onChange={setAction}
-                  options={choices.filter((choice) => !isLate ||
-                    !["EXTEND_3_MONTHS", "RECOMMEND_RESTORE"].includes(choice.value))}
+                <Select aria-label="Loại đề nghị đình chỉ" value={actionAvailable ? action : undefined} onChange={setAction}
+                  placeholder="Chọn đề nghị phù hợp"
+                  options={availableChoices}
                   style={{ width: "100%" }} />
                 <Text>Mã hồ sơ thẩm xét F.11 đã hoàn thành (UUID)</Text>
                 <Input aria-label="Mã thẩm xét F11" value={f11Id} onChange={(event) => setF11Id(event.target.value)}
@@ -188,7 +190,7 @@ export function CertificateSuspensionCasePanel({ certificateId, projectId, roles
                   value={correctiveEvidence} onChange={(event) => setCorrectiveEvidence(event.target.value)}
                   placeholder="Ví dụ: mã hồ sơ CAP / tài liệu đã kiểm soát" />
                 <Button type="primary" loading={saving}
-                  disabled={!reviewerId || !/^[0-9a-f-]{36}$/i.test(f11Id.trim()) ||
+                  disabled={!actionAvailable || !reviewerId || !/^[0-9a-f-]{36}$/i.test(f11Id.trim()) ||
                     reason.trim().length < 20 || correctiveEvidence.trim().length < 8}
                   onClick={() => void sendRequest()}>
                   Gửi đề nghị thẩm xét độc lập

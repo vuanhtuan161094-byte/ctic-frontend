@@ -2,6 +2,8 @@
 
 import { Button, Card, Checkbox, ConfigProvider, Form, Input, Space } from "antd";
 import { useState } from "react";
+import motionSampleHtml from "./motion/enterprise-motion.html?raw";
+import { AssuranceMotionPilot } from "./motion/AssuranceMotionPilot";
 
 import { PLATFORM_BRANDING } from "../../lib/platform-branding";
 import {
@@ -39,6 +41,8 @@ export function DesignSystemShowcase() {
   const [query, setQuery] = useState("");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+
+  if (new URLSearchParams(window.location.search).has("motion")) return <AssuranceMotionPilot />;
 
   return (
     <ConfigProvider theme={{ token: { colorPrimary: PLATFORM_BRANDING.primaryColor, borderRadius: 10 } }}>
@@ -121,6 +125,12 @@ export function DesignSystemShowcase() {
           <ActivityTimeline events={[{ key: "1", title: "Đã gửi hồ sơ", actor: "Người dùng minh họa", time: "09:15 · 03/09/2026" }]} />
           <GovernedDocumentCard title="Kế hoạch đánh giá" documentClass="Tài liệu được kiểm soát" version="Phiên bản 03" visibility="Nội bộ" statusDomain="generatedDocument" statusCode="ISSUED" />
           <ActionGuard allowed={false} reason="Bạn không phải người được phân công."><Button type="primary">Phê duyệt</Button></ActionGuard>
+        </section>
+
+        <section className="cmp-section-stack">
+          <SectionHeader title="Assurance Motion · Golden Samples" description="Năm mẫu tương tác cô lập, không kết nối nghiệp vụ." />
+          <a href="?design-system&motion">Mở Assurance Motion React V2</a>
+          <iframe title="Assurance Motion — mẫu tương tác" srcDoc={motionSampleHtml} sandbox="allow-scripts" style={{ width: "100%", height: 760, border: "1px solid var(--cmp-border-soft, #dce3e6)", borderRadius: 10 }} />
         </section>
 
         <DetailDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title="Chi tiết hồ sơ" size="lg">

@@ -127,6 +127,12 @@ test("customer document inbox handles dense requests and keeps both upload actio
     await captureVisualBaseline(page, testInfo, `customer-documents-inbox-${size.width}`);
   }
 
+  const search = page.getByRole("textbox", { name: "Tìm yêu cầu tài liệu" });
+  await search.fill("ban-gui-truoc.pdf xac nhan");
+  await expect(page.locator(".customer-records-toolbar")).toContainText("1 kết quả");
+  await search.fill("no-such-request");
+  await page.getByRole("button", { name: "Xóa bộ lọc" }).click();
+  await expect(page.locator(".customer-records-toolbar")).toContainText("12 kết quả");
   const applicationUploadTrigger = page.locator(".ant-collapse-extra button").first();
   await applicationUploadTrigger.click();
   const applicationDialog = page.getByRole("dialog", { name: /Tải tài liệu · DK-2026-0001/ });

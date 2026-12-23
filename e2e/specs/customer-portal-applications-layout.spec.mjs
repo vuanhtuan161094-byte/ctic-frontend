@@ -171,3 +171,64 @@ test("customer application form keeps its dialog and save action inside common v
   expect(unexpectedWrites).toEqual([]);
   expect(runtime.issues.filter((issue) => !issue.includes("Warning: [antd:"))).toEqual([]);
 });
+
+test("application history, filtered workbook and exact case are usable across languages", async ({ page }, info) => {
+  const writes = [];
+  const rows = applications.map((row, index) => ({
+    ...row, application_date: (2015 + index) + "-10-18",
+    portal_status: "IN_CERTIFICATION", can_edit: false, can_submit: false,
+    project: { id: "project-" + index, project_code: "SYN-" + index },
+    certification_scope: index === 11 ? "=2+2" : row.certification_scope,
+    sites: [...row.sites, { site_name: "Kho " + index, address: "Đà Nẵng", employee_count: 30, activities: "物流" }],
+  }));
+  await page.addInitScript(value => sessionStorage.setItem("ctic_cmp_session", JSON.stringify(value)), session);
+  await page.route("http://127.0.0.1:3000/**", async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (route.request().method() !== "GET") writes.push(path);
+    const responses = {
+      "/auth/me": { user: { ...session.user, permissions: ["customer_portal.access"] } },
+      "/platform-branding": {}, "/customer-portal/me/profile": [organization],
+      "/customer-portal/me/applications": rows,
+      "/customer-portal/me/notifications": { items: [], summary: { total: 0, unread: 0 } },
+    };
+    await route.fulfill({ json: responses[path] ?? [] });
+  });
+  await page.goto("/portal/applications");
+  await expect(page.locator(".r1-record-tools")).toBeVisible();
+  for (const [lang, label, search, download] of [
+    ["vi", "Xem chi tiết", "Tìm đơn, tiêu chuẩn, địa điểm", "Xuất Excel"],
+    ["en", "View details", "Search applications, standards or sites", "Export Excel"],
+    ["zh-CN", "查看详情", "搜索申请、标准或场所", "导出 Excel"],
+  ]) {
+    await page.evaluate(value => localStorage.setItem("cmp.ui.language", value), lang);
+    await page.reload();
+    await page.getByLabel(search).fill("kho SYN-11 da nang 物流");
+    const view = page.getByRole("button", { name: label, exact: true });
+    await expect(view).toHaveCount(1);
+    const saved = page.waitForEvent("download");
+    await page.getByRole("button", { name: download }).click();
+    await (await saved).saveAs(info.outputPath(lang + ".xlsx"));
+    await view.click();
+    const drawer = page.locator(".r1-case:visible");
+    await expect(drawer).toContainText("DK-2026-0012");
+    await expect(drawer).toContainText("Kho 11");
+    await expect(drawer).toContainText("contact@example.invalid");
+    await expectNoHorizontalOverflow(page);
+    await page.screenshot({ path: info.outputPath("case-" + lang + ".png"), animations: "disabled" });
+    const doc = page.waitForEvent("download");
+    await drawer.getByRole("button", { name: "Word" }).click();
+    await (await doc).saveAs(info.outputPath(lang + ".docx"));
+    const opened = page.waitForEvent("popup");
+    await drawer.getByRole("button", { name: /PDF/ }).click();
+    const printable = await opened;
+    await expect(printable.locator("body")).toContainText("Kho 11");
+    await expect(printable.locator("body")).not.toContainText("DK-2026-0011");
+    await printable.pdf({ path: info.outputPath(lang + ".pdf"), format: "A4" });
+    await printable.close();
+    if (lang === "zh-CN") {
+      await drawer.getByRole("button", { name: "SYN-11" }).click();
+      await expect(page).toHaveURL(/\/portal\/certifications\/project-11$/);
+    }
+  }
+  expect(writes).toEqual([]);
+});

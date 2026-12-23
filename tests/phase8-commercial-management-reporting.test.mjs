@@ -50,7 +50,7 @@ test("commercial write controls are role-aware in UI", () => {
 
 test("commercial/reporting navigation is permission-shaped and excluded from the customer portal shell", () => {
   assert.match(shell, /hasPermission\("contracts\.read"\) \|\| hasRole\("ADMIN", "SALES"\)/);
-  assert.match(shell, /label: "Báo cáo điều hành"/);
+  assert.match(shell, /label: t\("Báo cáo điều hành"\)/);
   assert.doesNotMatch(shell, /roleMenuKeys/);
 
   const portalBranch = shell.slice(

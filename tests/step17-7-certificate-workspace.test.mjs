@@ -76,7 +76,12 @@ test("exact snapshots and official document association are not replaced by curr
   assert.match(page, /Snapshot lịch sử bất biến/); assert.doesNotMatch(page, /setFieldsValue|version_no\s*\+|CERT-\$/);
 });
 test("lifecycle and public validity remain server owned, not frontend generated", () => {
-  assert.match(page, /data.public_verification.is_valid/); assert.match(page, /data.public_verification.path/);
+  assert.match(page, /const publicState = data\.public_verification/);
+  assert.match(page, /publicState\.is_valid/);
+  assert.match(page, /publicState\.available && publicState\.path/);
+  assert.match(page, /buildPublicApiUrl\(publicState\.path\)/);
+  assert.match(page, /publicState\.available && publicState\.pdf_path/);
+  assert.match(page, /buildPublicApiUrl\(publicState\.pdf_path\)/);
   assert.doesNotMatch(page, /\/status|QRCode|jsPDF|pdf-lib/);
   for (const status of ["active", "suspended", "withdrawn", "expired", "replaced"]) assert.ok(page.includes(`${status}:`));
 });

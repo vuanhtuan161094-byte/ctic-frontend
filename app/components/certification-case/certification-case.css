@@ -471,3 +471,35 @@
   .cmp-case-page p,
   .cmp-case-page dd { overflow-wrap: anywhere; }
 }
+
+/* Context, next action and drill-downs form one reading order. */
+.cmp-case-page .cmp-case-operational-context { padding: 14px 18px; gap: 12px; }
+.cmp-case-hero .cmp-next-action-bar { padding: 10px 16px; box-shadow: none; }
+.cmp-case-workspace .cmp-case-section { padding: 16px; }
+.cmp-case-workspace details > summary { cursor: pointer; color: #10597e; font-weight: 600; }
+.cmp-case-workspace .cmp-case-secondary-nav { position: sticky; top: 0; z-index: 4; background: white; }
+.case-progress-line { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.case-progress-line .ant-progress { flex: 1; min-width: 140px; }
+.case-task-cell { display: grid; gap: 4px; overflow-wrap: anywhere; }
+.case-task-cell button { border: 0; padding: 0; font: inherit; background: none; text-align: start; color: #115b8c; cursor: pointer; }
+.case-task-cell button:hover { text-decoration: underline; }
+.cmp-case-document-group .ant-list-item { flex-wrap: wrap; gap: 8px; overflow-wrap: anywhere; }
+@media(max-width:768px) {
+  .cmp-case-workspace .cmp-case-section,.cmp-case-page .cmp-case-operational-context { padding: 12px; }
+  .cmp-case-document-group .ant-list-item-action { margin: 0; }
+}
+
+/* P09-UX02 Assurance Precision: registry and case header only. */
+.case-precision-ledger .cmp-case-registry-surface,
+.case-precision-hero .cmp-case-operational-context { border-color:var(--cmp-caseflow-line,var(--cmp-border-default)); box-shadow:var(--cmp-caseflow-shadow,var(--cmp-shadow-low)); }
+.case-precision-ledger .ant-table-thead > tr > th { color:var(--cmp-caseflow-muted,var(--cmp-text-secondary)); background:var(--cmp-caseflow-subtle,var(--cmp-surface-subtle)); padding:8px; }
+.case-precision-ledger .ant-table-tbody > tr > td { padding:8px; vertical-align:middle; }
+.case-precision-ledger .cmp-case-table-identity strong { white-space:normal; overflow:visible; overflow-wrap:anywhere; line-height:1.35; }
+.case-precision-ledger .case-ledger-code { display:block; max-width:100%; border:0; padding:0; background:none; text-align:start; cursor:pointer; color:var(--cmp-caseflow-teal,var(--cmp-brand-primary)); font-family:inherit; font-size:12px; font-weight:650; overflow-wrap:anywhere; line-height:1.4; }
+.case-precision-ledger .case-ledger-reference { font-size:12px; overflow-wrap:anywhere; }
+.case-precision-ledger .case-ledger-code:hover { text-decoration:underline; }
+.case-precision-ledger .case-ledger-code:focus-visible { outline:2px solid var(--cmp-focus-ring); outline-offset:2px; }
+.case-precision-hero .cmp-case-operational-context { border:1px solid var(--cmp-caseflow-line,var(--cmp-border-default)); border-radius:8px; }
+.case-precision-hero .cmp-case-primary-identity strong { color:var(--cmp-caseflow-navy,var(--cmp-text-primary)); }
+.case-precision-hero .cmp-next-action-bar .ant-btn-primary { background:var(--cmp-caseflow-teal,var(--cmp-brand-primary)); border-color:var(--cmp-caseflow-teal,var(--cmp-brand-primary)); box-shadow:none; }
+.case-history-context { color:var(--cmp-text-secondary); padding:8px 12px; border:1px solid var(--cmp-border-default); border-radius:6px; background:var(--cmp-surface-subtle); font-size:12px; }

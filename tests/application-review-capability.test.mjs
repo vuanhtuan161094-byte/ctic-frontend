@@ -25,7 +25,7 @@ test("one reviewer approves or returns a submitted review and capability blocks 
   assert.match(source, /submitWorkflowAction\("RETURN"\)/);
   assert.match(source, /submitWorkflowAction\("APPROVE"\)/);
   assert.match(source, /capabilityEvaluation\?\.overall_result !== "CAPABLE"/);
-  assert.match(source, /Người lập\/coordinator và reviewer phải là hai tài khoản khác nhau/);
+  assert.match(source, /Người lập và người xem xét phải là hai tài khoản khác nhau/);
   assert.doesNotMatch(source, /PENDING_CHECK|PENDING_APPROVAL|CHECKED|Phê duyệt cấp 2/);
 });
 
@@ -34,7 +34,7 @@ test("Application Review UI supports draft, submit and one reviewer assignment",
   assert.match(source, /submissionAction: "SAVE_DRAFT" \| "SUBMIT"/);
   assert.match(source, /saveApplicationReviewDraft/);
   assert.match(source, /Lưu nháp/);
-  assert.match(source, /Gửi reviewer/);
+  assert.match(source, /Gửi người xem xét/);
   assert.match(source, /name="reviewer_id"/);
   assert.doesNotMatch(source, /name="checker_user_id"|name="approver_user_id"/);
 });
@@ -130,7 +130,7 @@ test("UAT polish keeps CB capability separate, supports application file preview
   const source = await readFile(reviewScreenUrl, "utf8");
   const customers = await readFile(customersScreenUrl, "utf8");
   assert.match(source, /title="Năng lực tổ chức chứng nhận"/);
-  assert.match(source, /Đối chiếu theo tiêu chuẩn \+ IAF trước khi gửi reviewer/);
+  assert.match(source, /Đối chiếu theo tiêu chuẩn \+ IAF trước khi gửi người xem xét/);
   assert.match(source, /application_supporting_/);
   assert.match(source, /Xem file/);
   assert.match(source, /picker="month"/);
@@ -145,10 +145,10 @@ test("UAT polish keeps CB capability separate, supports application file preview
 
 test("UAT workflow labels distinguish submitted, returned and resubmission states", async () => {
   const source = await readFile(reviewScreenUrl, "utf8");
-  assert.match(source, /Đã gửi reviewer/);
+  assert.match(source, /Đã gửi người xem xét/);
   assert.match(source, /Cần chỉnh sửa xem xét/);
   assert.match(source, /Sửa & gửi lại/);
-  assert.match(source, /Gửi lại reviewer/);
+  assert.match(source, /Gửi lại người xem xét/);
   assert.doesNotMatch(source, /under_review: "Đang chỉnh sửa xem xét"/);
 });
 

@@ -395,8 +395,8 @@ export default function TechnicalReviewWorkspaceModal({
   };
 
   useEffect(() => {
-    if (!open || !workspace) return;
-    const current = workspace.review?.form_data?.f11;
+    if (!open || !workspace?.review) return;
+    const current = workspace.review.form_data?.f11;
     form.setFieldsValue({
       review_date: dayjs(current?.review_date || new Date()),
       audit_language: current?.audit_language || "Tiếng Việt",
@@ -956,8 +956,9 @@ export default function TechnicalReviewWorkspaceModal({
               <div className={page ? "cmp-review-metrics" : undefined} style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 12 }}>
                 <Card size="small"><Statistic title="Hạng mục hồ sơ" value={`${acceptedCount}/${reviewItems.length}`} /></Card>
                 <Card size="small"><Statistic title="Tiêu chí F.11" value={`${answeredCount}/${criteriaTotal}`} /></Card>
-                <Card size="small"><Statistic title="Phiên bản F.11" value={workspace.document_history.length} /></Card>
+                <Card size="small"><Statistic title="PDF hồ sơ bắt buộc" value={`${officialPdfCount}/${requiredReviewItems.length}`} /></Card>
                 <Card size="small">
+                  <Text type="secondary">Tiến độ hạng mục & tiêu chí</Text>
                   <Progress
                     percent={Math.round(((acceptedCount + answeredCount) / Math.max(1, reviewItems.length + criteriaTotal)) * 100)}
                     size="small"
@@ -966,6 +967,9 @@ export default function TechnicalReviewWorkspaceModal({
                 </Card>
               </div>
 
+              {page ? <div className="p09-review-checklist" aria-label="Điều kiện hoàn thành F.11">
+                {[{label:"Hồ sơ được chấp nhận",done:allItemsAccepted,count:`${acceptedCount}/${reviewItems.length}`},{label:"PDF hồ sơ bắt buộc",done:allOfficialPdfsReady,count:`${officialPdfCount}/${requiredReviewItems.length}`},{label:"Tiêu chí có kết luận",done:allCriteriaAnswered,count:`${answeredCount}/${criteriaTotal}`}].map(item=><div key={item.label}><Tag color={item.done ? "green" : "orange"}>{item.done ? "Đủ" : "Chưa đủ"}</Tag><span>{item.label}</span><strong>{item.count}</strong></div>)}
+              </div> : null}
               <Form form={form} layout="vertical">
                 <Tabs
                   activeKey={page?.section}
@@ -1142,10 +1146,10 @@ export default function TechnicalReviewWorkspaceModal({
                                     title={(
                                       <Space>
                                         <Text>{document.original_name}</Text>
-                                        {document.is_current ? <Tag color="green">Hiện hành</Tag> : null}
+                                        {document.is_current ? <Tag color="green">Hiện hành</Tag> : document.is_current === false ? <Tag>Lịch sử</Tag> : null}
                                       </Space>
                                     )}
-                                    description={`Phiên bản ${document.version_no ?? 1} · ${formatDate(document.created_at, true)}`}
+                                    description={`Phiên bản ${document.version_no ?? "chưa ghi nhận"} · ${formatDate(document.created_at, true)}`}
                                   />
                                 </List.Item>
                               )}
@@ -1262,7 +1266,7 @@ export default function TechnicalReviewWorkspaceModal({
               loading={candidatesQuery.isLoading}
               options={(candidatesQuery.data ?? []).map((candidate) => ({
                 value: candidate.id,
-                label: `${candidate.full_name || candidate.username} · Đủ điều kiện · Độc lập`,
+                label: `${candidate.full_name || candidate.username} · ${candidate.eligible && candidate.independent ? "Đủ điều kiện · Độc lập" : `${candidate.eligible ? "Đủ điều kiện" : "Chưa đủ điều kiện"} · ${candidate.independent ? "Độc lập" : "Chưa xác nhận độc lập"}`}`,
               }))}
               optionFilterProp="label"
               placeholder="Chọn người đủ điều kiện và độc lập"

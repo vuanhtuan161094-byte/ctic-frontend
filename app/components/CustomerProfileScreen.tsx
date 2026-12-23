@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "../lib/ui-language";
 import {
   BankOutlined,
   EditOutlined,
@@ -175,6 +176,7 @@ function changedFields(request: OrganizationChangeRequest) {
 }
 
 export function CustomerProfileScreen() {
+  const { t, displayLabel } = useLanguage();
   const breakpoints = Grid.useBreakpoint();
   const useCompactLayout = !breakpoints.lg;
   const { message } = App.useApp();
@@ -204,7 +206,7 @@ export function CustomerProfileScreen() {
 
   const createMutation = useMutation({
     mutationFn: async (values: ChangeRequestFormValues) => {
-      if (!selectedProfile) throw new Error("Chưa chọn tổ chức cần thay đổi.");
+      if (!selectedProfile) throw new Error(t("Chưa chọn tổ chức cần thay đổi."));
       const created = (
         await api.post<{ id: string }>("/customer-portal/me/organization-change-requests", {
           customer_id: selectedProfile.id,
@@ -226,7 +228,7 @@ export function CustomerProfileScreen() {
       return created;
     },
     onSuccess: async () => {
-      message.success("Đã gửi yêu cầu thay đổi hồ sơ tới tổ chức chứng nhận.");
+      message.success(t("Đã gửi yêu cầu thay đổi hồ sơ tới tổ chức chứng nhận."));
       setModalOpen(false);
       setSelectedProfile(null);
       setFileList([]);
@@ -303,13 +305,13 @@ export function CustomerProfileScreen() {
     }
   };
 
-  if (profileQuery.isLoading) return <Card><Alert title="Đang tải hồ sơ tổ chức..." type="info" /></Card>;
+  if (profileQuery.isLoading) return <Card><Alert title={t("Đang tải hồ sơ tổ chức...")} type="info" /></Card>;
   if (profileQuery.isError) {
     return (
       <Alert
-        action={<Button onClick={() => void profileQuery.refetch()}>Thử lại</Button>}
+        action={<Button onClick={() => void profileQuery.refetch()}>{t("Thử lại")}</Button>}
         description={getErrorMessage(profileQuery.error)}
-        title="Không tải được hồ sơ tổ chức"
+        title={t("Không tải được hồ sơ tổ chức")}
         showIcon
         type="error"
       />
@@ -320,33 +322,32 @@ export function CustomerProfileScreen() {
     <div className="projects-screen customer-portal-screen">
       <div className="module-page-heading">
         <div>
-          <span className="eyebrow">Cổng khách hàng</span>
-          <Title level={2}>Hồ sơ tổ chức</Title>
-          <Text type="secondary">Thông tin chính thức do tổ chức chứng nhận quản lý và lịch sử yêu cầu thay đổi từ Portal.</Text>
+          <span className="eyebrow">{t("Cổng khách hàng")}</span>
+          <Title level={2}>{t("Hồ sơ tổ chức")}</Title>
+          <Text type="secondary">{t("Thông tin chính thức do tổ chức chứng nhận quản lý và lịch sử yêu cầu thay đổi từ Portal.")}</Text>
         </div>
       </div>
 
       {profiles.length ? profiles.map((profile) => (
         <Card
-          extra={useCompactLayout ? null : <Button icon={<EditOutlined />} onClick={() => openRequestModal(profile)}>Yêu cầu thay đổi</Button>}
+          extra={useCompactLayout ? null : <Button icon={<EditOutlined />} onClick={() => openRequestModal(profile)}>{t("Yêu cầu thay đổi")}</Button>}
           key={profile.id}
           style={{ marginBottom: 16 }}
           title={<Space wrap><BankOutlined /><span>{profile.company_name}</span><Tag>{profile.customer_code}</Tag></Space>}
         >
           {useCompactLayout ? (
             <Button className="customer-profile__mobile-edit" icon={<EditOutlined />} onClick={() => openRequestModal(profile)}>
-              Yêu cầu thay đổi
-            </Button>
+              {t("Yêu cầu thay đổi")}</Button>
           ) : null}
           <Descriptions bordered column={useCompactLayout ? 1 : 2} size="small">
-            <Descriptions.Item label="Quốc gia">{profile.country_name ?? profile.country_code}</Descriptions.Item>
-            <Descriptions.Item label="Mã số thuế / Business ID">{profile.tax_code ?? "—"}</Descriptions.Item>
-            <Descriptions.Item label="Địa chỉ" span={useCompactLayout ? 1 : 2}>{profile.address ?? "—"}</Descriptions.Item>
-            <Descriptions.Item label="Điện thoại">{profile.phone ?? "—"}</Descriptions.Item>
+            <Descriptions.Item label={t("Quốc gia")}>{profile.country_name ?? profile.country_code}</Descriptions.Item>
+            <Descriptions.Item label={t("Mã số thuế / Business ID")}>{profile.tax_code ?? "—"}</Descriptions.Item>
+            <Descriptions.Item label={t("Địa chỉ")} span={useCompactLayout ? 1 : 2}>{profile.address ?? "—"}</Descriptions.Item>
+            <Descriptions.Item label={t("Điện thoại")}>{profile.phone ?? "—"}</Descriptions.Item>
             <Descriptions.Item label="Email">{profile.email ?? "—"}</Descriptions.Item>
           </Descriptions>
 
-          <Title level={5} style={{ marginTop: 20 }}>Người liên hệ</Title>
+          <Title level={5} style={{ marginTop: 20 }}>{t("Người liên hệ")}</Title>
           {profile.contacts.length ? (
             <List
               dataSource={profile.contacts}
@@ -366,22 +367,22 @@ export function CustomerProfileScreen() {
                 </List.Item>
               )}
             />
-          ) : <Empty description="Chưa có người liên hệ được khai báo" image={Empty.PRESENTED_IMAGE_SIMPLE} />}
+          ) : <Empty description={t("Chưa có người liên hệ được khai báo")} image={Empty.PRESENTED_IMAGE_SIMPLE} />}
         </Card>
-      )) : <Empty description="Tài khoản chưa được gán cho tổ chức khách hàng" />}
+      )) : <Empty description={t("Tài khoản chưa được gán cho tổ chức khách hàng")} />}
 
-      <Card className="customer-profile-history" title="Lịch sử yêu cầu thay đổi">
+      <Card className="customer-profile-history" title={t("Lịch sử yêu cầu thay đổi")}>
         {changeRequestsQuery.isError ? (
-          <Alert description={getErrorMessage(changeRequestsQuery.error)} title="Không tải được lịch sử yêu cầu" showIcon type="error" />
+          <Alert description={getErrorMessage(changeRequestsQuery.error)} title={t("Không tải được lịch sử yêu cầu")} showIcon type="error" />
         ) : (
           <List
             dataSource={changeRequests}
-            locale={{ emptyText: "Chưa có yêu cầu thay đổi hồ sơ" }}
+            locale={{ emptyText: t("Chưa có yêu cầu thay đổi hồ sơ") }}
             pagination={{
               pageSize: 6,
               responsive: true,
               showSizeChanger: false,
-              showTotal: (total) => `${total} yêu cầu`,
+              showTotal: (total) => `${total} ${t("yêu cầu")}`,
             }}
             renderItem={(request) => {
               const meta = statusMeta[request.status];
@@ -391,13 +392,13 @@ export function CustomerProfileScreen() {
                   <List.Item.Meta
                     description={(
                       <Space orientation="vertical" size={4} style={{ width: "100%" }}>
-                        <Text type="secondary">Gửi {formatDateTime(request.submitted_at)} · {request.reason}</Text>
+                        <Text type="secondary">{t("Gửi")}{formatDateTime(request.submitted_at)} · {request.reason}</Text>
                         {changes.map((change) => (
                           <Text key={change.label}>
-                            <strong>{change.label}:</strong> {change.before ?? "—"} → {change.after ?? "—"}
+                            <strong>{displayLabel(change.label)}:</strong> {change.before ?? "—"} → {change.after ?? "—"}
                           </Text>
                         ))}
-                        {request.review_comment ? <Text type="secondary">Phản hồi: {request.review_comment}</Text> : null}
+                        {request.review_comment ? <Text type="secondary">{t("Phản hồi:")}{request.review_comment}</Text> : null}
                         {request.attachments.length ? (
                           <Space wrap>
                             {request.attachments.map((attachment) => (
@@ -415,7 +416,7 @@ export function CustomerProfileScreen() {
                         ) : null}
                       </Space>
                     )}
-                    title={<Space><Text strong>{request.request_code}</Text><Tag color={meta.color}>{meta.label}</Tag></Space>}
+                    title={<Space><Text strong>{request.request_code}</Text><Tag color={meta.color}>{displayLabel(meta.label)}</Tag></Space>}
                   />
                 </List.Item>
               );
@@ -429,57 +430,57 @@ export function CustomerProfileScreen() {
         className="customer-profile-change-modal"
         forceRender
         okButtonProps={{ loading: createMutation.isPending }}
-        okText="Gửi yêu cầu"
+        okText={t("Gửi yêu cầu")}
         onCancel={() => setModalOpen(false)}
         onOk={() => void form.validateFields().then((values) => createMutation.mutate(values))}
         open={modalOpen}
-        title={`Yêu cầu thay đổi hồ sơ${selectedProfile ? ` · ${selectedProfile.customer_code}` : ""}`}
+        title={`${t("Yêu cầu thay đổi hồ sơ")}${selectedProfile ? ` · ${selectedProfile.customer_code}` : ""}`}
         width={780}
       >
         <Alert
-          description="Thông tin chính thức chỉ được cập nhật sau khi Điều phối viên của tổ chức chứng nhận xem xét và chấp thuận. Hệ thống lưu snapshot trước/sau để bảo đảm audit trail."
-          title="Quy trình thay đổi có kiểm soát"
+          description={t("Thông tin chính thức chỉ được cập nhật sau khi Điều phối viên của tổ chức chứng nhận xem xét và chấp thuận. Hệ thống lưu snapshot trước/sau để bảo đảm audit trail.")}
+          title={t("Quy trình thay đổi có kiểm soát")}
           showIcon
           style={{ marginBottom: 16 }}
           type="info"
         />
         <Form form={form} layout="vertical">
-          <Form.Item label="Lý do thay đổi" name="reason" rules={[{ required: true, min: 5, message: "Nhập lý do thay đổi" }]}>
+          <Form.Item label={t("Lý do thay đổi")} name="reason" rules={[{ required: true, min: 5, message: t("Nhập lý do thay đổi") }]}>
             <TextArea rows={3} />
           </Form.Item>
-          <Form.Item label="Tên tổ chức" name="company_name"><Input /></Form.Item>
-          <Form.Item label="Địa chỉ" name="address"><TextArea rows={2} /></Form.Item>
+          <Form.Item label={t("Tên tổ chức")} name="company_name"><Input /></Form.Item>
+          <Form.Item label={t("Địa chỉ")} name="address"><TextArea rows={2} /></Form.Item>
           <Space className="customer-profile__form-fields" align="start" size={16} style={{ width: "100%" }} wrap>
-            <Form.Item label="Mã số thuế / Business ID" name="tax_code"><Input style={{ width: 240 }} /></Form.Item>
-            <Form.Item label="Điện thoại" name="phone"><Input style={{ width: 220 }} /></Form.Item>
-            <Form.Item label="Email" name="email" rules={[{ type: "email", message: "Email không hợp lệ" }]}><Input style={{ width: 280 }} /></Form.Item>
+            <Form.Item label={t("Mã số thuế / Business ID")} name="tax_code"><Input style={{ width: 240 }} /></Form.Item>
+            <Form.Item label={t("Điện thoại")} name="phone"><Input style={{ width: 220 }} /></Form.Item>
+            <Form.Item label="Email" name="email" rules={[{ type: "email", message: t("Email không hợp lệ") }]}><Input style={{ width: 280 }} /></Form.Item>
           </Space>
 
-          <Title level={5}>Người liên hệ</Title>
-          <Form.Item label="Chọn người liên hệ cần sửa" name="contact_id">
+          <Title level={5}>{t("Người liên hệ")}</Title>
+          <Form.Item label={t("Chọn người liên hệ cần sửa")} name="contact_id">
             <Select
               allowClear
               onChange={(value) => applySelectedContact(value)}
               options={contactOptions}
-              placeholder="Chọn người liên hệ hiện có hoặc để trống để đề nghị thêm mới"
+              placeholder={t("Chọn người liên hệ hiện có hoặc để trống để đề nghị thêm mới")}
             />
           </Form.Item>
-          {selectedContact ? <Text type="secondary">Đang chỉnh: {selectedContact.full_name}</Text> : null}
+          {selectedContact ? <Text type="secondary">{t("Đang chỉnh:")}{selectedContact.full_name}</Text> : null}
           <Space className="customer-profile__form-fields" align="start" size={16} style={{ width: "100%" }} wrap>
-            <Form.Item label="Họ và tên" name="contact_full_name"><Input style={{ width: 240 }} /></Form.Item>
-            <Form.Item label="Chức vụ" name="contact_position"><Input style={{ width: 220 }} /></Form.Item>
-            <Form.Item label="Điện thoại" name="contact_phone"><Input style={{ width: 200 }} /></Form.Item>
-            <Form.Item label="Email" name="contact_email" rules={[{ type: "email", message: "Email không hợp lệ" }]}><Input style={{ width: 260 }} /></Form.Item>
+            <Form.Item label={t("Họ và tên")} name="contact_full_name"><Input style={{ width: 240 }} /></Form.Item>
+            <Form.Item label={t("Chức vụ")} name="contact_position"><Input style={{ width: 220 }} /></Form.Item>
+            <Form.Item label={t("Điện thoại")} name="contact_phone"><Input style={{ width: 200 }} /></Form.Item>
+            <Form.Item label="Email" name="contact_email" rules={[{ type: "email", message: t("Email không hợp lệ") }]}><Input style={{ width: 260 }} /></Form.Item>
           </Space>
 
-          <Form.Item label="Tệp đính kèm (không bắt buộc)">
+          <Form.Item label={t("Tệp đính kèm (không bắt buộc)")}>
             <Upload
               beforeUpload={() => false}
               fileList={fileList}
               maxCount={5}
               onChange={({ fileList: next }) => setFileList(next)}
             >
-              <Button icon={<FileAddOutlined />}>Chọn tệp</Button>
+              <Button icon={<FileAddOutlined />}>{t("Chọn tệp")}</Button>
             </Upload>
           </Form.Item>
         </Form>

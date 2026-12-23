@@ -1,3 +1,4 @@
+import { useLanguage } from "../../lib/ui-language";
 import { ArrowLeftOutlined, ReloadOutlined } from "@ant-design/icons";
 import { Button, Typography } from "antd";
 
@@ -29,26 +30,27 @@ export interface CertificationCaseHeaderProps {
 }
 
 export function CertificationCaseHeader({ data, cycle, refreshing, onBack, onRefresh, onOpenCompatibility }: CertificationCaseHeaderProps) {
+  const {displayLabel:l}=useLanguage();
   const customer = caseCustomer(data);
   const scope = caseScope(data);
   const currentItem = currentCycleItem(cycle);
   const compatibilityPath = actionWorkspacePath(data);
   const blockingCount = data.blockers.filter((blocker) => blocker.severity === "CRITICAL").length;
   const warningCount = data.blockers.filter((blocker) => blocker.severity === "WARNING").length;
-  const primaryAction: ProjectedAction | null = data.next_action ? {
+  const projectionCycleMismatch = Boolean(cycle && data.current_cycle && cycle.key !== data.current_cycle.key);
+  const primaryAction: ProjectedAction | null = data.next_action && cycle?.key === data.current_cycle?.key ? {
     code: data.next_action.code,
-    label: data.next_action.label,
-    businessMeaning: data.next_action.business_meaning,
+    label: l(data.next_action.label),
+    businessMeaning: l(data.next_action.disabled_reason || data.next_action.business_meaning),
     enabled: data.next_action.authorized && Boolean(compatibilityPath),
-    disabledReason: data.next_action.disabled_reason ?? "Chưa có đích nghiệp vụ tương thích.",
+    disabledReason: l(data.next_action.disabled_reason ?? "Chưa có thao tác tiếp theo"),
     severity: "IMPORTANT",
     onAction: compatibilityPath ? () => onOpenCompatibility(compatibilityPath) : undefined,
   } : null;
 
   return (
-    <section className="cmp-case-hero" aria-labelledby="certification-case-title">
+    <section className="cmp-case-hero case-precision-hero" aria-labelledby="certification-case-title">
       <PageHeader
-        identity="HỒ SƠ CHỨNG NHẬN"
         title={<span id="certification-case-title">{data.identity.case_reference}</span>}
         description={(
           <div className="cmp-case-primary-identity">
@@ -59,28 +61,28 @@ export function CertificationCaseHeader({ data, cycle, refreshing, onBack, onRef
         metadata={(
           <>
             <DomainStatusBadge domain="case" code={normalizeCaseValue(data.case_status)} />
-            <Typography.Text type="secondary">Cập nhật {formatCaseDate(data.identity.updated_at)}</Typography.Text>
+            <Typography.Text type="secondary">{l("Cập nhật")} {formatCaseDate(data.identity.updated_at)}</Typography.Text>
           </>
         )}
         secondaryActions={(
           <div className="cmp-case-header-actions">
-            <Button icon={<ArrowLeftOutlined />} onClick={onBack}>Danh sách hồ sơ</Button>
-            <Button icon={<ReloadOutlined />} loading={refreshing} onClick={onRefresh}>Làm mới</Button>
+            <Button icon={<ArrowLeftOutlined />} onClick={onBack}>{l("Danh sách hồ sơ")}</Button>
+            <Button icon={<ReloadOutlined />} loading={refreshing} onClick={onRefresh}>{l("Làm mới")}</Button>
           </div>
         )}
       />
 
       <div className="cmp-case-operational-context">
         <div className="cmp-case-operational-scope">
-          <span>Phạm vi chứng nhận</span>
+          <span>{l("Phạm vi chứng nhận")}</span>
           <strong>{scope}</strong>
         </div>
         <div className="cmp-case-operational-grid">
-          <div><span>Chu kỳ đang xem</span><strong>{cycle ? cycleLabel(cycle) : "Chưa có dữ liệu"}</strong></div>
-          <div><span>Bước hiện tại</span><strong>{currentItem?.document_name ?? "Chưa xác định"}</strong></div>
-          <div><span>Người xử lý</span><strong>{data.responsibility?.label ?? "Chưa có thông tin tổng hợp"}</strong></div>
+          <div><span>{l("Chu kỳ đang xem")}</span><strong>{cycle ? cycleLabel(cycle) : "Chưa có dữ liệu"}</strong></div>
+          <div><span>{l(projectionCycleMismatch ? "Bước theo dữ liệu trả về" : "Bước hiện tại")}</span><strong>{data.current_stage?.label ?? currentItem?.document_name ?? l("Chưa xác định")}</strong></div>
+          <div><span>{l("Người xử lý")}</span><strong>{l(data.responsibility?.label ?? "Chưa có thông tin tổng hợp")}</strong></div>
           <div>
-            <span>Hạn quan trọng</span>
+            <span>{l("Hạn quan trọng")}</span>
             {data.sla.applicability === "APPLICABLE" ? (
               <DeadlineSlaBadge
                 state={slaState(data.sla.status)}
@@ -95,15 +97,15 @@ export function CertificationCaseHeader({ data, cycle, refreshing, onBack, onRef
 
       {blockingCount || warningCount ? (
         <div className="cmp-case-alert-summary" data-severity={blockingCount ? "blocking" : "warning"}>
-          <strong>{blockingCount ? `${blockingCount} điều kiện đang chặn` : `${warningCount} điểm cần chú ý`}</strong>
-          <span>{data.blockers[0]?.message}</span>
+          <strong>{blockingCount ? l("Điều kiện đang chặn")+" · "+blockingCount : l("Điểm cần chú ý")+" · "+warningCount}</strong>
+          <span>{(data.blockers.find(b=>b.severity==="CRITICAL") ?? data.blockers.find(b=>b.severity==="WARNING"))?.message}</span>
         </div>
       ) : null}
 
-      <NextActionBar
+      {projectionCycleMismatch && <div className="case-history-context" role="note">{l("Dữ liệu trả về chưa khớp chu kỳ đang xem. Thao tác tiếp theo không hiển thị cho đến khi dữ liệu khớp; hãy làm mới hồ sơ.")}</div>}
+      {primaryAction ? <NextActionBar
         primaryAction={primaryAction}
-        emptyLabel="Chưa có việc tiếp theo được nguồn nghiệp vụ cung cấp cho chu kỳ này."
-      />
+      /> : null}
     </section>
   );
 }

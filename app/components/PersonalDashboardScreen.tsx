@@ -15,6 +15,9 @@ import { getErrorMessage } from "../lib/api";
 import type { PersonalWorkspace } from "../types/personal-workspace";
 import { EmptyWorkspaceIllustration } from "./design-system/EmptyWorkspaceIllustration";
 
+import { useLanguage } from "../lib/ui-language";
+import { businessDate } from "./ApplicationRecord";
+
 const { Text, Title } = Typography;
 
 interface PersonalDashboardScreenProps {
@@ -61,10 +64,6 @@ const priorityMeta = {
   LOW: { color: "default", label: "Ưu tiên thấp" },
 } as const;
 
-function formatDate(value?: string | null) {
-  return value && dayjs(value).isValid() ? dayjs(value).format("DD/MM/YYYY") : "Chưa có hạn";
-}
-
 function calendarTypeLabel(type: string) {
   const labels: Record<string, string> = {
     AUDIT: "Lịch đánh giá",
@@ -100,6 +99,8 @@ export function PersonalDashboardScreen({
   onViewAllWork,
   onViewCalendar,
 }: PersonalDashboardScreenProps) {
+  const {displayLabel:l,language}=useLanguage();
+  const formatDate = (value?:string|null) => value ? businessDate(value,language) : l("Chưa có hạn");
   if (loading) {
     return <div className="dashboard-loading"><Skeleton active paragraph={{ rows: 12 }} /></div>;
   }
@@ -107,9 +108,9 @@ export function PersonalDashboardScreen({
   if (error || !workspace) {
     return (
       <Alert
-        action={<Button onClick={onRefresh}>Thử lại</Button>}
+        action={<Button onClick={onRefresh}>{l("Thử lại")}</Button>}
         description={getErrorMessage(error)}
-        message="Không tải được trang tổng quan"
+        message={l("Không tải được trang tổng quan")}
         showIcon
         type="error"
       />
@@ -117,7 +118,7 @@ export function PersonalDashboardScreen({
   }
 
   const personaText = workspace.user_context.personas
-    .map((persona) => personaLabels[persona] ?? persona)
+    .map((persona) => l(personaLabels[persona] ?? persona))
     .join(" · ");
   const personaKpis = workspace.user_context.personas
     .map((persona) => workspace.role_kpis.find((kpi) => kpi.persona === persona))
@@ -131,13 +132,13 @@ export function PersonalDashboardScreen({
     <div className="personal-dashboard">
       <div className="page-heading page-heading-v2 personal-dashboard-heading">
         <div>
-          <Title level={2}>Tổng quan</Title>
-          <Text type="secondary">{personaText} · {dayjs().format("DD/MM/YYYY")}</Text>
+          <Title level={2}>{l("Tổng quan")}</Title>
+          <Text type="secondary">{personaText} · {formatDate(dayjs().format("YYYY-MM-DD"))}</Text>
         </div>
-        <Button icon={<ReloadOutlined />} loading={refreshing} onClick={onRefresh}>Làm mới</Button>
+        <Button icon={<ReloadOutlined />} loading={refreshing} onClick={onRefresh}>{l("Làm mới")}</Button>
       </div>
 
-      <section className="personal-kpi-grid" aria-label="Chỉ số theo vai trò">
+      <section className="personal-kpi-grid" aria-label={l("Chỉ số theo vai trò")}>
         {visibleKpis.map((kpi) => (
           <button
             className={`personal-kpi-card kpi-tone-${kpi.tone}`}
@@ -145,7 +146,7 @@ export function PersonalDashboardScreen({
             onClick={() => onOpenPath(kpi.destination_path)}
             type="button"
           >
-            <Statistic title={kpi.label} value={kpi.value} />
+            <Statistic title={l(kpi.label)} value={kpi.value} />
           </button>
         ))}
       </section>
@@ -153,24 +154,24 @@ export function PersonalDashboardScreen({
       <section className="personal-dashboard-main-grid">
         <Card
           className="dashboard-card"
-          extra={<Button onClick={onViewAllWork} type="link">Xem tất cả công việc</Button>}
-          title={<Space><CheckCircleOutlined />Việc cần xử lý</Space>}
+          extra={<Button onClick={onViewAllWork} type="link">{l("Xem tất cả công việc")}</Button>}
+          title={<Space><CheckCircleOutlined />{l("Việc cần xử lý")}</Space>}
         >
           {workspace.priority_work_items.length ? (
-            <ul aria-label="Việc cần xử lý" className="personal-dashboard-list">
+            <ul aria-label={l("Việc cần xử lý")} className="personal-dashboard-list">
               {workspace.priority_work_items.map((item) => (
                 <li className={`personal-dashboard-list-item personal-work-row${item.is_overdue ? " is-overdue" : ""}`} key={item.id}>
                   <div className="personal-dashboard-list-copy">
                     <div className="personal-dashboard-list-title">
                       <Text strong>{taskTitle(item.title, item.work_type)}</Text>
-                      <Tag color={priorityMeta[item.priority].color}>{priorityMeta[item.priority].label}</Tag>
+                      <Tag color={priorityMeta[item.priority].color}>{l(priorityMeta[item.priority].label)}</Tag>
                     </div>
                     <div className="personal-dashboard-list-description">
                       <Space size={[6, 4]} wrap>
-                        <Tag>{item.project_code ?? "Chưa tạo hồ sơ"}</Tag>
-                        <span>{item.organization_name ?? workTypeLabel(item.work_type)}</span>
+                        <Tag>{item.project_code ?? l("Chưa tạo hồ sơ")}</Tag>
+                        <span>{item.organization_name ?? l(workTypeLabel(item.work_type))}</span>
                         <span className={item.is_overdue ? "metric-danger" : ""}>
-                          {item.is_overdue ? <WarningOutlined /> : <ClockCircleOutlined />} {formatDate(item.due_at)}
+                          {item.is_overdue ? <WarningOutlined /> : <ClockCircleOutlined />} {item.is_overdue && l("Quá hạn")} {formatDate(item.due_at)}
                         </span>
                       </Space>
                     </div>
@@ -179,24 +180,24 @@ export function PersonalDashboardScreen({
                     <Button
                       onClick={() => onOpenPath(item.destination_path, item.context)}
                       size="small"
-                      type="primary"
+                      type="default"
                     >
-                      Xử lý
+                      {l("Xử lý")}
                     </Button>
                   ) : null}
                 </li>
               ))}
             </ul>
-          ) : <Empty image={<EmptyWorkspaceIllustration kind="work" />} description="Hiện không có công việc cần xử lý." />}
+          ) : <Empty image={<EmptyWorkspaceIllustration kind="work" />} description={l("Hiện không có công việc cần xử lý.")} />}
         </Card>
 
         <Card
           className="dashboard-card"
-          extra={<Button onClick={onViewCalendar} type="link">Xem lịch</Button>}
-          title={<Space><CalendarOutlined />Lịch sắp tới</Space>}
+          extra={<Button onClick={onViewCalendar} type="link">{l("Xem lịch")}</Button>}
+          title={<Space><CalendarOutlined />{l("Lịch sắp tới")}</Space>}
         >
           {workspace.calendar_items.length ? (
-            <ul aria-label="Lịch sắp tới" className="personal-dashboard-list">
+            <ul aria-label={l("Lịch sắp tới")} className="personal-dashboard-list">
               {workspace.calendar_items.slice(0, 6).map((item) => (
                 <li className="personal-dashboard-list-item personal-calendar-row" key={item.id}>
                   <div className="personal-calendar-preview-date">
@@ -205,43 +206,43 @@ export function PersonalDashboardScreen({
                   </div>
                   <div className="personal-dashboard-list-copy">
                     <div className="personal-dashboard-list-title">
-                      <Tag color={item.type === "AUDIT" ? "green" : "blue"}>{calendarTypeLabel(item.type)}</Tag>
+                      <Tag color={item.type === "AUDIT" ? "green" : "blue"}>{l(calendarTypeLabel(item.type))}</Tag>
                       <Text strong>{item.title}</Text>
                     </div>
                     <div className="personal-dashboard-list-description">
-                      {item.project_code ?? "—"} · {item.organization_name ?? calendarTypeLabel(item.type)}
+                      {item.project_code ?? "—"} · {item.organization_name ?? l(calendarTypeLabel(item.type))}
                     </div>
                   </div>
                   <Button onClick={() => onOpenPath(item.destination_path, item.context)} size="small">
-                    {item.type === "AUDIT" ? "Xem lịch đánh giá" : "Xem công việc"}
+                    {l(item.type === "AUDIT" ? "Xem lịch đánh giá" : "Xem công việc")}
                   </Button>
                 </li>
               ))}
             </ul>
-          ) : <Empty image={<EmptyWorkspaceIllustration kind="calendar" />} description="Không có lịch đánh giá sắp tới." />}
+          ) : <Empty image={<EmptyWorkspaceIllustration kind="calendar" />} description={l("Không có lịch đánh giá sắp tới.")} />}
         </Card>
       </section>
 
       <section className="personal-dashboard-secondary-grid">
-        <Card className="dashboard-card" title={<Space><WarningOutlined />Việc cần lưu ý</Space>}>
+        <Card className="dashboard-card" title={<Space><WarningOutlined />{l("Việc cần lưu ý")}</Space>}>
           {workspace.exceptions.length ? (
-            <ul aria-label="Việc cần lưu ý" className="personal-dashboard-list">
+            <ul aria-label={l("Việc cần lưu ý")} className="personal-dashboard-list">
               {workspace.exceptions.map((item) => (
                 <li className="personal-dashboard-list-item" key={item.id}>
                   <div className="personal-dashboard-list-copy">
                     <Text className="personal-dashboard-list-danger" type="danger">{item.title}</Text>
-                    <div className="personal-dashboard-list-description">{item.message} · Hạn {formatDate(item.due_at)}</div>
+                    <div className="personal-dashboard-list-description">{item.message} · {l("Hạn")} {formatDate(item.due_at)}</div>
                   </div>
-                  <Button onClick={() => onOpenPath(item.destination_path, item.context)} size="small">Xử lý</Button>
+                  <Button onClick={() => onOpenPath(item.destination_path, item.context)} size="small">{l("Xử lý")}</Button>
                 </li>
               ))}
             </ul>
-          ) : <Empty image={<EmptyWorkspaceIllustration kind="work" />} description="Không có công việc quá hạn." />}
+          ) : <Empty image={<EmptyWorkspaceIllustration kind="work" />} description={l("Không có công việc quá hạn.")} />}
         </Card>
 
-        <Card className="dashboard-card" title={<Space><FolderOpenOutlined />Hồ sơ vừa cập nhật</Space>}>
+        <Card className="dashboard-card" title={<Space><FolderOpenOutlined />{l("Hồ sơ vừa cập nhật")}</Space>}>
           {workspace.recent_records.length ? (
-            <ul aria-label="Hồ sơ vừa cập nhật" className="personal-dashboard-list">
+            <ul aria-label={l("Hồ sơ vừa cập nhật")} className="personal-dashboard-list">
               {workspace.recent_records.slice(0, 6).map((item) => (
                 <li className="personal-dashboard-list-item" key={item.id}>
                   <div className="personal-dashboard-list-copy">
@@ -250,14 +251,14 @@ export function PersonalDashboardScreen({
                       <Text>{item.title}</Text>
                     </div>
                     <div className="personal-dashboard-list-description">
-                      {item.project_code ?? "—"} · {dayjs(item.occurred_at).format("DD/MM/YYYY HH:mm")}
+                      {item.project_code ?? "—"} · {businessDate(item.occurred_at,language,true)}
                     </div>
                   </div>
-                  {item.destination_path ? <Button onClick={() => onOpenPath(item.destination_path, item.context)} size="small">Xem hồ sơ</Button> : null}
+                  {item.destination_path ? <Button onClick={() => onOpenPath(item.destination_path, item.context)} size="small">{l("Xem hồ sơ")}</Button> : null}
                 </li>
               ))}
             </ul>
-          ) : <Empty image={<EmptyWorkspaceIllustration kind="records" />} description="Chưa có hồ sơ nghiệp vụ gần đây." />}
+          ) : <Empty image={<EmptyWorkspaceIllustration kind="records" />} description={l("Chưa có hồ sơ nghiệp vụ gần đây.")} />}
         </Card>
       </section>
 

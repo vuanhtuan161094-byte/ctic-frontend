@@ -20,3 +20,12 @@
   .cmp-cap-page .cmp-page-header__actions { width: 100%; }
 }
 @media (max-width: 390px) { .cmp-cap-version .ant-select { width: 100%; min-width: 0; } }
+
+/* P09 UX05 CAP readback, scoped to the existing native route. */
+.cmp-cap-summary { padding:12px 14px; border:1px solid var(--cmp-caseflow-line,#d8e1ec);border-radius:10px;background:var(--cmp-caseflow-subtle,#f4f7fa);gap:8px; }
+.cmp-cap-summary .ant-space-item { min-width:0;overflow-wrap:anywhere; }
+.cmp-cap-content .ant-descriptions-item-label { min-width:128px;color:var(--cmp-caseflow-muted,#52687c); }
+.cmp-cap-version { padding:10px 12px;border:1px solid var(--cmp-caseflow-line,#d8e1ec);border-radius:8px;background:var(--cmp-caseflow-subtle,#f4f7fa); }
+.cmp-cap-version[data-version-context="historical"],.cmp-cap-version[data-version-context="unavailable"] { border-inline-start:3px solid var(--cmp-caseflow-muted,#52687c); }
+.p09-cap-version-notice .ant-alert-action { align-self:center; }
+@media(max-width:680px){.cmp-cap-content .ant-descriptions-item-label{min-width:0;}.p09-cap-version-notice{flex-wrap:wrap;}.cmp-cap-version .ant-select{max-width:100%;}}
