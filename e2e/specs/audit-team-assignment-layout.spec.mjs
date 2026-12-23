@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { unzipSync, strFromU8 } from "fflate";
 
 import {
   captureVisualBaseline,
@@ -590,6 +593,7 @@ async function installP09ExecutionReadback(page,info,scenario="readback"){
   let report={...execution.reports[0],...(scenario==="complete"?{status:"corrective_action_required"}:{}),...(writable?{form_data:{recommendation:{result:"certification_recommended"},stage2_report:{audit_team_recommendation:"Kiến nghị mẫu",client_recommendation:""}}}:{})};
   let plan={...execution.plan,project_id:projectId};
   const mutations=[];
+  let photoSets=[],photoZip=null;
   const cycle={...base.cycles[0],key:dossierGroup.dossier_key,plan_ids:[harness.planId],plan_codes:[plan.plan_code]};
   const projection={...base,identity:{...base.identity,id:projectId,case_reference:project.project_code},cycles:[cycle],current_cycle:{key:cycle.key,label:cycle.label},next_action:null,allowed_actions:writable?base.allowed_actions:[]};
   const findings=[
@@ -605,10 +609,22 @@ async function installP09ExecutionReadback(page,info,scenario="readback"){
     if(scenario==="submit" && method==="POST" && path===`/reports/${report.id}/submit`){mutations.push({kind:"submit",payload:request.postDataJSON()});report={...report,status:"corrective_action_required",form_data:{...report.form_data,workflow:{submitted_at:"2026-12-22T00:00:00Z"}}};await route.fulfill({status:200,json:report});return;}
     if(scenario==="finding" && method==="POST" && path==="/audit-findings"){const payload=request.postDataJSON();mutations.push({kind:"finding",payload});const item={...payload,id:"fixture-created-finding",finding_code:"OFI-MAU-002",status:"open"};findings.push(item);await route.fulfill({status:201,json:item});return;}
     if(scenario==="complete" && method==="POST" && path===`/audit-plans/${harness.planId}/complete`){const payload=request.postDataJSON();mutations.push({kind:"complete",payload});plan={...plan,status:"completed",audit_event:{...plan.audit_event,actual_mandays:payload.member_actuals.reduce((n,m)=>n+m.actual_mandays,0)}};await route.fulfill({status:200,json:plan});return;}
+    if(scenario==="photo-set"&&method==="POST"&&path===`/reports/${report.id}/photo-set`){
+      const u=new URL(request.url());expect(u.searchParams.get("expectedCurrent")).toBe(photoSets.find(s=>s.is_current)?.id??"none");
+      const raw=request.postDataBuffer();const start=raw.indexOf(Buffer.from([0x50,0x4b,0x03,0x04]));
+      const end=raw.lastIndexOf(Buffer.from([0x50,0x4b,0x05,0x06]));expect(start).toBeGreaterThanOrEqual(0);expect(end).toBeGreaterThan(start);
+      photoZip=raw.subarray(start,end+22);
+      const entries=unzipSync(photoZip),m=JSON.parse(strFromU8(entries["manifest.json"]));expect(m.report_id).toBe(report.id);
+      for(const p of m.photos){for(const k of ["original","report"])expect(createHash("sha256").update(entries[p[k]]).digest("hex")).toBe(p[k+"_sha256"]);}
+      const record={id:"fixture-photo-set-"+(photoSets.length+1),document_type:"f09_photo_set_draft",file_kind:"attachment",version_no:photoSets.length+1,is_current:true,sha256:createHash("sha256").update(photoZip).digest("hex"),file_size:photoZip.length,original_name:"F09-tap-anh-nhap.zip",download_url:"/fixture-photo-set-download"};
+      photoSets=[record,...photoSets.map(s=>({...s,is_current:false}))];mutations.push({kind:"photo-set",count:m.photos.length,sha256:record.sha256});
+      await route.fulfill({status:201,json:record});return;
+    }
+    if(method==="GET"&&path==="/fixture-photo-set-download"&&photoZip){await route.fulfill({status:200,contentType:"application/zip",body:photoZip});return;}
     if(method!=="GET"){await route.fallback();return;}
     if(path===`/reports/plan/${harness.planId}`){await route.fulfill({status:200,json:[report]});return;}
     if(path===`/audit-findings/report/${report.id}`){await route.fulfill({status:200,json:findings});return;}
-    if(path===`/document-files/entity/report/${report.id}`){await route.fulfill({status:200,json:[]});return;}
+    if(path===`/document-files/entity/report/${report.id}`){await route.fulfill({status:200,json:photoSets});return;}
     await route.fallback();
   });
   return {...harness,report,mutations};
@@ -717,7 +733,7 @@ test("P09 evidence: F05 PP02 saved snapshot and paired export",async({page},info
   await editor.locator(".p09-f05-schedule-row").first().getByRole("textbox",{name:/Nội dung$/}).fill("Lịch trình pilot");
   await editor.getByRole("button",{name:"Lưu dữ liệu",exact:true}).click();
   await expect.poll(()=>mutations.length).toBe(1);
-  const both=editor.getByRole("button",{name:"Xuất Word + PDF (ZIP)",exact:true});
+  const both=editor.getByRole("button",{name:"Xuất bộ Word/PDF (ZIP)",exact:true});
   await expect(both).toBeEnabled();
   await capture(editor,"native-f05-paired-export",true);
   const download=page.waitForEvent("download");
@@ -730,18 +746,37 @@ test("P09 evidence: F05 PP02 saved snapshot and paired export",async({page},info
 });
 
 test("P09 evidence: F09 PP03 local image draft",async({page},info)=>{
-  const {capture,assertClean,planId,mutations}=await installP09ExecutionReadback(page,info,"submit");
+  const {capture,assertClean,planId,mutations}=await installP09ExecutionReadback(page,info,"photo-set");
   await page.goto(`/certifications/${projectId}/audits/${planId}?section=execution&view=report`);
   const panel=page.locator(".p09-execution-report");
   await panel.getByRole("button",{name:"Mở công cụ ảnh"}).click();
   const png=await page.evaluate(async()=>{const c=document.createElement("canvas");c.width=2400;c.height=1600;const x=c.getContext("2d");x.fillStyle="#e2eced";x.fillRect(0,0,c.width,c.height);x.fillStyle="#112f40";x.font="100px sans-serif";x.fillText("FIXTURE ONLY",100,220);const b=await new Promise(resolve=>c.toBlob(resolve,"image/png"));return Array.from(new Uint8Array(await b.arrayBuffer()));});
+  const workerStart=Date.now();
   await panel.getByLabel("Chọn ảnh phụ lục").setInputFiles({name:"TEST-ONLY.png",mimeType:"image/png",buffer:Buffer.from(png)});
   await expect(panel.getByLabel("Chú thích TEST-ONLY.png")).toBeVisible({timeout:20000});
+  const workerMs=Date.now()-workerStart;
   await panel.getByLabel("Chú thích TEST-ONLY.png").fill("Bằng chứng mẫu — chưa phê duyệt");
   await capture(panel.getByText("Phụ lục ảnh — bản nháp cục bộ",{exact:true}),"native-f09-photo-draft",true);
   const download=page.waitForEvent("download");
   await panel.getByRole("button",{name:"Tải phụ lục Word nháp"}).click();
-  expect((await download).suggestedFilename()).toBe("F09-Phu-luc-anh-CHUA-PHE-DUYET.docx");
+  const file=await download;
+  expect(file.suggestedFilename()).toBe("F09-Phu-luc-anh-CHUA-PHE-DUYET.docx");
+  const docPath=info.outputPath("F09-appendix-TEST-ONLY.docx");await file.saveAs(docPath);
+  const docBytes=await readFile(docPath),parts=unzipSync(docBytes);
+  expect(strFromU8(parts["word/document.xml"])).toContain("Bằng chứng mẫu");
+  expect(parts["word/media/image1.png"].length).toBeGreaterThan(0);
+  expect(strFromU8(parts["word/document.xml"])).toContain(createHash("sha256").update(Buffer.from(png)).digest("hex"));
+  await info.attach("F09-draft-docx",{path:docPath,contentType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
+  await info.attach("photo-metrics",{body:JSON.stringify({originalBytes:png.length,derivativeBytes:parts["word/media/image1.png"].length,docxBytes:docBytes.length,workerAndUIObservedMs:workerMs}),contentType:"application/json"});
   expect(mutations).toHaveLength(0);
+  await panel.getByRole("button",{name:"Lưu tập ảnh vào hồ sơ"}).click();
+  await expect(panel.getByText("Đã lưu tập ảnh nháp",{exact:true})).toBeVisible();
+  expect(mutations).toHaveLength(1);expect(mutations[0]).toMatchObject({kind:"photo-set",count:1});
+  await page.reload();
+  await panel.getByRole("button",{name:"Mở công cụ ảnh"}).click();
+  await panel.getByRole("button",{name:"Nạp tập ảnh hiện hành"}).click();
+  await expect(panel.getByLabel("Chú thích TEST-ONLY.png")).toHaveValue("Bằng chứng mẫu — chưa phê duyệt");
+  await expect(panel.getByRole("button",{name:"Lưu tập ảnh vào hồ sơ"})).toBeDisabled();
+  await capture(panel.getByText("Phụ lục ảnh — bản nháp cục bộ",{exact:true}),"native-f09-photo-set-saved",true);
   await assertClean();
 });

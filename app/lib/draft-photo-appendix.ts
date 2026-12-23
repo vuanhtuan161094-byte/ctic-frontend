@@ -1,5 +1,5 @@
-import { zipSync, strToU8 } from "fflate";
-export interface DraftPhoto { file:File; blob:Blob; sha:string; width:number; height:number; caption:string; }
+import { zipSync, strToU8, unzipSync, strFromU8 } from "fflate";
+export interface DraftPhoto { file:File; blob:Blob; sha:string; width:number; height:number; caption:string; profile?:"photo"|"detail"|"text"; }
 const esc=(s:string)=>Array.from(s).filter(ch=>{const n=ch.charCodeAt(0);return n>=32||n===9||n===10||n===13;}).join("").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&apos;");
 export function downloadLocalBytes(bytes:Uint8Array,name:string,type:string){
   const url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type}));const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),2000);
@@ -32,4 +32,42 @@ export async function buildOriginalPhotoBundle(photos:DraftPhoto[]){
   }
   entries["manifest.json"]=strToU8(JSON.stringify({scope:"local draft originals",photos:manifest},null,2));
   return zipSync(entries,{level:0});
+}
+
+const shaBytes=async(bytes:Uint8Array)=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(bytes))),x=>x.toString(16).padStart(2,"0")).join("");
+const fileExt=(mime:string)=>mime==="image/png"?"png":"jpg";
+const mimeOf=(name:string)=>name.endsWith(".png")?"image/png":"image/jpeg";
+export async function buildPersistedPhotoSet(reportId:string,photos:DraftPhoto[]){
+  const entries:Record<string,Uint8Array>={};
+  const manifest=[];
+  let total=0;
+  if(!photos.length||photos.length>12)throw new Error("Chọn từ 1 đến 12 ảnh.");
+  for(const [i,item] of photos.entries()){
+    const original=`original/${i+1}.${fileExt(item.file.type)}`,report=`report/${i+1}.${fileExt(item.blob.type)}`;
+    const o=new Uint8Array(await item.file.arrayBuffer()),d=new Uint8Array(await item.blob.arrayBuffer());
+    total+=o.length+d.length;
+    if(total>20*1024*1024)throw new Error("Tập ảnh vượt giới hạn lưu 20 MiB; giảm số ảnh hoặc lưu ZIP gốc cục bộ.");
+    const originalHash=await shaBytes(o);if(originalHash!==item.sha)throw new Error("SHA-256 ảnh nguồn đã thay đổi.");
+    entries[original]=o;entries[report]=d;
+    manifest.push({original,report,original_sha256:originalHash,report_sha256:await shaBytes(d),original_bytes:o.length,report_bytes:d.length,source_name:item.file.name,caption:item.caption,width:item.width,height:item.height,profile:item.profile??"photo"});
+  }
+  entries["manifest.json"]=strToU8(JSON.stringify({schema:1,report_id:reportId,scope:"F09 draft evidence set; not approval",photos:manifest}));
+  const result=zipSync(entries,{level:0});
+  if(result.length>20*1024*1024)throw new Error("ZIP vượt giới hạn lưu 20 MiB.");
+  return result;
+}
+/** Server accepts only bounded stored ZIPs; verify whole-file digest and every entry on readback. */
+export async function readPersistedPhotoSet(reportId:string,blob:Blob,expectedSha:string):Promise<DraftPhoto[]>{
+  if(blob.size>20*1024*1024||!expectedSha)throw new Error("Thiếu checksum hoặc tập ảnh vượt giới hạn.");
+  const bytes=new Uint8Array(await blob.arrayBuffer());if(await shaBytes(bytes)!==expectedSha)throw new Error("Checksum tập ảnh không khớp.");
+  const entries=unzipSync(bytes);
+  const m=JSON.parse(strFromU8(entries["manifest.json"]));
+  if(m.schema!==1||m.report_id!==reportId||!Array.isArray(m.photos)||m.photos.length<1||m.photos.length>12)throw new Error("Tập ảnh không thuộc báo cáo.");
+  const out:DraftPhoto[]=[];
+  for(const item of m.photos){
+    const o=entries[item.original],d=entries[item.report];
+    if(!o||!d||o.length!==item.original_bytes||d.length!==item.report_bytes||await shaBytes(o)!==item.original_sha256||await shaBytes(d)!==item.report_sha256)throw new Error("Checksum ảnh không khớp.");
+    out.push({file:new File([new Uint8Array(o)],item.source_name,{type:mimeOf(item.original)}),blob:new Blob([new Uint8Array(d)],{type:mimeOf(item.report)}),sha:item.original_sha256,caption:item.caption,width:item.width,height:item.height,profile:item.profile});
+  }
+  return out;
 }

@@ -166,6 +166,8 @@ export interface GeneratedDocumentFile {
   is_current?: boolean | null;
   created_at?: string | null;
   download_url: string;
+  sha256?: string | null;
+  file_size?: number | null;
 }
 
 interface ReportDocumentPreview {
@@ -473,7 +475,9 @@ export default function AuditExecutionWorkspaceModal({
     ).data,
   });
 
-  const generatedDocuments = generatedDocumentsQuery.data ?? [];
+  const allReportFiles = generatedDocumentsQuery.data ?? [];
+  const photoSets = allReportFiles.filter(file=>file.document_type==="f09_photo_set_draft" && file.file_kind==="attachment");
+  const generatedDocuments = allReportFiles.filter(file=>file.document_type!=="f09_photo_set_draft");
 
   const unresolvedNc = findings.filter((finding) =>
     ["major_nc", "minor_nc"].includes(normalize(finding.finding_type))
@@ -970,7 +974,7 @@ export default function AuditExecutionWorkspaceModal({
                   >
                     Xuất PDF
                   </Button>
-                  <Button disabled={!canExecute || saveReportMutation.isPending || previewDocumentMutation.isPending || generateDocumentMutation.isPending} loading={generateDocumentMutation.isPending && generateDocumentMutation.variables==="both"} onClick={()=>generateDocumentMutation.mutate("both")}>Xuất Word + PDF (ZIP)</Button>
+                  <Button disabled={!canExecute || saveReportMutation.isPending || previewDocumentMutation.isPending || generateDocumentMutation.isPending} loading={generateDocumentMutation.isPending && generateDocumentMutation.variables==="both"} onClick={()=>generateDocumentMutation.mutate("both")}>Xuất bộ Word/PDF (ZIP)</Button>
                   {canExecute && normalize(plan.status) === "in_progress" && !reportLocked ? (
                     <Button icon={<FileAddOutlined />} loading={createReportMutation.isPending} onClick={() => createReportMutation.mutate()}>
                       Tạo phiên bản mới
@@ -1204,7 +1208,7 @@ export default function AuditExecutionWorkspaceModal({
                 ) : null}
               </Form>
 
-              {canEditReport ? <ReportPhotoDraftPanel key={selectedReport.id} reportCode={selectedReport.report_code ?? selectedReport.id}/> : null}
+              {canEditReport || photoSets.length ? <ReportPhotoDraftPanel key={selectedReport.id} reportId={selectedReport.id} reportCode={selectedReport.report_code ?? selectedReport.id} editable={canEditReport} savedSets={photoSets} ready={generatedDocumentsQuery.isSuccess} refresh={async()=>{await generatedDocumentsQuery.refetch();}}/> : null}
               <Card title="Tài liệu báo cáo đã sinh" size="small">
                 {generatedDocumentsQuery.isLoading ? (
                   <Skeleton active paragraph={{ rows: 2 }} />

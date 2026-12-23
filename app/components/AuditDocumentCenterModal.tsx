@@ -861,7 +861,7 @@ export default function AuditDocumentCenterModal({
                       >
                         Xuất PDF
                       </Button>
-                      {document.document_type==="audit_plan_f05" ? <Button disabled={readOnly || !document.can_generate || saveMutation.isPending || generateMutation.isPending} loading={isGenerating(document.document_type,"both")} onClick={()=>generateMutation.mutate({documentType:document.document_type,format:"both"})}>Xuất Word + PDF (ZIP)</Button> : null}
+                      {document.document_type==="audit_plan_f05" ? <Button disabled={readOnly || !document.can_generate || saveMutation.isPending || generateMutation.isPending} loading={isGenerating(document.document_type,"both")} onClick={()=>generateMutation.mutate({documentType:document.document_type,format:"both"})}>Xuất bộ Word/PDF (ZIP)</Button> : null}
                     </Space>
 
                     <div>
