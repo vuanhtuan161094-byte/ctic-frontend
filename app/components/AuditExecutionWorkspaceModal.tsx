@@ -401,6 +401,9 @@ export default function AuditExecutionWorkspaceModal({
   const queryClient = useQueryClient();
   const [reportForm] = Form.useForm<ReportFormValues>();
   const [officeMode,setOfficeMode]=useState<"quick"|"document"|"review">("quick");
+  const [officeInspector,setOfficeInspector]=useState(false);
+  const [officeOutline,setOfficeOutline]=useState(true);
+  const [editedReportId,setEditedReportId]=useState<string|null>(null);
   const [findingForm] = Form.useForm<FindingFormValues>();
   const [completeForm] = Form.useForm<CompleteFormValues>();
   const [reportSelection, setReportSelection] = useState<{
@@ -649,6 +652,7 @@ export default function AuditExecutionWorkspaceModal({
     mutationFn: async ({ values, submit }: { values: ReportFormValues; submit: boolean }) => {
       if (!selectedReport) throw new Error("Chưa có báo cáo đánh giá");
       await api.patch(`/reports/${selectedReport.id}`, buildReportPayload(values));
+      setEditedReportId(null);
       if (submit) {
         await api.post(`/reports/${selectedReport.id}/submit`, {});
       }
@@ -670,6 +674,28 @@ export default function AuditExecutionWorkspaceModal({
     }
 
     await api.patch(`/reports/${selectedReport.id}`, buildReportPayload(values));
+    setEditedReportId(null);
+  };
+
+  const reportBusy=saveReportMutation.isPending || createReportMutation.isPending;
+  const saveDraftFromOffice = () => {
+    if(!canEditReport || reportBusy || previewDocumentMutation.isPending || generateDocumentMutation.isPending)return;
+    const values:ReportFormValues=reportForm.getFieldsValue(true);
+    if (!values.actual_dates?.[0] || !values.actual_dates?.[1]) {
+      message.error("Chọn ngày đánh giá thực tế trước khi lưu.");
+      return;
+    }
+    saveReportMutation.mutate({values,submit:false});
+  };
+  const submitFromOffice = async () => {
+    if(!canEditReport || reportBusy || previewDocumentMutation.isPending || generateDocumentMutation.isPending)return;
+    const values=await reportForm.validateFields();
+    modal.confirm({
+      title:isStage1Report?"Nộp báo cáo Giai đoạn 1?":"Nộp báo cáo Giai đoạn 2?",
+      content:isStage1Report?"Sau khi nộp, báo cáo Giai đoạn 1 sẽ được khóa và ghi nhận kết quả sẵn sàng cho Giai đoạn 2. Báo cáo GĐ1 không chuyển thẳng sang thẩm xét kỹ thuật.":"Sau khi nộp, báo cáo Giai đoạn 2 sẽ chuyển sang chờ khắc phục NC hoặc sẵn sàng thẩm xét kỹ thuật.",
+      okText:"Nộp báo cáo",cancelText:"Hủy",
+      onOk:async()=>saveReportMutation.mutateAsync({values,submit:true}),
+    });
   };
 
   const downloadGeneratedDocument = async (document: GeneratedDocumentFile) => {
@@ -934,11 +960,13 @@ export default function AuditExecutionWorkspaceModal({
           key: "report",
           label: `Báo cáo (${reports.length})`,
           children: selectedReport ? (
-            <Space className="p09-execution-report" direction="vertical" size={16} style={{ width: "100%" }}>
+            <div className={`p09-execution-report cmp-office-workspace cmp-office-mode-${officeMode}`} onKeyDown={event=>{if(officeMode==="document"&&canEditReport&&(event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="s"){event.preventDefault();saveDraftFromOffice();}}}>
               <div className="p09-execution-context"><div><span>Biểu mẫu</span><strong>{isStage1Report ? "F.09-01" : "F.09-02"}</strong></div><div><span>Báo cáo đang xem</span><strong>{selectedReport.report_code || "Chưa cấp mã"} · v{selectedReport.version_no ?? "—"}</strong></div><div><span>Chế độ</span><strong>{reportLocked ? "Đã khóa nội dung" : canEditReport ? "Cập nhật dự thảo" : "Chỉ xem"}</strong></div></div>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+              <div className="cmp-office-command">
+                <div className="cmp-office-source">
                 <Space wrap>
                   <Select
+                    disabled={reportBusy || previewDocumentMutation.isPending || generateDocumentMutation.isPending}
                     onChange={setSelectedReportId}
                     options={reports.map((report) => ({
                       value: report.id,
@@ -950,7 +978,17 @@ export default function AuditExecutionWorkspaceModal({
                   <Tag color={statusColor(selectedReport.status)}>{statusLabel(selectedReport.status)}</Tag>
                   <Tag>{selectedReport.audit_result ? statusLabel(selectedReport.audit_result) : "Chưa kết luận"}</Tag>
                 </Space>
-                <Space wrap>
+                <span className="cmp-office-draft-state" aria-live="polite">{reportLocked?"Đã khóa nội dung":canEditReport?(editedReportId===selectedReport.id?"Có chỉnh sửa chưa lưu":"Bản nháp"):"Chỉ xem"}</span>
+                </div>
+                <div className="cmp-office-modebar" role="group" aria-label="Chế độ làm hồ sơ F.09">
+                  <Space wrap size={4}>
+                    {([{key:"quick",label:"Nhập nhanh"},{key:"document",label:"Soạn hồ sơ"},{key:"review",label:"Kiểm tra nội dung"}] as const).map(item=><Button key={item.key} aria-pressed={officeMode===item.key} type="text" onClick={()=>setOfficeMode(item.key)}>{item.label}</Button>)}
+                  </Space>
+                  {officeMode==="document"?<Space wrap size={4}><Button size="small" type="text" aria-pressed={officeOutline} onClick={()=>setOfficeOutline(v=>!v)}>Mục lục</Button><Button size="small" type="text" aria-pressed={officeInspector} onClick={()=>setOfficeInspector(v=>!v)}>Ảnh và tài liệu</Button></Space>:null}
+                </div>
+                <div className="cmp-office-ribbon" aria-label="Công cụ báo cáo">
+                {canEditReport && officeMode!=="review"?<div className="cmp-office-ribbon-group"><Space wrap size={6}><Button icon={<SaveOutlined />} loading={saveReportMutation.isPending} disabled={reportBusy||previewDocumentMutation.isPending||generateDocumentMutation.isPending} onClick={saveDraftFromOffice}>Lưu dự thảo</Button><Button type="primary" icon={<SendOutlined />} loading={saveReportMutation.isPending} disabled={reportBusy||previewDocumentMutation.isPending||generateDocumentMutation.isPending} onClick={submitFromOffice}>Nộp báo cáo</Button></Space><small>Hồ sơ</small></div>:null}
+                <div className="cmp-office-ribbon-group"><Space wrap size={6}>
                   <Button
                     icon={<EyeOutlined />}
                     disabled={saveReportMutation.isPending || generateDocumentMutation.isPending || previewDocumentMutation.isPending}
@@ -981,15 +1019,8 @@ export default function AuditExecutionWorkspaceModal({
                       Tạo phiên bản mới
                     </Button>
                   ) : null}
-                </Space>
-              </div>
-
-              <div className="cmp-office-modebar" role="group" aria-label="Chế độ làm hồ sơ F.09">
-                <div><Text strong>Không gian làm hồ sơ</Text><div><Text type="secondary">Cùng dữ liệu, cùng quyền truy cập</Text></div></div>
-                <Space wrap size={6}>
-                  {([{key:"quick",label:"Nhập nhanh"},{key:"document",label:"Soạn hồ sơ"},{key:"review",label:"Kiểm tra nội dung"}] as const).map(item=>
-                    <Button key={item.key} aria-pressed={officeMode===item.key} type={officeMode===item.key?"primary":"default"} onClick={()=>setOfficeMode(item.key)}>{item.label}</Button>)}
-                </Space>
+                </Space><small>Xuất và xem tài liệu</small></div>
+                </div>
               </div>
               <Alert
                 message={isStage1Report
@@ -1002,7 +1033,8 @@ export default function AuditExecutionWorkspaceModal({
                 type="info"
               />
 
-              <Form<ReportFormValues> disabled={saveReportMutation.isPending || generateDocumentMutation.isPending || previewDocumentMutation.isPending} form={reportForm} layout="vertical">
+              <div className={`cmp-office-workbench ${officeMode==="document"&&officeInspector?"cmp-office-with-inspector":""}`}>
+              <Form<ReportFormValues> onValuesChange={()=>{if(canEditReport)setEditedReportId(selectedReport.id);}} disabled={saveReportMutation.isPending || generateDocumentMutation.isPending || previewDocumentMutation.isPending} form={reportForm} layout="vertical">
                 {officeMode==="review"?<Form.Item noStyle shouldUpdate>{()=>{
                   const values:ReportFormValues=reportForm.getFieldsValue(true);
                   const checks=isStage1Report?[
@@ -1020,10 +1052,10 @@ export default function AuditExecutionWorkspaceModal({
                     <div className="cmp-office-review-actions"><Button onClick={()=>setOfficeMode("document")}>Về trang soạn hồ sơ</Button><Text type="secondary">Trạng thái hồ sơ: {reportLocked?"Đã khóa":canEditReport?"Dự thảo":"Chỉ xem"}</Text></div>
                   </section>;
                 }}</Form.Item>:null}
-                <div hidden={officeMode==="review"} className={officeMode==="document"?"cmp-office-document-layout":"cmp-office-quick-layout"}>
-                {officeMode==="document"?<aside className="cmp-office-outline" aria-label="Điều hướng nội dung F.09"><Text strong>Nội dung</Text>{[{key:"general",label:"Thông tin chung"},{key:"results",label:"4. Kết quả đánh giá"},{key:"recommendation",label:isStage1Report?"5. Kết luận":"5. Kiến nghị của đoàn"},...(!isStage1Report?[{key:"client",label:"6. Ý kiến khách hàng"}]:[])].map(item=><Button key={item.key} type="text" onClick={()=>document.getElementById(`cmp-office-${selectedReport.id}-${item.key}`)?.scrollIntoView({block:"start"})}>{item.label}</Button>)}<Button type="text" onClick={()=>document.getElementById(`cmp-office-${selectedReport.id}-photos`)?.scrollIntoView({block:"start"})}>Ảnh và tài liệu</Button></aside>:null}
+                <div hidden={officeMode==="review"} className={officeMode==="document"?`cmp-office-document-layout ${officeOutline?"":"cmp-office-no-outline"}`:"cmp-office-quick-layout"}>
+                {officeMode==="document"&&officeOutline?<aside className="cmp-office-outline" aria-label="Điều hướng nội dung F.09"><Text strong>Nội dung</Text>{[{key:"general",label:"Thông tin chung"},{key:"results",label:"4. Kết quả đánh giá"},{key:"recommendation",label:isStage1Report?"5. Kết luận":"5. Kiến nghị của đoàn"},...(!isStage1Report?[{key:"client",label:"6. Ý kiến khách hàng"}]:[])].map(item=><Button key={item.key} type="text" onClick={()=>document.getElementById(`cmp-office-${selectedReport.id}-${item.key}`)?.scrollIntoView({block:"start"})}>{item.label}</Button>)}<Button type="text" onClick={()=>{setOfficeInspector(true);requestAnimationFrame(()=>document.getElementById(`cmp-office-${selectedReport.id}-photos`)?.scrollIntoView({block:"nearest"}));}}>Ảnh và tài liệu</Button></aside>:null}
                 <div className={officeMode==="document"?"cmp-office-paper":"cmp-office-fields"}>
-                {officeMode==="document"?<header className="cmp-office-paper-head"><div><strong>CTIC</strong><span>{isStage1Report?"F.09-01":"F.09-02"}</span></div><h2>BÁO CÁO ĐÁNH GIÁ</h2><p>{isStage1Report?"Giai đoạn 1 / Stage 1":"Giai đoạn 2 / Stage 2"}</p><small>Trang soạn dữ liệu · Word/PDF chính thức dùng mẫu kiểm soát</small></header>:null}
+                {officeMode==="document"?<header className="cmp-office-paper-head"><div><strong>CTIC</strong><span>{isStage1Report?"F.09-01":"F.09-02"}</span></div><h2>BÁO CÁO ĐÁNH GIÁ</h2><p>{isStage1Report?"Giai đoạn 1 / Stage 1":"Giai đoạn 2 / Stage 2"}</p><small>Bản soạn thảo · Xuất Word/PDF theo mẫu kiểm soát</small></header>:null}
                 <Card id={`cmp-office-${selectedReport.id}-general`} title="Thông tin chung" size="small">
                   <Descriptions column={2} size="small">
                     <Descriptions.Item label="Khách hàng">{plan.certification_projects?.certification_applications?.customers?.company_name || "—"}</Descriptions.Item>
@@ -1185,6 +1217,7 @@ export default function AuditExecutionWorkspaceModal({
                       >
                         <Input.TextArea
                           disabled={!canEditReport}
+                          autoSize={officeMode==="document"?{minRows:4,maxRows:20}:false}
                           rows={6}
                           placeholder="Nhập nguyên văn kiến nghị của đoàn đánh giá theo kết quả cuộc đánh giá..."
                         />
@@ -1193,7 +1226,7 @@ export default function AuditExecutionWorkspaceModal({
 
                     <Card id={`cmp-office-${selectedReport.id}-client`} title="6. Kiến nghị của khách hàng / Client Recommendation" size="small" style={{ marginTop: 16 }}>
                       <Form.Item name="client_recommendation" label="Ý kiến/kiến nghị của khách hàng" style={{ marginBottom: 0 }}>
-                        <Input.TextArea disabled={!canEditReport} rows={3} placeholder="Nếu không có, có thể để trống." />
+                        <Input.TextArea disabled={!canEditReport} autoSize={officeMode==="document"?{minRows:2,maxRows:12}:false} rows={3} placeholder="Nếu không có, có thể để trống." />
                       </Form.Item>
                     </Card>
                   </>
@@ -1201,46 +1234,10 @@ export default function AuditExecutionWorkspaceModal({
 
                 </div>
                 </div>
-                {canEditReport && officeMode!=="review" ? (
-                  <Space className={officeMode==="document"?"cmp-office-actionbar":undefined} style={{ marginTop: 16 }} wrap>
-                    <Button
-                      icon={<SaveOutlined />}
-                      loading={saveReportMutation.isPending}
-                      onClick={() => {
-                        const values = reportForm.getFieldsValue(true);
-                        if (!values.actual_dates?.[0] || !values.actual_dates?.[1]) {
-                          message.error("Chọn ngày đánh giá thực tế trước khi lưu.");
-                          return;
-                        }
-                        saveReportMutation.mutate({ values, submit: false });
-                      }}
-                    >
-                      Lưu dự thảo
-                    </Button>
-                    <Button
-                      icon={<SendOutlined />}
-                      loading={saveReportMutation.isPending}
-                      onClick={async () => {
-                        const values = await reportForm.validateFields();
-                        modal.confirm({
-                          title: isStage1Report ? "Nộp báo cáo Giai đoạn 1?" : "Nộp báo cáo Giai đoạn 2?",
-                          content: isStage1Report
-                            ? "Sau khi nộp, báo cáo Giai đoạn 1 sẽ được khóa và ghi nhận kết quả sẵn sàng cho Giai đoạn 2. Báo cáo GĐ1 không chuyển thẳng sang thẩm xét kỹ thuật."
-                            : "Sau khi nộp, báo cáo Giai đoạn 2 sẽ chuyển sang chờ khắc phục NC hoặc sẵn sàng thẩm xét kỹ thuật.",
-                          okText: "Nộp báo cáo",
-                          cancelText: "Hủy",
-                          onOk: async () => saveReportMutation.mutateAsync({ values, submit: true }),
-                        });
-                      }}
-                      type="primary"
-                    >
-                      Nộp báo cáo
-                    </Button>
-                  </Space>
-                ) : null}
               </Form>
 
-              <div id={`cmp-office-${selectedReport.id}-photos`} className="cmp-office-evidence-anchor"/>
+              <aside className="cmp-office-inspector" hidden={officeMode==="review" || (officeMode==="document"&&!officeInspector)} id={`cmp-office-${selectedReport.id}-photos`} aria-label="Ảnh và tài liệu báo cáo">
+              {officeMode==="document"?<div className="cmp-office-inspector-head"><Text strong>Ảnh và tài liệu</Text><Button type="text" size="small" onClick={()=>setOfficeInspector(false)}>Đóng</Button></div>:null}
               {canEditReport || photoSets.length ? <ReportPhotoDraftPanel key={selectedReport.id} reportId={selectedReport.id} reportCode={selectedReport.report_code ?? selectedReport.id} editable={canEditReport} savedSets={photoSets} ready={generatedDocumentsQuery.isSuccess} refresh={async()=>{await generatedDocumentsQuery.refetch();}}/> : null}
               <Card title="Tài liệu báo cáo đã sinh" size="small">
                 {generatedDocumentsQuery.isLoading ? (
@@ -1273,7 +1270,10 @@ export default function AuditExecutionWorkspaceModal({
                   <Empty description="Chưa sinh bản Word/PDF" image={Empty.PRESENTED_IMAGE_SIMPLE} />
                 )}
               </Card>
-            </Space>
+              </aside>
+              </div>
+              <div className="cmp-office-status"><span>{isStage1Report?"Giai đoạn 1":"Giai đoạn 2"} · {findingsKnown?`${findings.length} phát hiện`:"Chưa xác định phát hiện"}</span><span>{officeMode==="document"?"Soạn hồ sơ · Ctrl+S để lưu":officeMode==="review"?"Kiểm tra nội dung":"Nhập nhanh"}</span></div>
+            </div>
           ) : (
             <Empty description={normalize(plan.status) === "in_progress" || normalize(plan.status) === "completed" ? "Chưa có báo cáo đánh giá" : "Hãy bắt đầu cuộc đánh giá trước khi tạo báo cáo"}>
               {canExecute && ["in_progress", "completed"].includes(normalize(plan.status)) ? (

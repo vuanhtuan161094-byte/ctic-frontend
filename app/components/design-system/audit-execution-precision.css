@@ -43,3 +43,34 @@
 .cmp-office-review-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
 @media(max-width:1020px){.cmp-office-document-layout:not([hidden]){grid-template-columns:1fr;padding:12px;gap:8px;}.cmp-office-outline{display:flex;position:static;flex-wrap:wrap;align-items:center;padding:6px;}.cmp-office-outline .ant-btn{min-height:32px;}.cmp-office-paper{padding:22px 20px;}}
 @media(max-width:680px){.cmp-office-paper{padding:15px 12px;}.cmp-office-document-layout:not([hidden]){padding:6px;}.cmp-office-paper-head h2{font-size:18px;}.cmp-office-paper .ant-descriptions-view table{table-layout:fixed;overflow-wrap:anywhere;}.cmp-office-paper .ant-picker-range{max-width:100%;}.cmp-office-modebar{padding:9px;}}
+
+/* H02 golden refinement: real command groups and single mounted evidence inspector. */
+.cmp-office-workspace{display:grid;gap:10px;min-width:0;max-width:100%;container-type:inline-size;}
+.cmp-office-command{border:1px solid #d2dde4;border-radius:7px;background:#fff;min-width:0;}
+.cmp-office-source{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 13px;border-bottom:1px solid #e1e7ed;}
+.cmp-office-draft-state{font-size:12px;color:#52687c;}
+.cmp-office-command .cmp-office-modebar{border:0;border-radius:0;background:#f7f9fa;padding:2px 10px;border-bottom:1px solid #dce4e9;gap:4px;}
+.cmp-office-command .cmp-office-modebar .ant-btn{border-radius:0;min-height:38px;color:#435b6a;font-weight:500;}
+.cmp-office-command .cmp-office-modebar .ant-btn[aria-pressed=true]{color:#086c69;background:#e6f0ef;border-bottom:2px solid #086c69;}
+.cmp-office-ribbon{display:flex;gap:12px;flex-wrap:wrap;align-items:stretch;padding:10px 12px 8px;}
+.cmp-office-ribbon-group{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:5px;min-width:0;}
+.cmp-office-ribbon-group+.cmp-office-ribbon-group{border-left:1px solid #dce4e9;padding-left:12px;}
+.cmp-office-ribbon-group small{align-self:center;font-size:11px;line-height:1.25;color:#657787;}
+.cmp-office-workbench{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start;min-width:0;}
+.cmp-office-workbench>.ant-form{min-width:0;}
+.cmp-office-with-inspector{grid-template-columns:minmax(0,1fr) minmax(240px,300px);}
+.cmp-office-inspector:not([hidden]){display:grid;gap:10px;min-width:0;overflow-wrap:anywhere;}
+.cmp-office-inspector-head{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:#fff;border:1px solid #d2dde4;border-radius:6px;}
+.cmp-office-document-layout:not([hidden]){grid-template-columns:145px minmax(0,1fr);gap:12px;padding:14px;background:#e9edf0;border-color:#d4dde4;}
+.cmp-office-document-layout.cmp-office-no-outline:not([hidden]){grid-template-columns:minmax(0,1fr);}
+.cmp-office-paper{max-width:794px;padding:28px clamp(18px,3vw,40px) 36px;border-radius:0;box-shadow:0 3px 12px #112f4010;}
+.cmp-office-paper-head{margin-bottom:16px;}
+.cmp-office-paper-head h2{font-family:"Times New Roman",Georgia,serif;letter-spacing:.015em;font-size:23px;}
+.cmp-office-paper .ant-form-item{margin-bottom:14px;}
+.cmp-office-paper textarea.ant-input{font-family:"Be Vietnam Pro",Arial,sans-serif;background:#fff;border-color:#bbcbd5;line-height:1.7;}
+.cmp-office-paper textarea.ant-input:not(:disabled):hover{border-color:#568c89;background:#fcfefe;}
+.cmp-office-paper .ant-form-item-label>label{color:#385063;font-weight:500;}
+.cmp-office-status{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 10px;color:#52687c;font-size:12px;border-top:1px solid #d6e0e7;background:#f7f9fa;}
+.cmp-office-workspace button:focus-visible{outline:2px solid #086c69;outline-offset:2px;}
+@container (max-width:950px){.cmp-office-with-inspector{grid-template-columns:minmax(0,1fr);}.cmp-office-document-layout:not([hidden]){grid-template-columns:minmax(0,1fr);}.cmp-office-outline{display:flex;flex-wrap:wrap;position:static;padding:4px;gap:3px;}}
+@container (max-width:620px){.cmp-office-ribbon-group+.cmp-office-ribbon-group{border-left:0;padding-left:0;}.cmp-office-ribbon{gap:10px;}.cmp-office-paper{padding:16px 12px;}.cmp-office-document-layout:not([hidden]){padding:6px;}.cmp-office-source{padding:8px;}.cmp-office-status{font-size:11px;}}

@@ -792,6 +792,11 @@ test("P09 evidence: F09 shared office modes",async({page},info)=>{
   await expect(field).toHaveValue("Nội dung pilot dùng chung giữa các chế độ");
   await expect(panel.locator(".cmp-office-paper")).toBeVisible();
   await capture(panel.locator(".cmp-office-modebar"),"native-f09-office-document",true);
+  await panel.getByRole("button",{name:"Ảnh và tài liệu",exact:true}).first().click();
+  await expect(panel.locator(".cmp-office-inspector")).toBeVisible();
+  await capture(panel.locator(".cmp-office-modebar"),"native-f09-office-inspector",true);
+  await panel.locator(".cmp-office-inspector-head").getByRole("button",{name:"Đóng",exact:true}).click();
+  await expect(panel.locator(".cmp-office-inspector")).toBeHidden();
   await panel.getByRole("button",{name:"Kiểm tra nội dung",exact:true}).click();
   await expect(panel.locator(".cmp-office-review")).toBeVisible();
   await expect(panel.getByRole("button",{name:"Nộp báo cáo",exact:true})).toHaveCount(0);
@@ -800,7 +805,10 @@ test("P09 evidence: F09 shared office modes",async({page},info)=>{
   await panel.getByRole("button",{name:"Nhập nhanh",exact:true}).click();
   await expect(field).toHaveValue("Nội dung pilot dùng chung giữa các chế độ");
   expect(mutations).toHaveLength(0);
-  await panel.getByRole("button",{name:"Lưu dự thảo",exact:true}).click();
+  await capture(panel.locator(".cmp-office-modebar"),"native-f09-office-quick",true);
+  await panel.getByRole("button",{name:"Soạn hồ sơ",exact:true}).click();
+  await field.focus();
+  await field.press("Control+s");
   await expect.poll(()=>mutations.length).toBe(1);
   expect(mutations[0].payload.form_data.stage2_report.audit_team_recommendation).toBe("Nội dung pilot dùng chung giữa các chế độ");
   assertClean();
