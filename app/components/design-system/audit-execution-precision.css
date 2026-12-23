@@ -74,3 +74,40 @@
 .cmp-office-workspace button:focus-visible{outline:2px solid #086c69;outline-offset:2px;}
 @container (max-width:950px){.cmp-office-with-inspector{grid-template-columns:minmax(0,1fr);}.cmp-office-document-layout:not([hidden]){grid-template-columns:minmax(0,1fr);}.cmp-office-outline{display:flex;flex-wrap:wrap;position:static;padding:4px;gap:3px;}}
 @container (max-width:620px){.cmp-office-ribbon-group+.cmp-office-ribbon-group{border-left:0;padding-left:0;}.cmp-office-ribbon{gap:10px;}.cmp-office-paper{padding:16px 12px;}.cmp-office-document-layout:not([hidden]){padding:6px;}.cmp-office-source{padding:8px;}.cmp-office-status{font-size:11px;}}
+
+/* H02 visual acceptance correction: observed at 1366/1440 on cf54b01e.
+ * Keep case identity and every command; reclaim vertical space and paper width. */
+.cmp-office-workspace>.p09-execution-context{padding:7px 10px;gap:8px;background:#f7f9fa;}
+.cmp-office-workspace>.p09-execution-context>div{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:6px;row-gap:2px;}
+.cmp-office-workspace>.p09-execution-context span{font-size:11px;}
+.cmp-office-source{padding:7px 10px;}
+.cmp-office-command .cmp-office-modebar .ant-btn{min-height:34px;}
+.cmp-office-ribbon{padding:7px 10px 6px;gap:8px;}
+.cmp-office-ribbon-group{gap:3px;}
+.cmp-office-ribbon-group .ant-btn{font-size:13px;padding-inline:9px;min-height:32px;border-radius:5px;}
+.cmp-office-ribbon-group+.cmp-office-ribbon-group{padding-left:8px;}
+.cmp-office-guide{border:1px solid #d7e1e8;background:#f8fafb;border-radius:6px;color:#17334c;}
+.cmp-office-guide summary{cursor:pointer;padding:7px 12px;font-size:13px;line-height:1.5;font-weight:500;}
+.cmp-office-guide summary:focus-visible{outline:2px solid #086c69;outline-offset:2px;}
+.cmp-office-guide-caption{float:right;color:#52687c;font-weight:400;font-size:12px;margin-left:10px;}
+.cmp-office-guide p{padding:0 12px 10px;margin:0;color:#52687c;line-height:1.55;font-size:13px;}
+.cmp-office-with-inspector{grid-template-columns:minmax(0,1fr) minmax(240px,280px);}
+.cmp-office-with-inspector .cmp-office-document-layout:not([hidden]){grid-template-columns:minmax(0,1fr);gap:8px;}
+.cmp-office-with-inspector .cmp-office-outline{position:static;display:flex;align-items:center;flex-wrap:wrap;padding:0 4px 5px;gap:2px;}
+.cmp-office-with-inspector .cmp-office-outline .ant-btn{min-height:30px;font-size:12px;padding:5px 7px;}
+.cmp-office-paper-head{margin-bottom:12px;}
+.cmp-office-paper-head h2{margin:14px 0 4px;}
+.cmp-office-paper-head p{margin:0 0 4px;}
+.cmp-office-paper .ant-descriptions-item-label{color:#52687c!important;}
+.cmp-office-findings-table{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:12px;font-size:13px;line-height:1.55;}
+.cmp-office-finding-id{width:31%;}
+.cmp-office-finding-clause{width:17%;}
+.cmp-office-findings-table th,.cmp-office-findings-table td{border:1px solid #bfcdd6;padding:8px 9px;vertical-align:top;text-align:left;overflow-wrap:anywhere;}
+.cmp-office-findings-table th{background:#f1f5f7;color:#17334c;font-weight:600;}
+.cmp-office-findings-table td strong,.cmp-office-findings-table td span{display:block;}
+.cmp-office-findings-table td span{color:#52687c;margin-top:2px;}
+.cmp-office-review-heading .ant-typography-secondary{line-height:1.55;}
+.cmp-office-check{padding:10px 0;}
+@container (min-width:1000px){.cmp-office-ribbon{flex-wrap:nowrap;}.cmp-office-ribbon-group .ant-space{flex-wrap:nowrap;}}
+@container (max-width:950px){.cmp-office-with-inspector{grid-template-columns:minmax(0,1fr);}}
+@container (max-width:620px){.cmp-office-guide-caption{float:none;display:inline-block;}.cmp-office-findings-table th,.cmp-office-findings-table td{padding:6px 4px;font-size:12px;}.cmp-office-ribbon-group+.cmp-office-ribbon-group{padding-left:0;}}

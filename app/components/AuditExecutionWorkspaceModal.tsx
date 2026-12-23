@@ -960,7 +960,7 @@ export default function AuditExecutionWorkspaceModal({
           key: "report",
           label: `Báo cáo (${reports.length})`,
           children: selectedReport ? (
-            <div className={`p09-execution-report cmp-office-workspace cmp-office-mode-${officeMode}`} onKeyDown={event=>{if(officeMode==="document"&&canEditReport&&(event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="s"){event.preventDefault();saveDraftFromOffice();}}}>
+            <div className={`p09-execution-report cmp-office-workspace cmp-office-mode-${officeMode}`} onKeyDown={event=>{if(officeMode==="document"&&canEditReport&&(event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="s"&&event.target instanceof HTMLElement&&event.target.closest("form")){event.preventDefault();saveDraftFromOffice();}}}>
               <div className="p09-execution-context"><div><span>Biểu mẫu</span><strong>{isStage1Report ? "F.09-01" : "F.09-02"}</strong></div><div><span>Báo cáo đang xem</span><strong>{selectedReport.report_code || "Chưa cấp mã"} · v{selectedReport.version_no ?? "—"}</strong></div><div><span>Chế độ</span><strong>{reportLocked ? "Đã khóa nội dung" : canEditReport ? "Cập nhật dự thảo" : "Chỉ xem"}</strong></div></div>
               <div className="cmp-office-command">
                 <div className="cmp-office-source">
@@ -1022,16 +1022,12 @@ export default function AuditExecutionWorkspaceModal({
                 </Space><small>Xuất và xem tài liệu</small></div>
                 </div>
               </div>
-              <Alert
-                message={isStage1Report
-                  ? "F.09-01 · Báo cáo đánh giá Giai đoạn 1"
-                  : "F.09-02 · Báo cáo đánh giá chứng nhận"}
-                description={isStage1Report
+              <details className="cmp-office-guide">
+                <summary><span>{isStage1Report ? "F.09-01 · Báo cáo đánh giá Giai đoạn 1" : "F.09-02 · Báo cáo đánh giá chứng nhận"}</span><span className="cmp-office-guide-caption">Hướng dẫn</span></summary>
+                <p>{isStage1Report
                   ? "Giai đoạn 1 tập trung xem xét hồ sơ, mức độ sẵn sàng và kết luận có đủ điều kiện chuyển sang Giai đoạn 2 hay không."
-                  : "Giai đoạn 2 tập trung vào các phát hiện đánh giá, kiến nghị của đoàn và ý kiến của khách hàng. Không dùng lại biểu nhập liệu của Giai đoạn 1."}
-                showIcon
-                type="info"
-              />
+                  : "Giai đoạn 2 tập trung vào các phát hiện đánh giá, kiến nghị của đoàn và ý kiến của khách hàng. Không dùng lại biểu nhập liệu của Giai đoạn 1."}</p>
+              </details>
 
               <div className={`cmp-office-workbench ${officeMode==="document"&&officeInspector?"cmp-office-with-inspector":""}`}>
               <Form<ReportFormValues> onValuesChange={()=>{if(canEditReport)setEditedReportId(selectedReport.id);}} disabled={saveReportMutation.isPending || generateDocumentMutation.isPending || previewDocumentMutation.isPending} form={reportForm} layout="vertical">
@@ -1047,7 +1043,7 @@ export default function AuditExecutionWorkspaceModal({
                     {label:"Kết quả đề nghị và nội dung kiến nghị",ok:Boolean(values.recommendation_result&&values.audit_team_recommendation?.trim()),section:"recommendation"}
                   ];
                   return <section className="cmp-office-review" aria-label="Rà soát nội dung hiện có">
-                    <div className="cmp-office-review-heading"><Title level={4}>Kiểm tra trước khi nộp</Title><Text type="secondary">Kiểm tra sự đầy đủ trên bản đang soạn. Không thay thế validation hoặc thẩm xét chính thức.</Text></div>
+                    <div className="cmp-office-review-heading"><Title level={4}>Kiểm tra trước khi nộp</Title><Text type="secondary">Rà soát các nội dung đang soạn. Kết quả này không thay thế kiểm tra khi nộp hoặc thẩm xét kỹ thuật.</Text></div>
                     {checks.map(check=><div className="cmp-office-check" key={check.section}><span>{check.ok?<CheckCircleOutlined style={{color:"#086c69"}}/>:<WarningOutlined style={{color:"#925b13"}}/>} {check.label}</span><Space wrap><Tag color={check.ok?"success":"warning"}>{check.ok?"Đã có dữ liệu":"Cần kiểm tra"}</Tag><Button size="small" onClick={()=>{setOfficeMode("document");requestAnimationFrame(()=>document.getElementById(`cmp-office-${selectedReport.id}-${check.section}`)?.scrollIntoView({block:"start"}));}}>Đến nội dung</Button></Space></div>)}
                     <div className="cmp-office-review-actions"><Button onClick={()=>setOfficeMode("document")}>Về trang soạn hồ sơ</Button><Text type="secondary">Trạng thái hồ sơ: {reportLocked?"Đã khóa":canEditReport?"Dự thảo":"Chỉ xem"}</Text></div>
                   </section>;
@@ -1177,7 +1173,13 @@ export default function AuditExecutionWorkspaceModal({
                           </Button>
                         ) : null}
                       </div>
-                      {findingsUnavailable ?? (findings.length ? (
+                      {findingsUnavailable ?? (findings.length ? (officeMode==="document"?(
+                        <table className="cmp-office-findings-table" aria-label="Phát hiện đánh giá">
+                          <colgroup><col className="cmp-office-finding-id"/><col className="cmp-office-finding-clause"/><col/></colgroup>
+                          <thead><tr><th scope="col">Mã / phân loại</th><th scope="col">Điều khoản</th><th scope="col">Nội dung phát hiện</th></tr></thead>
+                          <tbody>{findings.map((finding)=><tr key={finding.id}><td><strong>{finding.finding_code || "—"}</strong><span>{findingTypeLabels[normalize(finding.finding_type)] ?? finding.finding_type ?? "Phát hiện"}</span></td><td>{finding.clause || "—"}</td><td>{finding.description || "—"}</td></tr>)}</tbody>
+                        </table>
+                      ):(
                         <List
                           dataSource={findings}
                           style={{ marginTop: 12 }}
@@ -1190,7 +1192,7 @@ export default function AuditExecutionWorkspaceModal({
                             </List.Item>
                           )}
                         />
-                      ) : (
+                      )) : (
                         <Empty description="Chưa ghi nhận NC/OFI" image={Empty.PRESENTED_IMAGE_SIMPLE} style={{ marginTop: 12 }} />
                       ))}
                     </Card>
@@ -1198,7 +1200,7 @@ export default function AuditExecutionWorkspaceModal({
                     <Card id={`cmp-office-${selectedReport.id}-recommendation`} title="5. Kiến nghị của đoàn đánh giá / Audit Team Recommendation" size="small" style={{ marginTop: 16 }}>
                       <Form.Item
                         name="recommendation_result"
-                        label="Kết quả đề nghị dùng cho workflow"
+                        label="Kết quả đề nghị chứng nhận"
                         rules={[{ required: true, message: "Chọn kết quả đề nghị" }]}
                       >
                         <Select
@@ -1272,7 +1274,7 @@ export default function AuditExecutionWorkspaceModal({
               </Card>
               </aside>
               </div>
-              <div className="cmp-office-status"><span>{isStage1Report?"Giai đoạn 1":"Giai đoạn 2"} · {findingsKnown?`${findings.length} phát hiện`:"Chưa xác định phát hiện"}</span><span>{officeMode==="document"?"Soạn hồ sơ · Ctrl+S để lưu":officeMode==="review"?"Kiểm tra nội dung":"Nhập nhanh"}</span></div>
+              <div className="cmp-office-status"><span>{isStage1Report?"Giai đoạn 1":"Giai đoạn 2"} · {findingsKnown?`${findings.length} phát hiện`:"Chưa xác định phát hiện"}</span><span>{officeMode==="document"?(canEditReport?"Soạn hồ sơ · Ctrl+S lưu báo cáo":"Soạn hồ sơ · Chỉ xem"):officeMode==="review"?"Kiểm tra nội dung":"Nhập nhanh"}</span></div>
             </div>
           ) : (
             <Empty description={normalize(plan.status) === "in_progress" || normalize(plan.status) === "completed" ? "Chưa có báo cáo đánh giá" : "Hãy bắt đầu cuộc đánh giá trước khi tạo báo cáo"}>

@@ -791,10 +791,20 @@ test("P09 evidence: F09 shared office modes",async({page},info)=>{
   await panel.getByRole("button",{name:"Soạn hồ sơ",exact:true}).click();
   await expect(field).toHaveValue("Nội dung pilot dùng chung giữa các chế độ");
   await expect(panel.locator(".cmp-office-paper")).toBeVisible();
+  await expect(panel.getByRole("table",{name:"Phát hiện đánh giá"})).toContainText("NC-MAU-001");
+  await expect(panel.locator(".cmp-office-guide")).not.toHaveAttribute("open", "");
   await capture(panel.locator(".cmp-office-modebar"),"native-f09-office-document",true);
+  if(info.project.name==="desktop-1440x900"){
+    const buttons=await panel.locator(".cmp-office-ribbon .ant-btn").evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().top));
+    expect(Math.max(...buttons)-Math.min(...buttons)).toBeLessThanOrEqual(4);
+  }
   await panel.getByRole("button",{name:"Ảnh và tài liệu",exact:true}).first().click();
   await expect(panel.locator(".cmp-office-inspector")).toBeVisible();
   await capture(panel.locator(".cmp-office-modebar"),"native-f09-office-inspector",true);
+  if(info.project.name==="desktop-1440x900"){
+    const paper=await panel.locator(".cmp-office-paper").boundingBox();
+    expect(paper?.width??0).toBeGreaterThanOrEqual(680);
+  }
   await panel.locator(".cmp-office-inspector-head").getByRole("button",{name:"Đóng",exact:true}).click();
   await expect(panel.locator(".cmp-office-inspector")).toBeHidden();
   await panel.getByRole("button",{name:"Kiểm tra nội dung",exact:true}).click();
