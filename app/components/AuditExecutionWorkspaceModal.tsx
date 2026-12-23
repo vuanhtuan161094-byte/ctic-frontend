@@ -1004,7 +1004,7 @@ export default function AuditExecutionWorkspaceModal({
 
               <Form<ReportFormValues> disabled={saveReportMutation.isPending || generateDocumentMutation.isPending || previewDocumentMutation.isPending} form={reportForm} layout="vertical">
                 {officeMode==="review"?<Form.Item noStyle shouldUpdate>{()=>{
-                  const values=reportForm.getFieldsValue(true);
+                  const values:ReportFormValues=reportForm.getFieldsValue(true);
                   const checks=isStage1Report?[
                     {label:"Ngày đánh giá thực tế",ok:Boolean(values.actual_dates?.[0]&&values.actual_dates?.[1]),section:"general"},
                     {label:"Ghi chép và nhận xét của 11 nội dung",ok:values.stage1_items?.length===11&&values.stage1_items.every(item=>Boolean(item.audit_note?.trim()&&item.comment?.trim())),section:"results"},
