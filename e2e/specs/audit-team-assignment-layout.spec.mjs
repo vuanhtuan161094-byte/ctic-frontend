@@ -780,3 +780,28 @@ test("P09 evidence: F09 PP03 local image draft",async({page},info)=>{
   await capture(panel.getByText("Phụ lục ảnh — bản nháp cục bộ",{exact:true}),"native-f09-photo-set-saved",true);
   await assertClean();
 });
+
+
+test("P09 evidence: F09 shared office modes",async({page},info)=>{
+  const {capture,assertClean,planId,mutations}=await installP09ExecutionReadback(page,info,"submit");
+  await page.goto(`/certifications/${projectId}/audits/${planId}?section=execution&view=report`);
+  const panel=page.locator(".p09-execution-report");
+  const field=panel.getByRole("textbox",{name:/Nội dung kiến nghị ghi trên F.09-02/});
+  await field.fill("Nội dung pilot dùng chung giữa các chế độ");
+  await panel.getByRole("button",{name:"Soạn hồ sơ",exact:true}).click();
+  await expect(field).toHaveValue("Nội dung pilot dùng chung giữa các chế độ");
+  await expect(panel.locator(".cmp-office-paper")).toBeVisible();
+  await capture(panel.locator(".cmp-office-modebar"),"native-f09-office-document",true);
+  await panel.getByRole("button",{name:"Kiểm tra nội dung",exact:true}).click();
+  await expect(panel.locator(".cmp-office-review")).toBeVisible();
+  await expect(panel.getByRole("button",{name:"Nộp báo cáo",exact:true})).toHaveCount(0);
+  await expect(panel.locator(".cmp-office-check").filter({hasText:"Kết quả đề nghị và nội dung kiến nghị"})).toContainText("Đã có dữ liệu");
+  await capture(panel.locator(".cmp-office-modebar"),"native-f09-office-review",true);
+  await panel.getByRole("button",{name:"Nhập nhanh",exact:true}).click();
+  await expect(field).toHaveValue("Nội dung pilot dùng chung giữa các chế độ");
+  expect(mutations).toHaveLength(0);
+  await panel.getByRole("button",{name:"Lưu dự thảo",exact:true}).click();
+  await expect.poll(()=>mutations.length).toBe(1);
+  expect(mutations[0].payload.form_data.stage2_report.audit_team_recommendation).toBe("Nội dung pilot dùng chung giữa các chế độ");
+  assertClean();
+});

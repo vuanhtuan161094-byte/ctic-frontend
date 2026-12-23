@@ -400,6 +400,7 @@ export default function AuditExecutionWorkspaceModal({
   const { message, modal } = App.useApp();
   const queryClient = useQueryClient();
   const [reportForm] = Form.useForm<ReportFormValues>();
+  const [officeMode,setOfficeMode]=useState<"quick"|"document"|"review">("quick");
   const [findingForm] = Form.useForm<FindingFormValues>();
   const [completeForm] = Form.useForm<CompleteFormValues>();
   const [reportSelection, setReportSelection] = useState<{
@@ -983,6 +984,13 @@ export default function AuditExecutionWorkspaceModal({
                 </Space>
               </div>
 
+              <div className="cmp-office-modebar" role="group" aria-label="Chế độ làm hồ sơ F.09">
+                <div><Text strong>Không gian làm hồ sơ</Text><div><Text type="secondary">Cùng dữ liệu, cùng quyền truy cập</Text></div></div>
+                <Space wrap size={6}>
+                  {([{key:"quick",label:"Nhập nhanh"},{key:"document",label:"Soạn hồ sơ"},{key:"review",label:"Kiểm tra nội dung"}] as const).map(item=>
+                    <Button key={item.key} aria-pressed={officeMode===item.key} type={officeMode===item.key?"primary":"default"} onClick={()=>setOfficeMode(item.key)}>{item.label}</Button>)}
+                </Space>
+              </div>
               <Alert
                 message={isStage1Report
                   ? "F.09-01 · Báo cáo đánh giá Giai đoạn 1"
@@ -995,7 +1003,28 @@ export default function AuditExecutionWorkspaceModal({
               />
 
               <Form<ReportFormValues> disabled={saveReportMutation.isPending || generateDocumentMutation.isPending || previewDocumentMutation.isPending} form={reportForm} layout="vertical">
-                <Card title="Thông tin chung" size="small">
+                {officeMode==="review"?<Form.Item noStyle shouldUpdate>{()=>{
+                  const values=reportForm.getFieldsValue(true);
+                  const checks=isStage1Report?[
+                    {label:"Ngày đánh giá thực tế",ok:Boolean(values.actual_dates?.[0]&&values.actual_dates?.[1]),section:"general"},
+                    {label:"Ghi chép và nhận xét của 11 nội dung",ok:values.stage1_items?.length===11&&values.stage1_items.every(item=>Boolean(item.audit_note?.trim()&&item.comment?.trim())),section:"results"},
+                    {label:"Kết luận Giai đoạn 1",ok:Boolean(values.stage1_readiness_result&&values.conclusion?.trim()),section:"recommendation"}
+                  ]:[
+                    {label:"Ngày đánh giá thực tế",ok:Boolean(values.actual_dates?.[0]&&values.actual_dates?.[1]),section:"general"},
+                    {label:"Dữ liệu phát hiện đã tải",ok:findingsKnown,section:"results"},
+                    {label:"Kết quả đề nghị và nội dung kiến nghị",ok:Boolean(values.recommendation_result&&values.audit_team_recommendation?.trim()),section:"recommendation"}
+                  ];
+                  return <section className="cmp-office-review" aria-label="Rà soát nội dung hiện có">
+                    <div className="cmp-office-review-heading"><Title level={4}>Kiểm tra trước khi nộp</Title><Text type="secondary">Kiểm tra sự đầy đủ trên bản đang soạn. Không thay thế validation hoặc thẩm xét chính thức.</Text></div>
+                    {checks.map(check=><div className="cmp-office-check" key={check.section}><span>{check.ok?<CheckCircleOutlined style={{color:"#086c69"}}/>:<WarningOutlined style={{color:"#925b13"}}/>} {check.label}</span><Space wrap><Tag color={check.ok?"success":"warning"}>{check.ok?"Đã có dữ liệu":"Cần kiểm tra"}</Tag><Button size="small" onClick={()=>{setOfficeMode("document");requestAnimationFrame(()=>document.getElementById(`cmp-office-${selectedReport.id}-${check.section}`)?.scrollIntoView({block:"start"}));}}>Đến nội dung</Button></Space></div>)}
+                    <div className="cmp-office-review-actions"><Button onClick={()=>setOfficeMode("document")}>Về trang soạn hồ sơ</Button><Text type="secondary">Trạng thái hồ sơ: {reportLocked?"Đã khóa":canEditReport?"Dự thảo":"Chỉ xem"}</Text></div>
+                  </section>;
+                }}</Form.Item>:null}
+                <div hidden={officeMode==="review"} className={officeMode==="document"?"cmp-office-document-layout":"cmp-office-quick-layout"}>
+                {officeMode==="document"?<aside className="cmp-office-outline" aria-label="Điều hướng nội dung F.09"><Text strong>Nội dung</Text>{[{key:"general",label:"Thông tin chung"},{key:"results",label:"4. Kết quả đánh giá"},{key:"recommendation",label:isStage1Report?"5. Kết luận":"5. Kiến nghị của đoàn"},...(!isStage1Report?[{key:"client",label:"6. Ý kiến khách hàng"}]:[])].map(item=><Button key={item.key} type="text" onClick={()=>document.getElementById(`cmp-office-${selectedReport.id}-${item.key}`)?.scrollIntoView({block:"start"})}>{item.label}</Button>)}<Button type="text" onClick={()=>document.getElementById(`cmp-office-${selectedReport.id}-photos`)?.scrollIntoView({block:"start"})}>Ảnh và tài liệu</Button></aside>:null}
+                <div className={officeMode==="document"?"cmp-office-paper":"cmp-office-fields"}>
+                {officeMode==="document"?<header className="cmp-office-paper-head"><div><strong>CTIC</strong><span>{isStage1Report?"F.09-P.09-01":"F.09-P.09-02"}</span></div><h2>BÁO CÁO ĐÁNH GIÁ</h2><p>{isStage1Report?"Giai đoạn 1 / Stage 1":"Giai đoạn 2 / Stage 2"}</p><small>Trang soạn dữ liệu · Word/PDF chính thức dùng mẫu kiểm soát</small></header>:null}
+                <Card id={`cmp-office-${selectedReport.id}-general`} title="Thông tin chung" size="small">
                   <Descriptions column={2} size="small">
                     <Descriptions.Item label="Khách hàng">{plan.certification_projects?.certification_applications?.customers?.company_name || "—"}</Descriptions.Item>
                     <Descriptions.Item label="Loại báo cáo">{isStage1Report ? "Giai đoạn 1 · F.09-01" : "Giai đoạn 2 · F.09-02"}</Descriptions.Item>
@@ -1015,6 +1044,7 @@ export default function AuditExecutionWorkspaceModal({
                 {isStage1Report ? (
                   <>
                     <Card
+                      id={`cmp-office-${selectedReport.id}-results`}
                       title="4. Nội dung đánh giá / Audit content"
                       size="small"
                       style={{ marginTop: 16 }}
@@ -1073,7 +1103,7 @@ export default function AuditExecutionWorkspaceModal({
                       </Form.List>
                     </Card>
 
-                    <Card title="5. Kết luận / Conclusion" size="small" style={{ marginTop: 16 }}>
+                    <Card id={`cmp-office-${selectedReport.id}-recommendation`} title="5. Kết luận / Conclusion" size="small" style={{ marginTop: 16 }}>
                       <Form.Item
                         name="stage1_readiness_result"
                         label="Mức độ sẵn sàng cho Giai đoạn 2"
@@ -1103,7 +1133,7 @@ export default function AuditExecutionWorkspaceModal({
                   </>
                 ) : (
                   <>
-                    <Card title="4. Kết quả phát hiện đánh giá / Finding results" size="small" style={{ marginTop: 16 }}>
+                    <Card id={`cmp-office-${selectedReport.id}-results`} title="4. Kết quả phát hiện đánh giá / Finding results" size="small" style={{ marginTop: 16 }}>
                       <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
                         <div>
                           <Text strong>{findingsKnown ? `${findings.length} phát hiện đã ghi nhận` : "Chưa xác định số phát hiện"}</Text>
@@ -1133,7 +1163,7 @@ export default function AuditExecutionWorkspaceModal({
                       ))}
                     </Card>
 
-                    <Card title="5. Kiến nghị của đoàn đánh giá / Audit Team Recommendation" size="small" style={{ marginTop: 16 }}>
+                    <Card id={`cmp-office-${selectedReport.id}-recommendation`} title="5. Kiến nghị của đoàn đánh giá / Audit Team Recommendation" size="small" style={{ marginTop: 16 }}>
                       <Form.Item
                         name="recommendation_result"
                         label="Kết quả đề nghị dùng cho workflow"
@@ -1161,7 +1191,7 @@ export default function AuditExecutionWorkspaceModal({
                       </Form.Item>
                     </Card>
 
-                    <Card title="6. Kiến nghị của khách hàng / Client Recommendation" size="small" style={{ marginTop: 16 }}>
+                    <Card id={`cmp-office-${selectedReport.id}-client`} title="6. Kiến nghị của khách hàng / Client Recommendation" size="small" style={{ marginTop: 16 }}>
                       <Form.Item name="client_recommendation" label="Ý kiến/kiến nghị của khách hàng" style={{ marginBottom: 0 }}>
                         <Input.TextArea disabled={!canEditReport} rows={3} placeholder="Nếu không có, có thể để trống." />
                       </Form.Item>
@@ -1169,8 +1199,10 @@ export default function AuditExecutionWorkspaceModal({
                   </>
                 )}
 
-                {canEditReport ? (
-                  <Space style={{ marginTop: 16 }} wrap>
+                </div>
+                </div>
+                {canEditReport && officeMode!=="review" ? (
+                  <Space className={officeMode==="document"?"cmp-office-actionbar":undefined} style={{ marginTop: 16 }} wrap>
                     <Button
                       icon={<SaveOutlined />}
                       loading={saveReportMutation.isPending}
@@ -1208,6 +1240,7 @@ export default function AuditExecutionWorkspaceModal({
                 ) : null}
               </Form>
 
+              <div id={`cmp-office-${selectedReport.id}-photos`} className="cmp-office-evidence-anchor"/>
               {canEditReport || photoSets.length ? <ReportPhotoDraftPanel key={selectedReport.id} reportId={selectedReport.id} reportCode={selectedReport.report_code ?? selectedReport.id} editable={canEditReport} savedSets={photoSets} ready={generatedDocumentsQuery.isSuccess} refresh={async()=>{await generatedDocumentsQuery.refetch();}}/> : null}
               <Card title="Tài liệu báo cáo đã sinh" size="small">
                 {generatedDocumentsQuery.isLoading ? (
